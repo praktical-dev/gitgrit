@@ -175,6 +175,48 @@ class SandboxLLMTests(SimpleTestCase):
         assert any(m.get("role") == "tool" for m in final_messages)
 
 
+    def test_claude_loop_calls_are_cached_and_hits_are_counted(self):
+        scripted = ScriptedCompletion(
+            json.dumps({"passed": True, "reason": "ok", "violations": []})
+        )
+
+        def with_cache_hits(**kwargs):
+            resp = scripted(**kwargs)
+            resp.usage.prompt_tokens_details = types.SimpleNamespace(
+                cached_tokens=7, cache_creation_tokens=3
+            )
+            return resp
+
+        llm_mod = _load_llm(with_cache_hits)
+        obj = llm_mod.LLM(
+            {"reasoning": {"model": "anthropic/claude-x", "base_url": "", "api_key": "k"}},
+            _mock_project(),
+        )
+        obj.reasoning.evaluate("Check docs")
+
+        *loop, final = scripted.calls
+        breakpoint_ = [{"location": "message", "index": -1}]
+        assert all(c["cache_control_injection_points"] == breakpoint_ for c in loop)
+        # The final call drops tools, which drops the cache: no write there.
+        assert "cache_control_injection_points" not in final
+        assert obj.usage["cache_read_tokens"] == 21  # 3 calls x 7
+        assert obj.usage["cache_write_tokens"] == 9
+        [per_model] = obj.usage["by_model"].values()
+        assert per_model["cache_read_tokens"] == 21
+
+    def test_non_claude_loop_calls_get_no_cache_breakpoint(self):
+        scripted = ScriptedCompletion(
+            json.dumps({"passed": True, "reason": "ok", "violations": []})
+        )
+        llm_mod = _load_llm(scripted)
+        obj = llm_mod.LLM(
+            {"reasoning": {"model": "openai/gpt-5", "base_url": "", "api_key": "k"}},
+            _mock_project(),
+        )
+        obj.reasoning.evaluate("Check docs")
+        assert all("cache_control_injection_points" not in c for c in scripted.calls)
+        assert obj.usage["cache_read_tokens"] == 0
+
     def test_unconfigured_role_raises(self):
         llm_mod = _load_llm(
             ScriptedCompletion(

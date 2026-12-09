@@ -17,6 +17,7 @@ RUN pip install --no-cache-dir litellm==1.88.6 && pip uninstall -y pip
 COPY providers/ /providers/
 COPY project_context.py /project_context.py
 COPY standard_log.py /standard_log.py
+COPY prompt_cache.py /prompt_cache.py
 COPY llm.py /llm.py
 COPY entrypoint.py /entrypoint.py
 

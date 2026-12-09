@@ -28,6 +28,8 @@ import time
 
 import litellm
 
+from app.infrastructure.prompt_cache import PromptCache
+
 try:
     from litellm.exceptions import RateLimitError as _RateLimitError
 except Exception:  # pragma: no cover - litellm may be stubbed in tests
@@ -207,10 +209,14 @@ class LLMAgent:
         self._api_key = api_key or None
         self._base_url = base_url or None
         self._log = log
+        self._cache = PromptCache(model)
         self.usage = {
             "prompt_tokens": 0,
             "completion_tokens": 0,
             "total_tokens": 0,
+            # Part of prompt_tokens, kept apart because they're priced apart.
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "calls": 0,
         }
 
@@ -247,6 +253,9 @@ class LLMAgent:
             self.usage["prompt_tokens"] += getattr(u, "prompt_tokens", 0) or 0
             self.usage["completion_tokens"] += getattr(u, "completion_tokens", 0) or 0
             self.usage["total_tokens"] += getattr(u, "total_tokens", 0) or 0
+            cache_read, cache_written = PromptCache.tokens(u)
+            self.usage["cache_read_tokens"] += cache_read
+            self.usage["cache_write_tokens"] += cache_written
         self.usage["calls"] += 1
         return resp
 
@@ -261,7 +270,9 @@ class LLMAgent:
         tool_calls_made = 0
         capped = False
         for i in range(MAX_ITERATIONS):
-            resp = self._complete(messages, tools=tool_schemas, tool_choice="auto")
+            resp = self._complete(
+                messages, tools=tool_schemas, tool_choice="auto", **self._cache.request_kwargs()
+            )
             msg = resp.choices[0].message
             tool_calls = getattr(msg, "tool_calls", None) or []
             if not tool_calls:

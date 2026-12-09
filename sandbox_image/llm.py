@@ -22,6 +22,7 @@ import time
 
 import litellm
 from pydantic import BaseModel
+from prompt_cache import PromptCache
 
 try:
     from litellm.exceptions import RateLimitError as _RateLimitError
@@ -188,6 +189,7 @@ class _RoleRunner:
         self._project = project
         self._usage = usage
         self._logger = logger
+        self._cache = PromptCache(model)
 
     def _emit(self, message):
         if self._logger is not None:
@@ -219,19 +221,26 @@ class _RoleRunner:
         u = getattr(resp, "usage", None)
         prompt = (getattr(u, "prompt_tokens", 0) or 0) if u else 0
         completion = (getattr(u, "completion_tokens", 0) or 0) if u else 0
+        cache_read, cache_written = PromptCache.tokens(u)
         if u:
             self._usage["prompt_tokens"] += prompt
             self._usage["completion_tokens"] += completion
             self._usage["total_tokens"] += getattr(u, "total_tokens", 0) or 0
+            # Part of prompt_tokens, kept apart because they're priced apart.
+            self._usage["cache_read_tokens"] = self._usage.get("cache_read_tokens", 0) + cache_read
+            self._usage["cache_write_tokens"] = self._usage.get("cache_write_tokens", 0) + cache_written
         self._usage["calls"] += 1
         # Per model too: roles can use different models, priced apart.
         per_model = self._usage.setdefault("by_model", {}).setdefault(
             self._model,
             {"provider_id": self._provider_id, "model": self._model_name,
-             "prompt_tokens": 0, "completion_tokens": 0, "calls": 0},
+             "prompt_tokens": 0, "completion_tokens": 0, "calls": 0,
+             "cache_read_tokens": 0, "cache_write_tokens": 0},
         )
         per_model["prompt_tokens"] += prompt
         per_model["completion_tokens"] += completion
+        per_model["cache_read_tokens"] += cache_read
+        per_model["cache_write_tokens"] += cache_written
         per_model["calls"] += 1
         return resp
 
@@ -247,7 +256,9 @@ class _RoleRunner:
         tool_calls_made = 0
         capped = False
         for i in range(MAX_ITERATIONS):
-            resp = self._complete(messages, tools=tool_schemas, tool_choice="auto")
+            resp = self._complete(
+                messages, tools=tool_schemas, tool_choice="auto", **self._cache.request_kwargs()
+            )
             msg = resp.choices[0].message
             tool_calls = getattr(msg, "tool_calls", None) or []
             if not tool_calls:
@@ -313,7 +324,8 @@ class _RoleRunner:
         passed = getattr(verdict, "passed", None)
         self._emit(
             f"llm.{self._role_name}: verdict passed={passed} "
-            f"({self._usage['total_tokens']} tokens, {self._usage['calls']} calls)"
+            f"({self._usage['total_tokens']} tokens, {self._usage['calls']} calls, "
+            f"{self._usage.get('cache_read_tokens', 0)} read from cache)"
         )
         return verdict
 
@@ -331,6 +343,8 @@ class LLM:
             "prompt_tokens": 0,
             "completion_tokens": 0,
             "total_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "calls": 0,
         }
 
