@@ -429,6 +429,21 @@ class GitLabClient(PlatformClient):
                 break
         return files
 
+    def get_file_content(self, full_path: str, path: str, ref: str = "") -> str | None:
+        """A file's text at ``ref`` (the default branch when empty), or None
+        when there is no such file."""
+        resp = requests.get(
+            f"{self._api_base}/projects/{quote(full_path, safe='')}/repository/files/"
+            f"{quote(path, safe='')}/raw",
+            headers=self._headers,
+            params={"ref": ref or "HEAD"},
+            timeout=15,
+        )
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        return resp.content.decode("utf-8", "replace")
+
     def list_branches(self, external_id: str, full_path: str) -> list[str]:
         names: list[str] = []
         for page in range(1, 11):

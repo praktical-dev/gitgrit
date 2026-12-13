@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.domain import importance as importance_domain
+from app.domain import evidence as evidence_domain
 from app.domain import schedules
 from app.domain.delivery import (
     DeploymentEvent,
@@ -1764,6 +1765,10 @@ class StandardExecution(models.Model):
     # How long the sandbox took on this run (wall time). Empty for runs that
     # never reached the sandbox and for runs from before it was measured.
     duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    # What the run looked at (``app.domain.evidence``): how many files it
+    # listed and which it read, so a result shows the population it covered,
+    # not only the items it cited. Empty for runs from before it was kept.
+    examined = models.JSONField(default=dict, blank=True, db_default={})
     triggered_by = models.CharField(max_length=255, blank=True, default="")
     triggered_by_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1833,6 +1838,86 @@ class StandardExecution(models.Model):
         every other standard has a result
         (``scoring.StandardRunResult.fails_the_commit``)."""
         return self._run_result().fails_the_commit
+
+    @property
+    def evidence_summary(self) -> evidence_domain.EvidenceSummary:
+        """Its evidence counted by what the verifier found. Reads the
+        prefetched ``evidence`` when there is one."""
+        return evidence_domain.EvidenceSummary.of(e.state for e in self.evidence.all())
+
+
+class Evidence(models.Model):
+    """One evidence item of a run (``app.domain.evidence``): a claim the
+    standard made about the files, and what GitGrit found when it read the
+    location back itself, at the commit the run read."""
+
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    execution = models.ForeignKey(
+        StandardExecution, on_delete=models.CASCADE, related_name="evidence"
+    )
+    ordinal = models.PositiveIntegerField(default=0)
+    kind = models.CharField(
+        max_length=20, choices=[(k.value, k.label) for k in evidence_domain.EvidenceKind]
+    )
+    supports = models.CharField(
+        max_length=10, choices=[(v.value, v.label) for v in evidence_domain.Supports]
+    )
+    scope = models.CharField(max_length=20, default=evidence_domain.PathScope.PROJECT.value)
+    path = models.CharField(max_length=1024)
+    claim = models.TextField(blank=True, default="")
+    quote = models.TextField(blank=True, default="")
+    start_line = models.PositiveIntegerField(null=True, blank=True)
+    end_line = models.PositiveIntegerField(null=True, blank=True)
+    # The commit (or, without one, the branch) the run and the verifier read.
+    revision = models.CharField(max_length=255, blank=True, default="")
+    state = models.CharField(
+        max_length=20,
+        choices=[(v.value, v.label) for v in evidence_domain.VerificationState],
+        default=evidence_domain.VerificationState.PENDING.value,
+    )
+    note = models.TextField(blank=True, default="")
+    # What the location really holds, as the verifier read it.
+    observed = models.TextField(blank=True, default="")
+    observed_start_line = models.PositiveIntegerField(null=True, blank=True)
+    observed_end_line = models.PositiveIntegerField(null=True, blank=True)
+    content_sha256 = models.CharField(max_length=64, blank=True, default="")
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "evidence"
+        ordering = ["execution", "ordinal"]
+        verbose_name_plural = "evidence"
+
+    def __str__(self):
+        return f"{self.path} {self.item.lines_label} ({self.state})"
+
+    @property
+    def item(self) -> evidence_domain.EvidenceItem:
+        return evidence_domain.EvidenceItem(
+            kind=evidence_domain.EvidenceKind(self.kind),
+            supports=evidence_domain.Supports(self.supports),
+            path=self.path,
+            claim=self.claim,
+            quote=self.quote,
+            start_line=self.start_line,
+            end_line=self.end_line,
+            scope=evidence_domain.PathScope(self.scope),
+        )
+
+    @property
+    def location(self) -> str:
+        """``path:L3-L4`` as cited."""
+        lines = self.item.lines_label
+        return f"{self.path}:{lines}" if lines else self.path
+
+    @property
+    def observed_lines(self) -> list[tuple[int, str]]:
+        """The verifier's reading of a quote's lines, numbered."""
+        if self.observed_start_line is None:
+            return []
+        return list(enumerate(self.observed.split("\n"), self.observed_start_line))
 
 
 class CommitScore(models.Model):
