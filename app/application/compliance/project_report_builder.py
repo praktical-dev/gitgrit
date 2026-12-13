@@ -81,6 +81,8 @@ class ProjectReportBuilder:
             "path": evidence.path,
             "start_line": evidence.start_line,
             "end_line": evidence.end_line,
+            "start_column": evidence.start_column,
+            "end_column": evidence.end_column,
             "quote": evidence.quote,
             "revision": evidence.revision,
             "verification": {
@@ -89,6 +91,8 @@ class ProjectReportBuilder:
                 "observed": evidence.observed,
                 "observed_start_line": evidence.observed_start_line,
                 "observed_end_line": evidence.observed_end_line,
+                "observed_start_column": evidence.observed_start_column,
+                "observed_end_column": evidence.observed_end_column,
                 "content_sha256": evidence.content_sha256,
                 "verified_at": evidence.verified_at.isoformat() if evidence.verified_at else None,
             },

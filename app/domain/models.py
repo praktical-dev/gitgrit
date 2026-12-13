@@ -1869,6 +1869,10 @@ class Evidence(models.Model):
     quote = models.TextField(blank=True, default="")
     start_line = models.PositiveIntegerField(null=True, blank=True)
     end_line = models.PositiveIntegerField(null=True, blank=True)
+    # The cited span's cursors (``TextSpan``: 1-based, end exclusive), when
+    # the quote pinned one.
+    start_column = models.PositiveIntegerField(null=True, blank=True)
+    end_column = models.PositiveIntegerField(null=True, blank=True)
     # The commit (or, without one, the branch) the run and the verifier read.
     revision = models.CharField(max_length=255, blank=True, default="")
     state = models.CharField(
@@ -1881,6 +1885,13 @@ class Evidence(models.Model):
     observed = models.TextField(blank=True, default="")
     observed_start_line = models.PositiveIntegerField(null=True, blank=True)
     observed_end_line = models.PositiveIntegerField(null=True, blank=True)
+    # The exact span within those lines, as the verifier found it.
+    observed_start_column = models.PositiveIntegerField(null=True, blank=True)
+    observed_end_column = models.PositiveIntegerField(null=True, blank=True)
+    # The lines around the quote when it was verified: its proof, kept so it
+    # can be shown even after the repository changes.
+    context = models.TextField(blank=True, default="")
+    context_start_line = models.PositiveIntegerField(null=True, blank=True)
     content_sha256 = models.CharField(max_length=64, blank=True, default="")
     verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1904,13 +1915,38 @@ class Evidence(models.Model):
             start_line=self.start_line,
             end_line=self.end_line,
             scope=evidence_domain.PathScope(self.scope),
+            start_column=self.start_column,
+            end_column=self.end_column,
         )
 
     @property
+    def span(self) -> evidence_domain.TextSpan | None:
+        """Where the quote really sits: the verifier's span, else the cited one."""
+        if self.observed_start_line is not None and self.observed_start_column is not None:
+            return evidence_domain.TextSpan(
+                self.observed_start_line, self.observed_start_column,
+                self.observed_end_line, self.observed_end_column,
+            )
+        return self.item.span
+
+    @property
     def location(self) -> str:
-        """``path:L3-L4`` as cited."""
+        """``path:3:5-3:17`` (start and end cursor) when the span is known,
+        else ``path:L3-L4`` as cited."""
+        if self.span is not None:
+            return f"{self.path}:{self.span.label}"
         lines = self.item.lines_label
         return f"{self.path}:{lines}" if lines else self.path
+
+    @property
+    def cursor(self) -> str:
+        """``path:line:column`` of the start cursor: what an editor opens
+        (``code -g``, ``cursor -g``)."""
+        span = self.span
+        if span is not None:
+            return f"{self.path}:{span.start_line}:{span.start_column}"
+        line = self.observed_start_line or self.start_line
+        return f"{self.path}:{line}" if line else self.path
 
     @property
     def observed_lines(self) -> list[tuple[int, str]]:
