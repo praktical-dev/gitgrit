@@ -55,6 +55,46 @@
   </div>
 </div>
 
+{% if execution.status != 'running' %}
+<div class="card bg-base-100 shadow-xl mb-6 scroll-mt-20" id="evidence">
+  <div class="card-body">
+    <div class="flex flex-wrap items-center gap-3">
+      <h2 class="card-title">Evidence</h2>
+      {% include "partials/evidence_standing_badge.html" with summary=evidence_summary %}
+    </div>
+    <p class="text-sm opacity-70">Why this {% if execution.status == 'passed' %}passed{% elif execution.status == 'failed' %}failed{% else %}result stands{% endif %}, at exact locations. After the run, GitGrit re-read each location itself{% if evidence_items %} at <code>{{ evidence_items.0.row.revision|slice:":12" }}</code>{% endif %}, outside the sandbox, and checked it says what the evidence claims.</p>
+
+    {% if evidence_items %}
+      <div class="mt-2">{% include "partials/evidence_list.html" with items=evidence_items %}</div>
+    {% else %}
+      <div role="alert" class="alert alert-soft mt-2 text-sm">
+        <span>This standard recorded no evidence, so this result rests on its word alone. Add an <code>evidence</code> parameter to its <code>evaluate</code> and cite the lines or files it decided on.</span>
+      </div>
+    {% endif %}
+
+    {% if execution.examined.rejected %}
+      <div role="alert" class="alert alert-warning alert-soft mt-3 text-sm">
+        <div>
+          <p>{{ execution.examined.rejected_count }} evidence item{{ execution.examined.rejected_count|pluralize }} could not be read and {{ execution.examined.rejected_count|pluralize:"was,were" }} left out:</p>
+          <ul class="list-disc list-inside">{% for reason in execution.examined.rejected %}<li>{{ reason }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if execution.examined.listed or execution.examined.read %}
+      <details class="mt-3 text-sm">
+        <summary class="cursor-pointer opacity-80">What the run examined:
+          {% if execution.examined.listed.project %}listed {{ execution.examined.listed.project }} file{{ execution.examined.listed.project|pluralize }}{% endif %}{% if execution.examined.listed.repository %}{% if execution.examined.listed.project %}, {% endif %}listed {{ execution.examined.listed.repository }} repository file{{ execution.examined.listed.repository|pluralize }}{% endif %}{% if execution.examined.read %}{% if execution.examined.listed %} · {% endif %}read {{ execution.examined.read|length }}{% endif %}
+        </summary>
+        {% if execution.examined.read %}
+          <ul class="mt-2 font-mono text-xs columns-1 md:columns-2">{% for path in execution.examined.read %}<li class="break-all">{{ path }}</li>{% endfor %}</ul>
+        {% endif %}
+      </details>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
 {% if execution.standard_version %}
 <div class="card bg-base-100 shadow-xl mb-6 scroll-mt-20" id="standard-code">
   <div class="card-body">

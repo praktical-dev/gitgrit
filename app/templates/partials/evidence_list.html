@@ -1,0 +1,55 @@
+{# A run's evidence: each claim, where it points, and what GitGrit read there itself. #}
+{# Usage: {% include "partials/evidence_list.html" with items=evidence_items %} #}
+<ul class="space-y-3">
+  {% for ev in items %}
+    <li class="rounded-box border {% if ev.mismatch %}border-error/60{% elif ev.verified %}border-base-300{% else %}border-warning/50{% endif %} p-3" id="evidence-{{ forloop.counter }}">
+      <div class="flex flex-wrap items-start gap-2">
+        <span class="badge badge-sm {% if ev.row.supports == 'pass' %}badge-success{% else %}badge-error{% endif %} badge-soft shrink-0" title="{{ ev.row.get_supports_display }}">{% if ev.row.supports == 'pass' %}supports pass{% else %}supports fail{% endif %}</span>
+        <p class="flex-1 min-w-[12rem] text-sm font-medium">{{ ev.row.claim|default:"(no claim given)" }}</p>
+        <span class="badge badge-sm shrink-0 {% if ev.verified %}badge-success{% elif ev.mismatch %}badge-error{% else %}badge-warning{% endif %}" title="{{ ev.row.note }}">
+          {% if ev.verified %}✓ Verified{% elif ev.mismatch %}✗ Mismatch{% else %}? {{ ev.row.get_state_display }}{% endif %}
+        </span>
+      </div>
+
+      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs opacity-80">
+        <span class="opacity-70">{{ ev.row.get_kind_display }}</span>
+        {% if ev.url %}
+          <a href="{{ ev.url }}" target="_blank" rel="noopener" class="link font-mono break-all">{% if ev.row.scope == 'repository' %}/{% endif %}{{ ev.row.location }}</a>
+        {% else %}
+          <code class="font-mono break-all">{% if ev.row.scope == 'repository' %}/{% endif %}{{ ev.row.location }}</code>
+        {% endif %}
+        {% if ev.row.revision %}<span class="opacity-70">at <code>{{ ev.row.revision|slice:":12" }}</code></span>{% endif %}
+        {% if ev.short_sha %}<span class="opacity-60" title="SHA-256 of the file GitGrit read: {{ ev.row.content_sha256 }}">file sha256 {{ ev.short_sha }}…</span>{% endif %}
+      </div>
+
+      {% if ev.is_quote %}
+        {% if ev.mismatch %}
+          <div class="mt-2 grid gap-2 md:grid-cols-2">
+            <div>
+              <p class="text-xs opacity-70 mb-1">Cited{% if ev.row.start_line %} at {{ ev.row.item.lines_label }}{% endif %}</p>
+              <pre class="p-2 rounded bg-error/10 text-xs overflow-x-auto"><code>{{ ev.row.quote }}</code></pre>
+            </div>
+            <div>
+              <p class="text-xs opacity-70 mb-1">{% if ev.row.observed_start_line %}What {{ ev.row.path }} says at L{{ ev.row.observed_start_line }}{% if ev.row.observed_end_line != ev.row.observed_start_line %}-L{{ ev.row.observed_end_line }}{% endif %}{% else %}What GitGrit found{% endif %}</p>
+              {% if ev.row.observed_lines %}
+                <pre class="p-2 rounded bg-base-200 text-xs overflow-x-auto">{% for number, line in ev.row.observed_lines %}<span class="select-none opacity-40 inline-block w-8 text-right mr-3">{{ number }}</span>{{ line }}
+{% endfor %}</pre>
+              {% else %}
+                <p class="text-xs opacity-70">—</p>
+              {% endif %}
+            </div>
+          </div>
+        {% elif ev.row.observed_lines %}
+          <pre class="mt-2 p-2 rounded bg-base-200 text-xs overflow-x-auto" aria-label="Lines GitGrit read at the cited location">{% for number, line in ev.row.observed_lines %}<span class="select-none opacity-40 inline-block w-8 text-right mr-3">{{ number }}</span>{{ line }}
+{% endfor %}</pre>
+        {% else %}
+          <pre class="mt-2 p-2 rounded bg-base-200 text-xs overflow-x-auto"><code>{{ ev.row.quote }}</code></pre>
+        {% endif %}
+      {% elif ev.matches %}
+        <p class="mt-2 text-xs opacity-70">Matching files: {% for path in ev.matches %}<code>{{ path }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+
+      {% if ev.row.note %}<p class="mt-2 text-xs {% if ev.mismatch %}text-error{% else %}opacity-60{% endif %}">{{ ev.row.note }}</p>{% endif %}
+    </li>
+  {% endfor %}
+</ul>

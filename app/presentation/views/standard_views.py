@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from app.presentation.evidence import EvidenceView
 from app.presentation.bulk_edit_answer import BulkEditAnswer
 from app.application.standard_bulk_edit import StandardBulkEdit
 from app.application.standard_service import StandardService, create_standard_version
@@ -135,7 +136,13 @@ class StandardExecutionDetailView(LoginRequiredMixin, DetailView):
             return StandardExecution.objects.none()
         return StandardExecution.objects.filter(
             project__tenant=tenant
-        ).select_related("project", "standard")
+        ).select_related("project", "standard").prefetch_related("evidence")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["evidence_items"] = EvidenceView.all_of(self.object)
+        ctx["evidence_summary"] = self.object.evidence_summary
+        return ctx
 
 
 class StandardDetailView(LoginRequiredMixin, DetailView):
