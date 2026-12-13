@@ -130,8 +130,12 @@ Every result, passing or failing, should cite why. Name a parameter `evidence` a
 record each location the result rests on; it comes back with the result.
 
 - `evidence.quote(path, start_line, end_line=None, text=None, claim="", supports="fail")`:
-  these lines say this text (leave `text` out to quote what the lines say).
-- `evidence.find(path, text, claim="", supports="fail")`: quote the first lines holding `text`.
+  these lines say this text. Leave `text` out to quote the whole lines; give it to cite
+  just that text, whose exact span on the lines is found for you.
+- `evidence.span(path, (line, column), (line, column), claim="", supports="fail")`: the text
+  between two cursors. Columns count from 1 as an editor shows them; the end cursor sits
+  just after the last character.
+- `evidence.find(path, text, claim="", supports="fail")`: quote the first place `text` appears.
 - `evidence.present(path_or_glob, claim="", supports="pass")`: a file exists.
 - `evidence.absent(path_or_glob, claim="", supports="fail")`: no file matches.
 
