@@ -175,6 +175,30 @@ class SandboxLLMTests(SimpleTestCase):
         assert any(m.get("role") == "tool" for m in final_messages)
 
 
+    def test_the_models_citations_are_recorded_as_evidence(self):
+        scripted = ScriptedCompletion(json.dumps({
+            "passed": False, "reason": "No license", "violations": [],
+            "evidence": [
+                {"kind": "file_absent", "path": "LICENSE*", "supports": "fail", "claim": "No license file"},
+                {"path": "README.md", "start_line": 1, "quote": "# Mock", "supports": "pass", "claim": "Has a title"},
+            ],
+        }))
+        llm_mod = _load_llm(scripted)
+        from evidence import EvidenceRecorder
+
+        project = _mock_project()
+        recorder = EvidenceRecorder(project)
+        obj = llm_mod.LLM(
+            {"reasoning": {"model": "m", "base_url": "", "api_key": "k"}}, project, evidence=recorder
+        )
+        verdict = obj.reasoning.evaluate("Check the license")
+
+        assert len(verdict.evidence) == 2
+        assert [i["kind"] for i in recorder.items] == ["file_absent", "quote"]
+        assert recorder.items[1]["supports"] == "pass"
+        # the model is told to cite exact text GitGrit will re-read
+        assert "re-reads every citation" in scripted.calls[0]["messages"][0]["content"]
+
     def test_unconfigured_role_raises(self):
         llm_mod = _load_llm(
             ScriptedCompletion(

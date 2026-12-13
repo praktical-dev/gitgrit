@@ -19,6 +19,7 @@ from __future__ import annotations
 import inspect
 import json
 import time
+from typing import Literal
 
 import litellm
 from pydantic import BaseModel
@@ -45,8 +46,28 @@ _SYSTEM_PROMPT = (
     "the ones that matter, and gather enough concrete evidence to make a fair "
     "judgment. Do not assume — verify by reading. Read large or minified files "
     "in pages with read_file_lines. When you have enough evidence, "
-    "stop calling tools and return your final structured verdict."
+    "stop calling tools and return your final structured verdict.\n\n"
+    "Back the verdict with evidence, whether it passes or fails: for each "
+    "point it rests on, cite the file path, the line numbers read_file_lines "
+    "showed, and the exact text of those lines copied character for character "
+    "(without the 'N: ' line-number prefix). Say whether the citation supports "
+    "passing or failing, and what it shows. To rest on a file existing or "
+    "missing, cite it with kind 'file_present' or 'file_absent' and no quote. "
+    "GitGrit re-reads every citation from the repository and flags any that do "
+    "not match the file, so never cite text you did not read."
 )
+
+
+class Citation(BaseModel):
+    """One piece of evidence a model cites (``evidence.EvidenceRecorder``)."""
+
+    kind: Literal["quote", "file_present", "file_absent"] = "quote"
+    path: str
+    start_line: int | None = None
+    end_line: int | None = None
+    quote: str = ""
+    supports: Literal["pass", "fail"]
+    claim: str
 
 
 class StandardVerdict(BaseModel):
@@ -55,6 +76,7 @@ class StandardVerdict(BaseModel):
     passed: bool
     reason: str
     violations: list[str] = []
+    evidence: list[Citation] = []
 
 
 class LLMRoleNotConfigured(RuntimeError):
@@ -176,7 +198,7 @@ class _RoleRunner:
     report totals regardless of how many roles a standard touches, and records
     its process into the optional logger."""
 
-    def __init__(self, role_name, model, base_url, api_key, project, usage, logger, provider_id=None, model_name=None):
+    def __init__(self, role_name, model, base_url, api_key, project, usage, logger, provider_id=None, model_name=None, evidence=None):
         self._role_name = role_name
         self._model = model
         # Who the host bills this role's tokens to: its provider and the
@@ -188,6 +210,7 @@ class _RoleRunner:
         self._project = project
         self._usage = usage
         self._logger = logger
+        self._evidence = evidence
 
     def _emit(self, message):
         if self._logger is not None:
@@ -311,10 +334,16 @@ class _RoleRunner:
         content = final.choices[0].message.content
         verdict = response_model.model_validate_json(content)
         passed = getattr(verdict, "passed", None)
+        citations = getattr(verdict, "evidence", None) or []
         self._emit(
-            f"llm.{self._role_name}: verdict passed={passed} "
+            f"llm.{self._role_name}: verdict passed={passed} with {len(citations)} citation(s) "
             f"({self._usage['total_tokens']} tokens, {self._usage['calls']} calls)"
         )
+        if self._evidence is not None:
+            for citation in citations:
+                raw = citation.model_dump() if hasattr(citation, "model_dump") else dict(citation)
+                # read_file_lines numbers long lines' pieces; cite the file's lines.
+                self._evidence.cite(raw, display_lines=True)
         return verdict
 
 
@@ -322,11 +351,13 @@ class LLM:
     """The object passed to standards as ``llm``. Roles are a fixed, static set
     — the workspace assigns a provider+model to each, but cannot add new ones."""
 
-    def __init__(self, roles_config, project, logger=None):
+    def __init__(self, roles_config, project, logger=None, evidence=None):
         # roles_config: {"reasoning": {"model","base_url","api_key"}, "code": {...}}
         self._roles_config = roles_config or {}
         self._project = project
         self._logger = logger
+        # Where the models' citations go (``evidence.EvidenceRecorder``).
+        self._evidence = evidence
         self.usage = {
             "prompt_tokens": 0,
             "completion_tokens": 0,
@@ -351,6 +382,7 @@ class LLM:
             self._logger,
             provider_id=cfg.get("provider_id"),
             model_name=cfg.get("model_name"),
+            evidence=self._evidence,
         )
 
     @property

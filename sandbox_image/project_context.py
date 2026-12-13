@@ -51,12 +51,30 @@ class ProjectContext:
     def __init__(self, provider: BaseProvider, repository: BaseProvider | None = None) -> None:
         self._provider = provider
         self._repository = repository or provider
+        # What the run looked at (``examined``): the population its result
+        # covers, shown beside the evidence it cites.
+        self._listed: dict[str, int] = {}
+        self._read: list[str] = []
+
+    MAX_EXAMINED = 500
+
+    def _note_read(self, path: str, repository: bool = False) -> None:
+        label = f"/{path.lstrip('/')}" if repository else path
+        if label not in self._read and len(self._read) < self.MAX_EXAMINED:
+            self._read.append(label)
+
+    @property
+    def examined(self) -> dict:
+        """How many files the run listed (project and/or repository) and
+        which it read; repository paths start with ``/``."""
+        return {"listed": dict(self._listed), "read": list(self._read)}
 
     @tool
     def get_file_content(
         self, path: Annotated[str, "File path relative to the project root."]
     ) -> str | None:
         """Read the full contents of a file. Returns null if the file does not exist."""
+        self._note_read(path)
         return self._provider.get_file_content(path)
 
     @tool
@@ -74,6 +92,7 @@ class ProjectContext:
         count: Annotated[int, "Most lines to return; fewer come back when they are long."] = 100,
     ) -> dict | None:
         """Read part of a file as numbered lines, with the file's total line count and the line to continue from (null at the end). Long lines (e.g. a minified bundle) are broken into short ones first, so page through any large file with this. Returns null if the file does not exist."""
+        self._note_read(path)
         content = self._provider.get_file_content(path)
         if content is None:
             return None
@@ -98,19 +117,24 @@ class ProjectContext:
     @tool
     def list_files(self) -> list[str]:
         """List every file path in the project (relative to the project root)."""
-        return self._provider.list_files()
+        files = self._provider.list_files()
+        self._listed["project"] = len(files)
+        return files
 
     @tool
     def get_repository_file_content(
         self, path: Annotated[str, "File path relative to the repository root."]
     ) -> str | None:
         """Read a file anywhere in the repository, outside the project's own directory too (for a project inside a monorepo, e.g. a lockfile or CI config at the repository root). Returns null if the file does not exist."""
+        self._note_read(path, repository=True)
         return self._repository.get_file_content(path)
 
     @tool
     def list_repository_files(self) -> list[str]:
         """List every file path in the whole repository (relative to the repository root). Same as list_files unless the project lives inside a monorepo."""
-        return self._repository.list_files()
+        files = self._repository.list_files()
+        self._listed["repository"] = len(files)
+        return files
 
     @tool
     def get_languages(self) -> dict[str, float]:
