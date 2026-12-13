@@ -117,6 +117,7 @@ from app.presentation.views.github_app_views import (
     github_app_install_new,
 )
 from app.presentation.views.badge_views import project_badge
+from app.presentation.views.report_views import project_report, project_report_json
 from app.presentation.views.feedback_views import feedback_history, submit_feedback
 from app.presentation.views.profile_views import (
     ProfileView,
@@ -336,6 +337,8 @@ urlpatterns = [
     ),
     path("projects/<uuid:pk>/", ProjectDetailView.as_view(), name="project_detail"),
     path("projects/<uuid:pk>/edit/", EditProjectView.as_view(), name="edit_project"),
+    path("projects/<uuid:pk>/report/", project_report, name="project_report"),
+    path("projects/<uuid:pk>/report.json", project_report_json, name="project_report_json"),
     path(
         "projects/<uuid:pk>/commits/upload/",
         upload_project_commit,
