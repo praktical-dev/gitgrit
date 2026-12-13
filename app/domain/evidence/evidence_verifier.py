@@ -7,7 +7,7 @@ from app.domain.evidence.evidence_item import EvidenceItem
 from app.domain.evidence.evidence_kind import EvidenceKind
 from app.domain.evidence.evidence_limits import LIMITS, EvidenceLimits
 from app.domain.evidence.path_scope import PathScope
-from app.domain.evidence.quote_text import QuoteText
+from app.domain.evidence.quote_reading import QuoteReading
 from app.domain.evidence.source import Source
 from app.domain.evidence.source_unreadable import SourceUnreadable
 from app.domain.evidence.verification import Verification
@@ -67,55 +67,10 @@ class EvidenceVerifier:
         text = source.read(item.path)
         if text is None:
             return Verification(State.MISMATCH, note=f"{item.path} does not exist at this commit.")
-        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        quote = QuoteText.of(item.quote)
-        total = QuoteText.line_count(text)
+        found = QuoteReading(item, text, hashlib.sha256(text.encode("utf-8")).hexdigest(), self._limits)
+        if item.span is not None:
+            return found.at_span(item.span)
         if item.start_line is not None:
-            if item.end_line > total:
-                found = quote.locate(text)
-                return self._elsewhere(item, text, digest, found, f"{item.path} has only {total} lines.")
-            at_lines = QuoteText.lines_of(text, item.start_line, item.end_line)
-            if quote.found_in(QuoteText.of(at_lines)):
-                return Verification(
-                    State.VERIFIED,
-                    note=f"{item.path} {item.lines_label} holds the quoted text.",
-                    observed=at_lines[: self._limits.max_quote_chars],
-                    observed_start_line=item.start_line,
-                    observed_end_line=item.end_line,
-                    content_sha256=digest,
-                )
-            return self._elsewhere(
-                item, text, digest, quote.locate(text), f"{item.path} {item.lines_label} says something else.",
-                at=(item.start_line, item.end_line),
-            )
-        found = quote.locate(text)
-        if found is None:
-            return Verification(
-                State.MISMATCH, note=f"The quoted text is not in {item.path}.", content_sha256=digest
-            )
-        return Verification(
-            State.VERIFIED,
-            note=f"Found the quoted text in {item.path} at L{found[0]}" + (f"-L{found[1]}." if found[1] != found[0] else "."),
-            observed=QuoteText.lines_of(text, *found)[: self._limits.max_quote_chars],
-            observed_start_line=found[0],
-            observed_end_line=found[1],
-            content_sha256=digest,
-        )
+            return found.at_lines()
+        return found.anywhere()
 
-    def _elsewhere(self, item, text, digest, found, problem, at=None) -> Verification:
-        """A quote not at its lines: a mismatch, showing what is really at
-        those lines and where (if anywhere) the quoted text is."""
-        if found is not None:
-            where = f"L{found[0]}" + (f"-L{found[1]}" if found[1] != found[0] else "")
-            note = f"{problem} The quoted text is at {where}."
-        else:
-            note = f"{problem} The quoted text is nowhere in the file."
-        lines = at or found
-        return Verification(
-            State.MISMATCH,
-            note=note,
-            observed=QuoteText.lines_of(text, *lines)[: self._limits.max_quote_chars] if lines else "",
-            observed_start_line=lines[0] if lines else None,
-            observed_end_line=lines[1] if lines else None,
-            content_sha256=digest,
-        )

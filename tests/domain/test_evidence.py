@@ -14,6 +14,7 @@ from app.domain.evidence import (
     QuoteText,
     SourceUnreadable,
     Supports,
+    TextSpan,
     VerificationState as State,
 )
 
@@ -34,9 +35,10 @@ class FakeSource:
         return self._files.get(path)
 
 
-def quote(path="Dockerfile", text="FROM node:latest", start=1, end=None, supports="fail"):
+def quote(path="Dockerfile", text="FROM node:latest", start=1, end=None, supports="fail", columns=(None, None)):
     return EvidenceItem.from_dict(
-        {"kind": "quote", "path": path, "quote": text, "start_line": start, "end_line": end, "supports": supports}
+        {"kind": "quote", "path": path, "quote": text, "start_line": start, "end_line": end, "supports": supports,
+         "start_column": columns[0], "end_column": columns[1]}
     )
 
 
@@ -127,7 +129,7 @@ class QuoteVerificationTests(SimpleTestCase):
     def test_mismatch_when_the_quote_sits_on_other_lines(self):
         result = verifier().verify(quote(text="FROM nginx:1.27-alpine", start=2))
         self.assertEqual(result.state, State.MISMATCH)
-        self.assertIn("L6", result.note)
+        self.assertIn("6:1-6:23", result.note)
         self.assertEqual(result.observed, "WORKDIR /app")  # what line 2 really says
 
     def test_mismatch_when_the_quote_is_invented(self):
@@ -199,3 +201,64 @@ class EvidenceStandingTests(SimpleTestCase):
 
     def test_supports_labels(self):
         self.assertEqual(Supports.PASS.label, "Supports pass")
+
+
+class TextSpanTests(SimpleTestCase):
+    def test_extracts_the_text_between_two_cursors(self):
+        self.assertEqual(TextSpan(1, 6, 1, 17).extract(DOCKERFILE), "node:latest")
+        self.assertEqual(TextSpan(2, 9, 3, 5).extract(DOCKERFILE), "/app\nCOPY")
+        self.assertEqual(TextSpan(1, 1, 1, 26).extract(DOCKERFILE), "FROM node:latest AS build")
+
+    def test_a_cursor_outside_the_file_reads_nothing(self):
+        self.assertIsNone(TextSpan(1, 27, 1, 30).extract(DOCKERFILE))
+        self.assertIsNone(TextSpan(99, 1, 99, 2).extract(DOCKERFILE))
+
+    def test_finds_the_first_exact_span(self):
+        self.assertEqual(TextSpan.find("node:latest", DOCKERFILE), TextSpan(1, 6, 1, 17))
+        self.assertEqual(TextSpan.find("/app\nCOPY", DOCKERFILE), TextSpan(2, 9, 3, 5))
+        self.assertEqual(TextSpan.find("FROM", DOCKERFILE, within=(5, 6)), TextSpan(6, 1, 6, 5))
+        self.assertIsNone(TextSpan.find("yarn", DOCKERFILE))
+
+    def test_label(self):
+        self.assertEqual(TextSpan(1, 6, 1, 17).label, "1:6-1:17")
+
+
+class CursorVerificationTests(SimpleTestCase):
+    def test_columns_are_read_with_their_lines(self):
+        item = quote(text="node:latest", columns=(6, 17))
+        self.assertEqual(item.span, TextSpan(1, 6, 1, 17))
+        self.assertEqual(EvidenceItem.from_dict(item.to_dict()), item)
+
+    def test_refuses_half_or_backwards_spans(self):
+        for columns in [(6, None), (6, 6), (9, 3)]:
+            with self.assertRaises(InvalidEvidence, msg=columns):
+                quote(text="x", columns=columns)
+        with self.assertRaises(InvalidEvidence):
+            EvidenceItem.from_dict({"kind": "quote", "path": "a", "quote": "x", "start_column": 1,
+                                    "end_column": 2, "supports": "fail"})
+
+    def test_verified_only_when_the_span_is_exactly_the_quote(self):
+        result = verifier().verify(quote(text="node:latest", columns=(6, 17)))
+        self.assertEqual(result.state, State.VERIFIED)
+        self.assertEqual((result.observed_start_column, result.observed_end_column), (6, 17))
+
+    def test_a_shifted_span_is_a_mismatch_that_says_where_the_text_is(self):
+        result = verifier().verify(quote(text="node:latest", columns=(5, 16)))
+        self.assertEqual(result.state, State.MISMATCH)
+        self.assertIn("1:6-1:17", result.note)
+        self.assertEqual((result.observed_start_column, result.observed_end_column), (5, 16))
+
+    def test_a_cursor_past_the_line_is_a_mismatch(self):
+        result = verifier().verify(quote(text="x", columns=(40, 41)))
+        self.assertEqual(result.state, State.MISMATCH)
+        self.assertIn("outside the file", result.note)
+
+    def test_a_quote_on_lines_gets_its_exact_span(self):
+        result = verifier().verify(quote(text="node:latest", start=1))
+        self.assertEqual((result.observed_start_column, result.observed_end_column), (6, 17))
+
+    def test_keeps_the_lines_around_a_quote_as_proof(self):
+        result = verifier().verify(quote(text="RUN npm ci", start=4))
+        self.assertEqual(result.context_start_line, 1)
+        self.assertEqual(result.context.split("\n")[3], "RUN npm ci")
+        self.assertEqual(len(result.context.split("\n")), 6)

@@ -8,14 +8,20 @@ from app.domain.evidence.verification_state import VerificationState
 @dataclass(frozen=True)
 class Verification:
     """The verifier's finding on one item: its state, what the location
-    really holds (``observed``: the lines there, or the matching paths), the
-    lines it read, a hash of the file it read, and a note saying why."""
+    really holds (``observed``: the whole lines there, or the matching
+    paths), the exact span within them when there is one, the lines around
+    it (``context``, the proof a reader sees), a hash of the file it read,
+    and a note saying why."""
 
     state: VerificationState
     note: str = ""
     observed: str = ""
     observed_start_line: int | None = None
     observed_end_line: int | None = None
+    observed_start_column: int | None = None
+    observed_end_column: int | None = None
+    context: str = ""
+    context_start_line: int | None = None
     content_sha256: str = ""
 
     @property

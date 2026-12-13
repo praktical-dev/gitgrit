@@ -8,14 +8,16 @@ from app.domain.evidence.evidence_limits import LIMITS, EvidenceLimits
 from app.domain.evidence.invalid_evidence import InvalidEvidence
 from app.domain.evidence.path_scope import PathScope
 from app.domain.evidence.supports import Supports
+from app.domain.evidence.text_span import TextSpan
 
 
 @dataclass(frozen=True)
 class EvidenceItem:
     """One claim about the files a run read (rule 1), as the standard made
     it. ``path`` is a file path, or a glob (``README*``) for a present or
-    absent file. A quote names the lines it was read at; without them the
-    verifier finds them."""
+    absent file. A quote names the lines it was read at, and may pin the
+    exact span with a start and an end column (``TextSpan``: cursors, end
+    exclusive); without lines the verifier finds them."""
 
     kind: EvidenceKind
     supports: Supports
@@ -25,6 +27,15 @@ class EvidenceItem:
     start_line: int | None = None
     end_line: int | None = None
     scope: PathScope = PathScope.PROJECT
+    start_column: int | None = None
+    end_column: int | None = None
+
+    @property
+    def span(self) -> TextSpan | None:
+        """The exact span cited, when the quote names columns."""
+        if self.start_line is None or self.start_column is None:
+            return None
+        return TextSpan(self.start_line, self.start_column, self.end_line, self.end_column)
 
     @property
     def is_glob(self) -> bool:
@@ -60,6 +71,7 @@ class EvidenceItem:
         path = cls._path(raw.get("path"), limits)
         quote = str(raw.get("quote") or "")[: limits.max_quote_chars]
         start, end = cls._lines(raw.get("start_line"), raw.get("end_line"), limits)
+        start_column, end_column = cls._columns(raw.get("start_column"), raw.get("end_column"), start, end)
         if kind is EvidenceKind.QUOTE and not quote.strip():
             raise InvalidEvidence(f"A quote from {path} needs the quoted text.")
         if kind is EvidenceKind.QUOTE and any(c in path for c in "*?["):
@@ -73,7 +85,28 @@ class EvidenceItem:
             start_line=start if kind is EvidenceKind.QUOTE else None,
             end_line=end if kind is EvidenceKind.QUOTE else None,
             scope=scope,
+            start_column=start_column if kind is EvidenceKind.QUOTE else None,
+            end_column=end_column if kind is EvidenceKind.QUOTE else None,
         )
+
+    @staticmethod
+    def _columns(start, end, start_line, end_line) -> tuple[int | None, int | None]:
+        """Both columns or neither; they need lines, and the end cursor must
+        come after the start one."""
+        if start in (None, "") and end in (None, ""):
+            return None, None
+        try:
+            start, end = int(start), int(end)
+        except (TypeError, ValueError):
+            raise InvalidEvidence("A quote's span needs both a start and an end column.") from None
+        if start_line is None:
+            raise InvalidEvidence("Columns need the lines they are on.")
+        if start < 1 or end < 1:
+            raise InvalidEvidence("Columns count from 1.")
+        span = TextSpan(start_line, start, end_line, end)
+        if span.is_empty or not span.is_ordered():
+            raise InvalidEvidence("A quote's end cursor must come after its start cursor.")
+        return start, end
 
     @staticmethod
     def _path(raw, limits: EvidenceLimits) -> str:
@@ -121,4 +154,6 @@ class EvidenceItem:
             "start_line": self.start_line,
             "end_line": self.end_line,
             "scope": self.scope.value,
+            "start_column": self.start_column,
+            "end_column": self.end_column,
         }

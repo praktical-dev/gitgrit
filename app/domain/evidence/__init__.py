@@ -11,7 +11,9 @@ Rules:
 1. An evidence item makes one checkable claim about the files the run read
    (``EvidenceKind``): these lines say this text (a quote), this file exists,
    or no file matches this path. Each item supports the result passing or
-   failing (``Supports``), and says so in plain words (``claim``).
+   failing (``Supports``), and says so in plain words (``claim``). A quote
+   may pin its exact span with two cursors, start and end, each a line and
+   a column (``TextSpan``); a verified quote always ends up with one.
 2. A path is project-relative, or repository-relative for a project inside
    a monorepo that looks outside its own directory (``PathScope``).
 3. A standard's own word is not evidence: whoever wrote the item (the
@@ -19,9 +21,12 @@ Rules:
    run ends, GitGrit re-reads every location itself, at the commit the run
    read, outside the sandbox the standard ran in (``EvidenceVerifier``):
    - a quote is verified only when the quoted text is at the lines it names
-     (line endings and trailing spaces aside); found elsewhere in the file,
-     or not at all, it is a mismatch, and the verifier records what the
-     lines really say;
+     (line endings and trailing spaces aside), and, when it names columns,
+     is exactly the text between its two cursors; found elsewhere in the
+     file, or not at all, it is a mismatch, and the verifier records what
+     the location really says;
+   - the verifier keeps the lines around each quote as its proof, so a
+     reader sees the span in place even if the repository later changes;
    - a present file must exist, an absent one must match no file;
    - what cannot be read (a binary or oversized file, a platform outage) is
      unverifiable, never verified.
@@ -34,7 +39,7 @@ Rules:
 
 Vocabulary, one class per term: ``EvidenceKind``, ``Supports``,
 ``PathScope``, ``EvidenceItem``, ``InvalidEvidence``, ``EvidenceLimits``,
-``Source``, ``SourceUnreadable``, ``RootedSource``, ``QuoteText``, ``VerificationState``, ``Verification``,
+``Source``, ``SourceUnreadable``, ``RootedSource``, ``QuoteText``, ``TextSpan``, ``VerificationState``, ``Verification``,
 ``EvidenceVerifier``, ``EvidenceStanding``, ``EvidenceSummary``.
 """
 from app.domain.evidence.evidence_item import EvidenceItem
@@ -50,5 +55,6 @@ from app.domain.evidence.rooted_source import RootedSource
 from app.domain.evidence.source import Source
 from app.domain.evidence.source_unreadable import SourceUnreadable
 from app.domain.evidence.supports import Supports
+from app.domain.evidence.text_span import TextSpan
 from app.domain.evidence.verification import Verification
 from app.domain.evidence.verification_state import VerificationState

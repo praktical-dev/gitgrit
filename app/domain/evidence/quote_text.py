@@ -73,4 +73,7 @@ class QuoteText:
 
     @staticmethod
     def line_count(text: str) -> int:
-        return len(QuoteText._raw_lines(text))
+        """Lines as an editor numbers them: a final newline ends the last
+        line, it does not start another."""
+        lines = QuoteText._raw_lines(text)
+        return len(lines) - 1 if len(lines) > 1 and lines[-1] == "" else len(lines)
