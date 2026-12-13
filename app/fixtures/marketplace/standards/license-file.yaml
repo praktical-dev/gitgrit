@@ -13,7 +13,7 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       files = project.list_files()
       license_files = [
           f for f in files
@@ -21,6 +21,7 @@ code: |
       ]
 
       if license_files:
+          evidence.present(license_files[0], claim=f"{license_files[0]} is the project's license", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -28,6 +29,8 @@ code: |
               "details": {"license_files": license_files},
           }
 
+      evidence.absent("[Ll][Ii][Cc][Ee][Nn][Ss][Ee]*", claim="No LICENSE file (any case or extension) is committed", supports="fail")
+      evidence.absent("[Ll][Ii][Cc][Ee][Nn][Cc][Ee]*", claim="No LICENCE file (any case or extension) is committed", supports="fail")
       return {
           "passed": False,
           "score": 0,

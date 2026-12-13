@@ -14,11 +14,12 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       files = project.list_files()
       readme_files = [f for f in files if f.lower().startswith("readme")]
 
       if not readme_files:
+          evidence.absent("[Rr][Ee][Aa][Dd][Mm][Ee]*", claim="No README file is committed", supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -26,16 +27,31 @@ code: |
               "details": {},
           }
 
+      unbadged = []
       for readme in readme_files:
           content = project.get_file_content(readme)
           if content and "gitgrit.dev/badge/" in content:
+              lines = content.replace("\r\n", "\n").split("\n")
+              line = next((n for n, text in enumerate(lines, 1) if "gitgrit.dev/badge/" in text), None)
+              claim = f"{readme} shows the GitGrit compliance badge"
+              if line:
+                  evidence.quote(readme, line, claim=claim, supports="pass")
+              else:
+                  evidence.present(readme, claim=claim, supports="pass")
               return {
                   "passed": True,
                   "score": 100,
                   "message": f"GitGrit badge found in {readme}",
                   "details": {"file": readme},
               }
+          unbadged.append((readme, content))
 
+      for readme, content in unbadged[:20]:
+          if content is None:
+              claim = f"{readme} could not be read, so no GitGrit badge was found in it"
+          else:
+              claim = f"{readme} has no GitGrit badge (no gitgrit.dev/badge/ link)"
+          evidence.present(readme, claim=claim, supports="fail")
       return {
           "passed": False,
           "score": 50,
