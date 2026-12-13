@@ -149,6 +149,7 @@
   <p class="mt-1">The SHA-256 of this report's content as canonical JSON (the Download JSON file, without its <code>fingerprint</code> key). Check a copy with <code>jq -jcS 'del(.fingerprint)' report.json | shasum -a 256</code>.</p>
 </div>
 
+{% include "partials/evidence_proof_dialog.html" %}
 {{ report.to_dict|json_script:"report-json" }}
 <script>
   document.getElementById("download-report-json").addEventListener("click", (event) => {

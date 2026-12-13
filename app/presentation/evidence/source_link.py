@@ -21,10 +21,16 @@ class SourceLink:
         base = project.web_url.rstrip("/")
         start = evidence.observed_start_line or evidence.start_line
         end = evidence.observed_end_line or evidence.end_line
+        span = evidence.span
         if project.platform == Platform.GITLAB:
+            # GitLab anchors lines only.
             url = f"{base}/-/blob/{revision}/{quote(path)}"
             anchor = f"#L{start}" + (f"-{end}" if end and end != start else "") if start else ""
         else:
             url = f"{base}/blob/{revision}/{quote(path)}"
-            anchor = f"#L{start}" + (f"-L{end}" if end and end != start else "") if start else ""
+            if span is not None:
+                # GitHub's code view selects a span from cursor to cursor.
+                anchor = f"#L{span.start_line}C{span.start_column}-L{span.end_line}C{span.end_column}"
+            else:
+                anchor = f"#L{start}" + (f"-L{end}" if end and end != start else "") if start else ""
         return url + anchor

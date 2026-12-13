@@ -2,3 +2,4 @@
 Git platform, and the standing badge a result's evidence earns."""
 from app.presentation.evidence.evidence_view import EvidenceView
 from app.presentation.evidence.source_link import SourceLink
+from app.presentation.evidence.highlighted_lines import HighlightedLines

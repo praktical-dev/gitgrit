@@ -41,7 +41,9 @@ class ProjectReportViewTests(TestCase):
         self.assertContains(response, "License file")
         self.assertContains(response, "Not run")
         self.assertContains(response, "Base image is unpinned")
-        self.assertContains(response, "https://github.com/acme/shop/blob/abc123/Dockerfile#L1")
+        evidence = Evidence.objects.get()
+        self.assertContains(response, reverse("evidence_proof", args=[evidence.pk]))  # click for the proof
+        self.assertContains(response, "evidence_proof_modal")
         self.assertContains(response, response.context["fingerprint"])
 
     def test_the_json_carries_a_fingerprint_of_its_content(self):

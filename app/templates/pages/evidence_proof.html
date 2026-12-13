@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Evidence — {{ execution.standard_name }} — GitGrit{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <a href="{% url 'standard_execution_detail' execution.pk %}#evidence-{{ ev.row.pk }}" class="link link-hover text-sm opacity-70">← {{ execution.standard_name }} on {{ execution.project.name }}</a>
+</div>
+<div class="card bg-base-100 shadow-xl">
+  <div class="card-body">
+    {% include "partials/evidence_proof.html" %}
+  </div>
+</div>
+{% endblock %}

@@ -118,6 +118,7 @@ from app.presentation.views.github_app_views import (
 )
 from app.presentation.views.badge_views import project_badge
 from app.presentation.views.report_views import project_report, project_report_json
+from app.presentation.views.evidence_views import evidence_file, evidence_proof
 from app.presentation.views.feedback_views import feedback_history, submit_feedback
 from app.presentation.views.profile_views import (
     ProfileView,
@@ -419,6 +420,8 @@ urlpatterns = [
         StandardExecutionDetailView.as_view(),
         name="standard_execution_detail",
     ),
+    path("evidence/<uuid:pk>/", evidence_proof, name="evidence_proof"),
+    path("evidence/<uuid:pk>/file/", evidence_file, name="evidence_file"),
     path(
         "standards/versions/<uuid:pk>/",
         StandardVersionDetailView.as_view(),
