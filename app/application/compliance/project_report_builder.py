@@ -39,7 +39,7 @@ class ProjectReportBuilder:
                 appendix[key] = [self._item(e) for e in run.evidence.all()]
         report = ComplianceReport(
             project=self._project(project),
-            generated_at=timezone.now(),
+            generated_at=timezone.now().replace(microsecond=0),
             generated_by=generated_by,
             controls=tuple(controls),
             evidence=appendix,
