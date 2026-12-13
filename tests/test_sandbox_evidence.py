@@ -46,7 +46,19 @@ class SandboxEvidenceTests(SimpleTestCase):
             "    return {'passed': True, 'score': 100, 'message': 'x'}\n"
         )
         self.assertEqual(len(result["evidence"]), 1)
-        self.assertEqual(result["evidence"][0]["start_line"], 2)
+        found = result["evidence"][0]
+        self.assertEqual((found["start_line"], found["start_column"], found["end_column"]), (2, 5, 11))
+
+    def test_quoting_text_on_a_line_cites_its_exact_span(self):
+        result = self.run_standard(
+            "def evaluate(project, evidence):\n"
+            "    evidence.quote('Dockerfile', 1, text='node:latest', claim='Unpinned')\n"
+            "    evidence.span('Dockerfile', (1, 1), (1, 5), claim='A FROM line')\n"
+            "    return {'passed': False, 'score': 0, 'message': 'x'}\n"
+        )
+        quoted, spanned = result["evidence"]
+        self.assertEqual((quoted["start_column"], quoted["end_column"]), (6, 17))
+        self.assertEqual(spanned["quote"], "FROM")
 
     def test_evidence_returned_in_the_result_is_kept(self):
         result = self.run_standard(
@@ -84,4 +96,14 @@ class SandboxEvidenceTests(SimpleTestCase):
             {"path": "app.js", "start_line": 4, "quote": "const secret = 1;", "supports": "fail", "claim": "c"},
             display_lines=True,
         )
-        self.assertEqual((recorder.items[0]["start_line"], recorder.items[0]["end_line"]), (2, 2))
+        cited = recorder.items[0]
+        self.assertEqual((cited["start_line"], cited["end_line"]), (2, 2))
+        self.assertEqual((cited["start_column"], cited["end_column"]), (1, 18))
+
+        # a column inside a broken-up line becomes the line's own column
+        recorder.cite(
+            {"path": "app.js", "start_line": 2, "start_column": 3, "end_column": 5, "quote": "xx",
+             "supports": "fail", "claim": "c"},
+            display_lines=True,
+        )
+        self.assertEqual((recorder.items[1]["start_line"], recorder.items[1]["start_column"]), (1, LINE_WIDTH + 3))

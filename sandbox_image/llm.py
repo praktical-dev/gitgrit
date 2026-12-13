@@ -49,8 +49,9 @@ _SYSTEM_PROMPT = (
     "stop calling tools and return your final structured verdict.\n\n"
     "Back the verdict with evidence, whether it passes or fails: for each "
     "point it rests on, cite the file path, the line numbers read_file_lines "
-    "showed, and the exact text of those lines copied character for character "
-    "(without the 'N: ' line-number prefix). Say whether the citation supports "
+    "showed, and the exact text copied character for character (without the "
+    "'N: ' line-number prefix): the shortest text that proves the point, such "
+    "as one value rather than its whole line. Say whether the citation supports "
     "passing or failing, and what it shows. To rest on a file existing or "
     "missing, cite it with kind 'file_present' or 'file_absent' and no quote. "
     "GitGrit re-reads every citation from the repository and flags any that do "
@@ -65,6 +66,10 @@ class Citation(BaseModel):
     path: str
     start_line: int | None = None
     end_line: int | None = None
+    # Optional cursors (1-based, end exclusive); GitGrit finds the span of
+    # ``quote`` on its lines when they are left out.
+    start_column: int | None = None
+    end_column: int | None = None
     quote: str = ""
     supports: Literal["pass", "fail"]
     claim: str

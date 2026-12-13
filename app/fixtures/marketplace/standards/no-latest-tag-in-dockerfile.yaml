@@ -42,16 +42,17 @@ code: |
               image = parts[2] if len(parts) > 2 else ""
           # Skip build args like FROM ${BASE_IMAGE}
           if image.startswith("$"):
-              pinned.append((i, f"The base image comes from the build argument {image}, which this check does not resolve"))
+              pinned.append((i, image, f"The base image comes from the build argument {image}, which this check does not resolve"))
               continue
           if ":latest" in image or (":" not in image and "@" not in image):
               violations.append({"line": i, "image": image})
           else:
-              pinned.append((i, f"Base image {image} is pinned to a tag or digest"))
+              pinned.append((i, image, f"Base image {image} is pinned to a tag or digest"))
 
       if not violations:
-          for i, claim in pinned[:20]:
-              evidence.quote("Dockerfile", i, claim=claim, supports="pass")
+          for i, image, claim in pinned[:20]:
+              # Cite the image itself: its span on the line is found for us.
+              evidence.quote("Dockerfile", i, text=image, claim=claim, supports="pass")
           if not pinned:
               evidence.present("Dockerfile", claim="The Dockerfile has no FROM line to check", supports="pass")
           return {
@@ -68,7 +69,7 @@ code: |
               claim = f"Base image {v['image']} has no tag, so it pulls :latest"
           else:
               claim = "This FROM line names no image, so it is not pinned"
-          evidence.quote("Dockerfile", v["line"], claim=claim, supports="fail")
+          evidence.quote("Dockerfile", v["line"], text=v["image"] or None, claim=claim, supports="fail")
       images = ", ".join(v["image"] for v in violations)
       return {
           "passed": False,
