@@ -56,9 +56,14 @@
   {% if ev.row.note %}<p class="text-sm {% if ev.mismatch %}text-error{% else %}opacity-80{% endif %}">{{ ev.row.note }}</p>{% endif %}
 
   {% if ev.is_quote and ev.row.state != 'unverifiable' %}
-    <div id="evidence-whole-file-{{ ev.row.pk }}">
+    <div id="evidence-whole-file-{{ ev.row.pk }}"
+         {% if open_file %}hx-get="{% url 'evidence_file' ev.row.pk %}" hx-trigger="load" hx-swap="innerHTML"{% endif %}>
+      {% if open_file %}
+        <p class="text-sm opacity-60 flex items-center gap-2"><span class="loading loading-spinner loading-xs"></span> Reading the file at {{ ev.row.revision|slice:":12" }}…</p>
+      {% else %}
       <button type="button" class="btn btn-sm btn-ghost" hx-get="{% url 'evidence_file' ev.row.pk %}"
               hx-target="#evidence-whole-file-{{ ev.row.pk }}" hx-swap="innerHTML">Show the whole file</button>
+      {% endif %}
     </div>
   {% endif %}
 </div>

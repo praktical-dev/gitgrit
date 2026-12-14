@@ -81,3 +81,58 @@ class EvidenceProofViewTests(TestCase):
         other = baker.make("app.Evidence", execution=baker.make("app.StandardExecution"), kind="quote",
                            supports="fail", path="x")
         self.assertEqual(self.client.get(reverse("evidence_proof", args=[other.pk])).status_code, 404)
+
+
+class EvidenceLocationLinkTests(TestCase):
+    """In the list, an item's location opens the file there: on the Git
+    platform at the span, or, for uploaded builds, the whole file in the
+    proof."""
+
+    def setUp(self):
+        user = baker.make("app.User")
+        self.tenant = baker.make("app.Tenant")
+        baker.make("app.Membership", user=user, tenant=self.tenant, role=Membership.Role.OWNER)
+        self.client.force_login(user)
+        session = self.client.session
+        session["active_tenant_id"] = str(self.tenant.pk)
+        session.save()
+
+    def run_with_quote(self, **project):
+        project = baker.make("app.Project", tenant=self.tenant, **project)
+        run = baker.make("app.StandardExecution", project=project, standard_name="Pinned images", status="failed")
+        evidence = Evidence.objects.create(
+            execution=run, kind="quote", supports="fail", path="Dockerfile", quote="node:latest",
+            start_line=1, end_line=1, start_column=6, end_column=17, revision="abc123", state="verified",
+            observed="FROM node:latest AS build", observed_start_line=1, observed_end_line=1,
+            observed_start_column=6, observed_end_column=17,
+        )
+        return run, evidence
+
+    def page(self, run):
+        return self.client.get(reverse("standard_execution_detail", args=[run.pk]))
+
+    def test_a_git_project_links_the_location_to_the_span_on_its_platform(self):
+        run, _ = self.run_with_quote(platform="github", web_url="https://github.com/acme/shop", full_path="acme/shop")
+
+        response = self.page(run)
+
+        self.assertContains(response, 'href="https://github.com/acme/shop/blob/abc123/Dockerfile#L1C6-L1C17"')
+        self.assertContains(response, 'title="From line 1, column 6 to line 1, column 17 on GitHub"')
+        self.assertNotContains(response, "data-evidence-file-link")
+
+    def test_an_uploaded_build_opens_the_whole_file_in_the_proof(self):
+        run, evidence = self.run_with_quote(platform="artifact")
+
+        response = self.page(run)
+
+        self.assertNotContains(response, "data-evidence-source-link")
+        self.assertContains(response, f'{reverse("evidence_proof", args=[evidence.pk])}?file=1')
+
+    def test_the_proof_opened_from_the_location_loads_the_whole_file(self):
+        _, evidence = self.run_with_quote(platform="artifact")
+
+        response = self.client.get(
+            reverse("evidence_proof", args=[evidence.pk]) + "?file=1", HTTP_HX_REQUEST="true"
+        )
+
+        self.assertContains(response, f'hx-get="{reverse("evidence_file", args=[evidence.pk])}" hx-trigger="load"')

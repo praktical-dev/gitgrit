@@ -23,6 +23,8 @@ def evidence_proof(request, pk):
     context = {
         "ev": EvidenceView(evidence, SourceLink.of(evidence, evidence.execution.project)),
         "execution": evidence.execution,
+        # The location's link: the whole file, already open.
+        "open_file": request.GET.get("file") == "1",
     }
     template = "partials/evidence_proof.html" if request.htmx else "pages/evidence_proof.html"
     return render(request, template, context)

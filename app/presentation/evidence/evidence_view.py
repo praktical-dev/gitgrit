@@ -14,11 +14,14 @@ class EvidenceView:
 
     row: Evidence
     url: str
+    # The Git platform ``url`` opens, by name ("GitHub").
+    platform: str = ""
 
     @classmethod
     def all_of(cls, execution) -> list[EvidenceView]:
         project: Project = execution.project
-        return [cls(row, SourceLink.of(row, project)) for row in execution.evidence.all()]
+        platform = project.get_platform_display()
+        return [cls(row, SourceLink.of(row, project), platform) for row in execution.evidence.all()]
 
     @property
     def is_quote(self) -> bool:
@@ -71,6 +74,30 @@ class EvidenceView:
     def preview_lines(self):
         """A few lines of the proof around the span, for lists."""
         return HighlightedLines.around(self.proof_lines)
+
+    @property
+    def has_file(self) -> bool:
+        """Whether GitGrit can show the whole file this cites (read again at
+        the run's revision), as for a quote it could read."""
+        return self.is_quote and self.row.state != VerificationState.UNVERIFIABLE
+
+    @property
+    def location_title(self) -> str:
+        """Where the location points, in words."""
+        row = self.row
+        span = row.span
+        if span is not None:
+            return (
+                f"From line {span.start_line}, column {span.start_column} "
+                f"to line {span.end_line}, column {span.end_column}"
+            )
+        start = row.observed_start_line or row.start_line
+        end = row.observed_end_line or row.end_line
+        if start and end and end != start:
+            return f"Lines {start} to {end}"
+        if start:
+            return f"Line {start}"
+        return row.path
 
     @property
     def has_proof(self) -> bool:
