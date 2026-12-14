@@ -1,5 +1,5 @@
 {% load time_tags %}{% comment %}The dashboard's Delivery tab: the workspace's deploys, lead time and pull requests over the
-last 13 weeks, summed over its synced Git projects; how many projects sit in each DORA tier; and the
+last 13 weeks, summed over its synced projects; how many projects sit in each DORA tier; and the
 projects that deployed most recently. Each project's own figures are on its Delivery tab and in the
 Projects list's columns.{% endcomment %}
 {% with t=delivery.totals %}
@@ -8,7 +8,7 @@ Projects list's columns.{% endcomment %}
     <h2 id="delivery-title" class="gg-eyebrow">Delivery &middot; last 13 weeks</h2>
     <span class="text-sm" style="color: var(--gg-text-dim)">
       {% if delivery.synced %}
-        Across {{ delivery.synced }} of {{ delivery.projects }} Git project{{ delivery.projects|pluralize }}{% if delivery.synced < delivery.projects %}; the rest sync within minutes{% endif %}.
+        Across {{ delivery.synced }} of {{ delivery.projects }} project{{ delivery.projects|pluralize }}{% if delivery.synced < delivery.projects %}; the rest sync within minutes{% endif %}.
       {% else %}
         No project has synced its delivery yet; it happens within minutes of adding one.
       {% endif %}

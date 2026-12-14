@@ -35,7 +35,7 @@ class DeploymentRefresh:
         since = self._now() - LOOKBACK
         try:
             sources = self._sources_for(project, settings)
-            strategy, events = self._find(sources, settings, since, problems)
+            strategy, events = self._find(sources, settings, since, problems, uploaded=project.is_artifact)
         except TokenRefused:
             raise
         except SourceUnavailable as unavailable:
@@ -45,12 +45,17 @@ class DeploymentRefresh:
         return strategy
 
     def _find(
-        self, sources: DeploymentSources, settings: DeliverySettings, since: datetime, problems: list[str]
+        self,
+        sources: DeploymentSources,
+        settings: DeliverySettings,
+        since: datetime,
+        problems: list[str],
+        uploaded: bool = False,
     ) -> tuple[DeploymentStrategy, list[DeploymentEvent]]:
         if settings.strategy != DeploymentStrategy.AUTO:
             chosen = DeploymentStrategy(settings.strategy)
             return chosen, sources.for_strategy(chosen).find(since)
-        order = DeploymentStrategy.detection_order()
+        order = DeploymentStrategy.detection_order(uploaded)
         for strategy in order[:-1]:
             try:
                 events = sources.for_strategy(strategy).find(since)

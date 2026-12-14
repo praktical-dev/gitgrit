@@ -35,10 +35,11 @@ class DashboardDeliveryTests(TestCase):
                        external_id=ref, deployed_at=now - timedelta(hours=hours))
         baker.make("app.PullRequest", project=self.shop, number=1, state="open", created_at=now, updated_at=now)
 
-    def test_sums_the_workspaces_synced_git_projects_newest_deployment_first(self):
+    def test_sums_the_workspaces_synced_projects_newest_deployment_first(self):
         delivery = WorkspaceDelivery.for_workspace(self.tenant)
 
-        self.assertEqual((delivery.synced, delivery.projects), (2, 3))
+        # The uploaded build counts too: it delivers the versions it uploads.
+        self.assertEqual((delivery.synced, delivery.projects), (2, 4))
         self.assertEqual(sum(delivery.totals.deployments), 2)
         self.assertEqual(delivery.totals.open_now, 1)
         self.assertEqual(dict(delivery.totals.tiers)[DoraTier.LOW], 2)
@@ -48,7 +49,7 @@ class DashboardDeliveryTests(TestCase):
         response = self.client.get(reverse("dashboard"))
 
         self.assertContains(response, 'data-tab="tab-delivery"')
-        self.assertContains(response, "Across 2 of 3 Git projects")
+        self.assertContains(response, "Across 2 of 4 projects")
         self.assertContains(response, "v2.0.0")
 
 

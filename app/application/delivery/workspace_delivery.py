@@ -5,7 +5,7 @@ from datetime import datetime
 
 from app.application.delivery.delivery_summary import DeliverySummary
 from app.domain.delivery import DeliveryTotals
-from app.models import Platform, Project, Tenant
+from app.models import Project, Tenant
 
 # Latest deployments listed on the dashboard.
 LATEST = 8
@@ -14,7 +14,8 @@ LATEST = 8
 @dataclass(frozen=True)
 class WorkspaceDelivery:
     """The dashboard's Delivery tab: a workspace's delivery summed over its
-    synced Git projects, and which projects deployed most recently."""
+    synced projects (uploaded builds deliver what they upload), and which
+    projects deployed most recently."""
 
     totals: DeliveryTotals
     latest: tuple[tuple[Project, DeliverySummary], ...]
@@ -23,7 +24,7 @@ class WorkspaceDelivery:
 
     @classmethod
     def for_workspace(cls, tenant: Tenant, now: datetime | None = None) -> WorkspaceDelivery:
-        projects = list(Project.objects.filter(tenant=tenant).exclude(platform=Platform.ARTIFACT))
+        projects = list(Project.objects.filter(tenant=tenant))
         summaries = DeliverySummary.for_projects(projects, now)
         synced = [(project, summaries[project.pk]) for project in projects if summaries[project.pk].synced]
         deployed = sorted(
