@@ -384,11 +384,11 @@ function assertSnippet(script, { key }) {
   const letsTalk = link(hero, `mailto:${ADDRESS}?subject=GitGrit`, "Let's talk");
   const getStarted = link(hero, "getting-started/quickstart/", "Get started →");
   const signIn = link(footer, "https://app.gitgrit.dev", "Sign in");
-  const github = link(footer, "https://github.com/kfirzvi-com/gitgrit", "GitHub");
+  const github = link(footer, "https://github.com/praktical-dev/gitgrit", "GitHub");
   const docs = link(header, "/getting-started/quickstart/", "Docs");
   const security = link(
     footer,
-    "https://github.com/kfirzvi-com/gitgrit/blob/main/SECURITY.md",
+    "https://github.com/praktical-dev/gitgrit/blob/main/SECURITY.md",
     "Security",
   );
 
@@ -441,11 +441,11 @@ function assertSnippet(script, { key }) {
   assert.deepEqual(
     more.map((entry) => [entry[1], entry[2].cta_location, entry[2].cta_href, entry[2].cta_label]),
     [
-      ["github_clicked", "footer", "https://github.com/kfirzvi-com/gitgrit", "GitHub"],
+      ["github_clicked", "footer", "https://github.com/praktical-dev/gitgrit", "GitHub"],
       [
         "github_clicked",
         "footer",
-        "https://github.com/kfirzvi-com/gitgrit/blob/main/SECURITY.md",
+        "https://github.com/praktical-dev/gitgrit/blob/main/SECURITY.md",
         "Security",
       ],
       ["get_started_clicked", "header", "https://gitgrit.dev/getting-started/quickstart/", "Docs"],
@@ -496,8 +496,8 @@ function assertSnippet(script, { key }) {
   );
 
   const ignored = [
-    ["https://github.com/kfirzvi-com/other", "Other repo"],
-    ["https://example.com/kfirzvi-com/gitgrit", "Mirror"],
+    ["https://github.com/praktical-dev/other", "Other repo"],
+    ["https://example.com/praktical-dev/gitgrit", "Mirror"],
     ["https://app.gitgrit.dev.evil.example/", "Lookalike"],
     ["https://cal.com/someone-else/30min", "Other booking page"],
     ["https://cal.com.evil.example/gitgrit-demo/30min", "Booking lookalike"],
@@ -561,10 +561,10 @@ function assertSnippet(script, { key }) {
   });
   const box = new El("div");
   partialUtm.body.append(box);
-  fire(partialUtm.listeners, link(box, "https://github.com/kfirzvi-com/gitgrit/", "GitHub"));
+  fire(partialUtm.listeners, link(box, "https://github.com/praktical-dev/gitgrit/", "GitHub"));
   const utmProps = captured(partialUtm.sandbox)[0][2];
   assert.equal(utmProps.cta_location, "other");
-  assert.equal(utmProps.cta_href, "https://github.com/kfirzvi-com/gitgrit/");
+  assert.equal(utmProps.cta_href, "https://github.com/praktical-dev/gitgrit/");
   assert.equal(Object.hasOwn(utmProps, "utm_source"), false);
   assert.equal(utmProps.utm_medium, "qa");
 }
@@ -618,7 +618,7 @@ test("navigation.instant stays off and .gg-hero wraps the homepage CTAs", () => 
   const footer = read(footerPath);
   assert.match(footer, /<footer class="md-footer">/);
   assert.match(footer, /<a href="https:\/\/app\.gitgrit\.dev">Sign in<\/a>/);
-  assert.match(footer, /<a href="https:\/\/github\.com\/kfirzvi-com\/gitgrit"/);
+  assert.match(footer, /<a href="https:\/\/github\.com\/praktical-dev\/gitgrit"/);
 });
 
 test("classify, where, and mailto redaction on the rendered snippet", () => {

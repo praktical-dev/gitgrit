@@ -38,7 +38,7 @@ jobs:
       - name: Scan app image (main)
         id: app
         continue-on-error: true
-        run: scripts/trivy.sh image --scanners vuln,secret --format json --output trivy-app.json ghcr.io/kfirzvi-com/gitgrit:latest
+        run: scripts/trivy.sh image --scanners vuln,secret --format json --output trivy-app.json ghcr.io/praktical-dev/gitgrit:latest
 
       - name: Scan sandbox image
         id: sandbox

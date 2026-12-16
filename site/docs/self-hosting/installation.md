@@ -24,7 +24,7 @@ The install is split into two phases:
 There are two ways to obtain a bundle. **Downloading a published
 release** is the recommended path — every `v*.*.*` tag pushed to the
 GitGrit repository produces an artifact on the
-[releases page](https://github.com/kfirzvi-com/gitgrit/releases),
+[releases page](https://github.com/praktical-dev/gitgrit/releases),
 built by CI from a clean, reproducible checkout. **Building from a
 local checkout** is for development, custom forks, or shipping from
 a non-tagged commit.
@@ -35,7 +35,7 @@ a non-tagged commit.
 
     ```bash
     VERSION=1.0   # match the GitHub release you intend to ship
-    BASE=https://github.com/kfirzvi-com/gitgrit/releases/download/v${VERSION}
+    BASE=https://github.com/praktical-dev/gitgrit/releases/download/v${VERSION}
     curl -fLO "${BASE}/gitgrit-install-${VERSION}.tgz"
     curl -fLO "${BASE}/gitgrit-install-${VERSION}.tgz.sha256"
     sha256sum -c "gitgrit-install-${VERSION}.tgz.sha256"
