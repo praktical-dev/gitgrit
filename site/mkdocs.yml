@@ -24,8 +24,8 @@ theme:
   icon:
     repo: fontawesome/brands/github
 
-repo_url: https://github.com/kfirzvi-com/gitgrit
-repo_name: kfirzvi-com/gitgrit
+repo_url: https://github.com/praktical-dev/gitgrit
+repo_name: praktical-dev/gitgrit
 
 # mkdocs serve only watches docs/ and mkdocs.yml by default. Adding
 # overrides/ here makes header.html / home.html edits hot-reload too.
@@ -152,7 +152,7 @@ extra:
     consent_version: "2026-11-26.2"
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/kfirzvi-com/gitgrit
+      link: https://github.com/praktical-dev/gitgrit
   generator: false
 
 copyright: "&copy; 2026 GitGrit | The engineering standards platform"

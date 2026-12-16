@@ -4,7 +4,7 @@ Thanks for taking the time to look at GitGrit. This document covers what you nee
 
 ## Ways to contribute
 
-- **Bug reports.** Open a [GitHub issue](https://github.com/kfirzvi-com/gitgrit/issues/new) with reproduction steps, your environment (hosted vs self-hosted, Docker version, OS), and what you expected vs what you saw. If the bug touches the sandbox, include the standard code and the input data — without those it is very hard to reproduce.
+- **Bug reports.** Open a [GitHub issue](https://github.com/praktical-dev/gitgrit/issues/new) with reproduction steps, your environment (hosted vs self-hosted, Docker version, OS), and what you expected vs what you saw. If the bug touches the sandbox, include the standard code and the input data — without those it is very hard to reproduce.
 - **Feature requests.** Open an issue describing the use case before writing code. We would rather discuss the shape early than ask you to refactor a finished PR.
 - **New marketplace standards.** Standards live under `app/marketplace/` (seed data) and execute inside the sandbox. Each standard must ship with at least one passing and one failing test case. See the [standard guide](https://gitgrit.dev/getting-started/standards/) and [`ProjectContext` API](https://gitgrit.dev/api/project-context/).
 - **Sandbox or platform capabilities.** Anything that changes the runner, the provider clients, or the public API is a larger conversation — open an issue first so we can talk about isolation, scope, and migration impact before you build.
@@ -61,4 +61,4 @@ Our CLA bot records your signature in `.github/cla-signatures.json`; you only ne
 
 ## Questions
 
-If you are unsure whether something is in scope or how to approach it, open a [discussion](https://github.com/kfirzvi-com/gitgrit/discussions) or a draft PR with a question in the description. Asking early is always cheaper than rewriting later.
+If you are unsure whether something is in scope or how to approach it, open a [discussion](https://github.com/praktical-dev/gitgrit/discussions) or a draft PR with a question in the description. Asking early is always cheaper than rewriting later.

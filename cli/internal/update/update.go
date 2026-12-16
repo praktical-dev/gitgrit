@@ -1,6 +1,6 @@
 // Package update finds and installs new CLI releases from GitHub.
 //
-// Two channels, both GitHub releases of kfirzvi-com/gitgrit:
+// Two channels, both GitHub releases of the gitgrit repository:
 //   - stable: the latest vX.Y.Z release (GitHub's /releases/latest never
 //     returns a prerelease), cut by the same tag as the server release;
 //   - edge: one prerelease tagged "edge", rebuilt on every push to main.
@@ -31,8 +31,10 @@ import (
 	"strings"
 )
 
-// Repo hosts the releases.
-const Repo = "kfirzvi-com/gitgrit"
+// repoID is the GitHub ID of the repository that hosts the releases. Unlike
+// owner/name it never changes hands: after a rename, an installed CLI keeps
+// updating from us and not from whoever claims the old name.
+const repoID = "1170548379"
 
 // APIBase is GitHub's API; tests point it at a fake.
 var APIBase = "https://api.github.com"
@@ -70,7 +72,7 @@ func Latest(ctx context.Context, hc *http.Client, channel string) (*Release, err
 	default:
 		return nil, fmt.Errorf("unknown channel %q (stable or edge)", channel)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, APIBase+"/repos/"+Repo+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, APIBase+"/repositories/"+repoID+path, nil)
 	if err != nil {
 		return nil, err
 	}

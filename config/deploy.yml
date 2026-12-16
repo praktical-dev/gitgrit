@@ -9,7 +9,7 @@
 #   cat /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9' | fold -w 50 | head -n 1
 
 service: gitgrit
-image: kfirzvi-com/gitgrit
+image: praktical-dev/gitgrit
 
 servers:
   web:
@@ -56,7 +56,7 @@ proxy:
 
 registry:
   server: ghcr.io
-  username: kfirzvi-com
+  username: praktical-dev
   password:
     - GHCR_TOKEN
 

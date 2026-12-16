@@ -81,7 +81,7 @@ The Service sets only cookies that are strictly necessary to operate it. Our web
 
 ## 11. Security
 
-We apply technical and organizational measures appropriate to the risk, including: encryption of platform access tokens at rest with Fernet; TLS for data in transit; HMAC verification of incoming webhooks; gVisor-sandboxed execution of standard code; least-privilege role assignments; and security logging. Our threat model and disclosure process are documented in [SECURITY.md](https://github.com/kfirzvi-com/gitgrit/blob/main/SECURITY.md). No system is perfectly secure; we cannot guarantee that personal data will never be compromised.
+We apply technical and organizational measures appropriate to the risk, including: encryption of platform access tokens at rest with Fernet; TLS for data in transit; HMAC verification of incoming webhooks; gVisor-sandboxed execution of standard code; least-privilege role assignments; and security logging. Our threat model and disclosure process are documented in [SECURITY.md](https://github.com/praktical-dev/gitgrit/blob/main/SECURITY.md). No system is perfectly secure; we cannot guarantee that personal data will never be compromised.
 
 ## 12. Children
 

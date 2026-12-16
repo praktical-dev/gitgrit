@@ -26,7 +26,7 @@ OAuth apps, domains or certificates.
 ## 1. Get the code
 
 ```bash
-git clone https://github.com/kfirzvi-com/gitgrit.git
+git clone https://github.com/praktical-dev/gitgrit.git
 cd gitgrit
 echo "DEBUG=True" > .env
 ```

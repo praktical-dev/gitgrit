@@ -21,7 +21,7 @@ from datetime import datetime
 from mkdocs.exceptions import PluginError
 from mkdocs.structure.files import File
 
-REPO = "kfirzvi-com/gitgrit"
+REPO = "praktical-dev/gitgrit"
 RELEASES_API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
 ISSUES_URL = f"https://github.com/{REPO}/issues"

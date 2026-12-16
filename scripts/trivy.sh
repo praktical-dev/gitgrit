@@ -4,7 +4,7 @@
 # through, e.g.
 #
 #   scripts/trivy.sh fs --scanners vuln,secret,misconfig .
-#   scripts/trivy.sh image ghcr.io/kfirzvi-com/gitgrit:latest
+#   scripts/trivy.sh image ghcr.io/praktical-dev/gitgrit:latest
 #
 # Pinned by digest, not tag: Trivy's own release tags were hijacked in a
 # 2026 supply-chain attack, and a security scanner sees every secret in CI.

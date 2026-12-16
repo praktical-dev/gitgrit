@@ -95,7 +95,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/kfirzvi-com/gitgrit
+          images: ghcr.io/praktical-dev/gitgrit
           tags: |
             type=sha,format=long,prefix=
             type=semver,pattern={{version}}
@@ -141,7 +141,7 @@ jobs:
         env:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE: ghcr.io/kfirzvi-com/gitgrit@${{ steps.build.outputs.digest }}
+          IMAGE: ghcr.io/praktical-dev/gitgrit@${{ steps.build.outputs.digest }}
         run: |
           scripts/trivy.sh image --scanners vuln,secret --format json --output trivy-image.json "$IMAGE" || status=$?
           scripts/trivy.sh convert --exit-code 0 --format table trivy-image.json
@@ -164,7 +164,7 @@ jobs:
         uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.INFRA_DEPLOY_TOKEN }}
-          repository: kfirzvi-com/infra
+          repository: praktical-dev/infra
           event-type: deploy
           client-payload: >-
             {
@@ -173,7 +173,7 @@ jobs:
               "ref": "${{ github.sha }}",
               "ref_name": "${{ github.ref_name }}",
               "ref_type": "${{ github.ref_type }}",
-              "image": "ghcr.io/kfirzvi-com/gitgrit"
+              "image": "ghcr.io/praktical-dev/gitgrit"
             }
 
   # Docs go to staging on every push to main that touches site/.
@@ -188,7 +188,7 @@ jobs:
         uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.INFRA_DEPLOY_TOKEN }}
-          repository: kfirzvi-com/infra
+          repository: praktical-dev/infra
           event-type: deploy-docs
           client-payload: >-
             {
@@ -207,7 +207,7 @@ jobs:
         uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.INFRA_DEPLOY_TOKEN }}
-          repository: kfirzvi-com/infra
+          repository: praktical-dev/infra
           event-type: deploy-docs
           client-payload: >-
             {

@@ -13,7 +13,7 @@ curl -fsSL https://gitgrit.dev/install.sh | sh
 gitgrit auth login
 ```
 
-`auth login` signs you in through your browser. The CLI is also installed as `ggr`, for short. On Windows, download `gitgrit_windows_amd64.zip` from the [releases page](https://github.com/kfirzvi-com/gitgrit/releases).
+`auth login` signs you in through your browser. The CLI is also installed as `ggr`, for short. On Windows, download `gitgrit_windows_amd64.zip` from the [releases page](https://github.com/praktical-dev/gitgrit/releases).
 
 If you're in more than one workspace, pick the one to work in:
 
@@ -45,12 +45,12 @@ Check that it worked, and see which repositories the connection reaches:
 ```console
 $ gitgrit connection list
 NAME                      PLATFORM  AUTH        ACCOUNT      ID
-GitHub App (kfirzvi-com)  github    github_app  kfirzvi-com  3f1c2a7e-…
+GitHub App (praktical-dev)  github    github_app  praktical-dev  3f1c2a7e-…
 
 $ gitgrit repo list -q gitgrit-demo-a
 REPOSITORY                             DEFAULT BRANCH  PROJECT
-kfirzvi-com/gitgrit-demo-auth-service  main
-kfirzvi-com/gitgrit-demo-api-gateway   main
+praktical-dev/gitgrit-demo-auth-service  main
+praktical-dev/gitgrit-demo-api-gateway   main
 ```
 
 **2. Install standards** from the marketplace:
@@ -70,8 +70,8 @@ Installed README Exists (1e5d7a90-…).
 ```console
 $ cd ~/src/gitgrit-demo-auth-service
 $ gitgrit project add
-Added kfirzvi-com/gitgrit-demo-auth-service (6d0b9e41-…).
-No standards attached, so nothing will run. Attach some: gitgrit project attach --project kfirzvi-com/gitgrit-demo-auth-service <standard>…
+Added praktical-dev/gitgrit-demo-auth-service (6d0b9e41-…).
+No standards attached, so nothing will run. Attach some: gitgrit project attach --project praktical-dev/gitgrit-demo-auth-service <standard>…
 ```
 
 Then attach standards. They run right away:
@@ -85,7 +85,7 @@ README Exists      active  1e5d7a90-…
 Queued 3 standards on 1 project. Results appear on the project page as they finish.
 ```
 
-Or do both at once, naming the repository: `gitgrit project add kfirzvi-com/gitgrit-demo-api-gateway --all-standards`.
+Or do both at once, naming the repository: `gitgrit project add praktical-dev/gitgrit-demo-api-gateway --all-standards`.
 
 !!! warning "Attach at least one standard"
     Only attached standards run, and `project add` attaches none unless you pass `--standard` or `--all-standards`. Attach more later with `gitgrit project attach`.

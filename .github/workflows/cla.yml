@@ -24,6 +24,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: .github/cla-signatures.json
-          path-to-document: https://github.com/kfirzvi-com/gitgrit/blob/main/CLA.md
+          path-to-document: https://github.com/praktical-dev/gitgrit/blob/main/CLA.md
           branch: cla-signatures
           allowlist: zvikfir,dependabot[bot],github-actions[bot]

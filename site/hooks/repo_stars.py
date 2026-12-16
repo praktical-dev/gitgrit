@@ -18,7 +18,7 @@ import urllib.request
 
 log = logging.getLogger("mkdocs.hooks.repo_stars")
 
-REPO = "kfirzvi-com/gitgrit"
+REPO = "praktical-dev/gitgrit"
 REPO_API = f"https://api.github.com/repos/{REPO}"
 
 

@@ -67,14 +67,14 @@ uv run python manage.py preview_emails
 - **Domain:** gitgrit.dev
 - **Deployment tool:** Kamal 2 (config in `config/deploy.yml`)
 - **Production:** Gunicorn + WhiteNoise behind Kamal proxy
-- **Registry:** GHCR (`ghcr.io/kfirzvi-com/gitgrit`)
+- **Registry:** GHCR (`ghcr.io/praktical-dev/gitgrit`)
 
 ### CI/CD
 - **On PR:** tests run via `.github/workflows/ci.yml`
 - **On merge to main:** image built + pushed to GHCR, auto-deploys to staging
 - **On tag `v*`:** image built + pushed to GHCR, auto-deploys to production
 - **Manual:** `workflow_dispatch` on publish.yml to deploy a branch to staging
-- Deploy is handled by the `kfirzvi-com/infra` repo (receives `repository_dispatch`)
+- Deploy is handled by the `praktical-dev/infra` repo (receives `repository_dispatch`)
 
 ### Kamal Config
 - `config/deploy.yml` — base config (tracked, public). Uses GHCR registry.
