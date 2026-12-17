@@ -39,15 +39,9 @@ If you add a new standard or sandbox capability, add tests that cover both the s
 - **Commit messages.** We use [Conventional Commits](https://www.conventionalcommits.org/) — `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`. The subject explains the *why* in one line; details go in the body. Look at recent `git log` for examples.
 - **One concern per PR.** Mixed PRs are hard to review and harder to revert. Split refactors out of feature work.
 
-## Contributor License Agreement
+## License
 
-GitGrit requires a signed CLA before we can merge your contribution. The agreement is short — read it at [`CLA.md`](CLA.md).
-
-To sign, comment the following text exactly on your first pull request:
-
-> I have read the CLA Document and I hereby sign the CLA
-
-Our CLA bot records your signature in `.github/cla-signatures.json`; you only need to sign once. PRs from contributors without a signature will be blocked until the comment is posted.
+GitGrit is MIT licensed. By contributing, you agree that your contribution is licensed under the same [MIT License](LICENSE) and that you have the right to submit it. There is nothing to sign.
 
 ## Pull request process
 
@@ -55,9 +49,8 @@ Our CLA bot records your signature in `.github/cla-signatures.json`; you only ne
 2. Make your changes. Add or update tests. Update relevant docs under `site/`.
 3. Run the full test suite locally. PRs with failing CI will not be reviewed until they go green.
 4. Open the PR against `main`. Fill in the description: what changed, why, and how you tested it. Link the issue it resolves.
-5. Sign the CLA on the PR if this is your first contribution.
-6. A maintainer will review. Expect at least one round of feedback — we are unhurried about review and prefer getting it right over merging fast.
-7. Once approved and CI is green, a maintainer will merge. We use squash-merges so your individual commits do not need to be perfectly clean, but the PR title should be a good Conventional Commit summary.
+5. A maintainer will review. Expect at least one round of feedback — we are unhurried about review and prefer getting it right over merging fast.
+6. Once approved and CI is green, a maintainer will merge. We use squash-merges so your individual commits do not need to be perfectly clean, but the PR title should be a good Conventional Commit summary.
 
 ## Questions
 
