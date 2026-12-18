@@ -1133,7 +1133,7 @@
 }
 .md-typeset .gg-pr-card__note {
   font-size: 0.8rem;
-  color: var(--gg-text-dimmer);
+  color: var(--gg-text-dim);  /* --gg-text-dimmer fell below 4.5:1 on the card */
   margin: 0.4rem 0 1.25rem;
 }
 .md-typeset .gg-pr-card__btn {
@@ -1193,6 +1193,8 @@
   line-height: 1.6;
   color: var(--site-text-body, var(--gg-text));
 }
+/* A link inside a sentence is underlined: colour alone doesn't set it apart. */
+.md-typeset .gg-pr-enterprise__text p a { text-decoration: underline; text-underline-offset: 2px; }
 .md-typeset .gg-pr-enterprise .gg-pr-card__btn { flex: none; min-width: 11rem; }
 @media (max-width: 60em) {
   .md-typeset .gg-pr-enterprise { flex-direction: column; align-items: stretch; gap: 1.25rem; max-width: 28rem; margin-left: auto; margin-right: auto; }
@@ -1307,6 +1309,18 @@
   --pk-line: var(--gg-bg-300);
   --pk-radius: var(--gg-radius-lg);
   --pk-font: var(--gg-font-sans);
+}
+
+/* Larger text in the accessibility menu: the kit sets the root font size to
+   100–150 %, but Material's own root is already 125 % (137.5 % and 150 % on
+   wide screens), so at most sizes that changed nothing. Scale Material's root
+   by the kit's --pk-text-scale instead. */
+html { font-size: calc(125% * var(--pk-text-scale, 1)) !important; }
+@media screen and (min-width: 100em) {
+  html { font-size: calc(137.5% * var(--pk-text-scale, 1)) !important; }
+}
+@media screen and (min-width: 125em) {
+  html { font-size: calc(150% * var(--pk-text-scale, 1)) !important; }
 }
 
 .gg-footer__link-btn:focus-visible {

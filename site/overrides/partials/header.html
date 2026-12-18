@@ -108,7 +108,8 @@
        before any consent). #}
     {% if config.repo_url %}
       <div class="md-header__source gg-header__source">
-        <a href="{{ config.repo_url }}" class="md-source" aria-label="GitGrit on GitHub" title="GitGrit on GitHub">
+        {# The name includes the visible star count (WCAG 2.5.3, label in name). #}
+        <a href="{{ config.repo_url }}" class="md-source" aria-label="GitGrit on GitHub{% if config.extra.github_stars is not none %}, {{ config.extra.github_stars }} stars{% endif %}" title="GitGrit on GitHub">
           <div class="md-source__icon md-icon">{% include ".icons/fontawesome/brands/github.svg" %}</div>
           <div class="md-source__repository">{% if config.extra.github_stars is not none %}<ul class="md-source__facts"><li class="md-source__fact md-source__fact--stars">{{ config.extra.github_stars }}</li></ul>{% endif %}</div>
         </a>
