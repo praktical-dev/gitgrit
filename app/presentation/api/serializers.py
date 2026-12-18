@@ -384,8 +384,30 @@ class RunCheckResultSerializer(serializers.Serializer):
         allow_null=True, help_text="Null when the platform could not resolve the head yet."
     )
     queued = serializers.IntegerField()
-    already_running = serializers.IntegerField()
+    already_running = serializers.IntegerField(
+        help_text=(
+            "Standards not queued again: running already, or covered by the "
+            "commit's existing check this request follows (reused_check)."
+        )
+    )
     message = serializers.CharField()
+    reused_check = serializers.UUIDField(
+        allow_null=True,
+        required=False,
+        help_text=(
+            "The commit's existing check this request follows instead of "
+            "queueing one (started by its push or pull request, or an earlier "
+            "request): poll the commit for its verdict. Null when a check was queued."
+        ),
+    )
+    paused = serializers.BooleanField(
+        required=False,
+        help_text="Nothing was queued: the workspace has no runs left this month (message says so).",
+    )
+    nothing_to_run = serializers.BooleanField(
+        required=False,
+        help_text="Nothing was queued: no standard applies to the branch.",
+    )
 
 
 # --- Connections, repositories, project management ------------------------

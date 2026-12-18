@@ -16,17 +16,20 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from django.core.cache import caches
+from django.db import transaction
 from django.utils.dateparse import parse_datetime
 
 from app.application.standard_engine import StandardEngine
-from app.application.scoring import commit_branch, commit_history
+from app.application.scoring import check_run, commit_branch, commit_history
+from app.domain import scoring
 from app.domain.scoring import CommitScoreOutcome
 from app.application.standard_results import current_results
-from app.domain.models import CommitCheck, Standard, StandardExecution
+from app.domain.models import CommitCheck, Project, Standard, StandardExecution
 
 logger = logging.getLogger(__name__)
 
@@ -104,14 +107,17 @@ def pin_head_commits(project, executions) -> None:
 
 @dataclass
 class BranchRun:
-    """What ``run_on_branch`` queued: the commit it pinned ("" when the job
-    will pin the branch's head), the enqueue summary (None when no standard
-    applies to the branch) and a sentence saying so."""
+    """What ``run_on_branch`` or ``check_commit`` did: the commit it pinned
+    ("" when the job will pin the branch's head), the enqueue summary (None
+    when no standard applies to the branch) and a sentence saying so.
+    ``reused`` is the check of the commit it found answering the request
+    instead of queueing a new one (``check_commit``), None when it queued."""
 
     branch: str
     commit_sha: str
     summary: dict | None
     notice: str
+    reused: object = None
 
 
 def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, user=None) -> BranchRun:
@@ -152,6 +158,118 @@ def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, use
         notice = f"Running {summary['queued']} standard{'s' if summary['queued'] != 1 else ''} on {target}."
     else:
         notice = "Those standards are already running."
+    return BranchRun(branch=branch, commit_sha=sha, summary=summary, notice=notice)
+
+
+# What a check requested through ``check_commit`` (CI's ``gitgrit check``)
+# records as its trigger, on the check and its runs: how a webhook for the
+# same commit knows the check already covers it.
+CHECK_REQUEST_TRIGGER = "gitgrit check"
+
+
+@contextmanager
+def checking_commits_of(project):
+    """Decide whether a commit needs a check, and queue it, one request at a
+    time per project: CI's request and the webhook for the same commit
+    arriving together must not both queue one. A transaction holding the
+    project's row lock."""
+    with transaction.atomic():
+        Project.objects.select_for_update().filter(pk=project.pk).exists()
+        yield
+
+
+def _newest_check(project, sha: str, branch: str):
+    """The commit's newest check on ``branch`` as a ``CheckRunRecord``, or None."""
+    newest = (
+        CommitCheck.objects.filter(project=project, commit_sha=sha, branch=branch)
+        .order_by("-created_at")
+        .values_list("pk", flat=True)
+        .first()
+    )
+    return check_run(project, newest) if newest else None
+
+
+def requested_check_answers(project, sha: str, branch: str, needed) -> bool:
+    """Whether the commit's newest check on ``branch`` was requested through
+    ``check_commit`` and already covers ``needed`` (standard ids;
+    ``scoring.CommitCheckRequest``): a webhook arriving after CI asked must
+    not run the same standards on the same commit again."""
+    if not sha:
+        return False
+    record = _newest_check(project, sha, branch)
+    if record is None or record.check.triggered_by != CHECK_REQUEST_TRIGGER:
+        return False
+    return scoring.CommitCheckRequest(tuple(str(i) for i in needed)).answered_by(record.run)
+
+
+def check_commit(project, branch: str, *, sha: str = "", user=None) -> BranchRun:
+    """Make sure one commit is checked, the way CI asks (``gitgrit check``):
+    on ``sha``, or on the branch's latest commit.
+
+    When the commit's newest check on the branch answers the request
+    (``scoring.CommitCheckRequest``: started by its push or pull request's
+    webhook, or by an earlier request, and still going or finished with a
+    verdict), nothing is queued and the request follows that check: no
+    standard runs twice and no run is counted twice. Otherwise the commit
+    gets a check of its own planned like a change (``standard_runs.change_plan``):
+    every standard that applies runs on it, whatever runs on other commits,
+    so it can be scored."""
+    if project.is_artifact and not sha and not project.artifact_commits.filter(branch=branch).exists():
+        return BranchRun(
+            branch=branch, commit_sha="", summary=None,
+            notice=f"No commit has been uploaded to {branch} yet.",
+        )
+    committed_at = None
+    target = sha[:7] if sha else f"the latest commit on {branch}"
+    if not sha:
+        head = resolve_head_commit(project, branch)
+        sha = head.get("sha", "")
+        committed_at = parse_datetime(head["date"]) if head.get("date") else None
+        if sha:
+            target = f"{sha[:7]}, the latest commit on {branch}"
+    with checking_commits_of(project):
+        return _check_commit(project, branch, sha, committed_at, target, user)
+
+
+def _check_commit(project, branch, sha, committed_at, target, user) -> BranchRun:
+    from app.application.standard_runs import change_plan, enqueue_run
+
+    if sha:
+        existing = _newest_check(project, sha, branch)
+        if existing and scoring.CommitCheckRequest().answered_by(existing.run):
+            going = existing.run.running
+            return BranchRun(
+                branch=branch,
+                commit_sha=sha,
+                summary={
+                    "queued": 0,
+                    # The standards it leaves to the check it follows: what an
+                    # older CLI waits on, so it reads that check's verdict.
+                    "already_running": len(existing.run.expected) or 1,
+                },
+                notice=f"{sha[:7]} {'is already being checked' if going else 'was already checked'} on {branch}: following that check.",
+                reused=existing.check,
+            )
+    applying = StandardEngine().standards_for_branch(project, branch)
+    plan = change_plan(project, applying, branch)
+    standards = [s for s in applying if str(s.pk) in plan.run]
+    summary = enqueue_run(
+        project,
+        standards,
+        triggered_by=CHECK_REQUEST_TRIGGER,
+        user=user,
+        ref=branch,
+        commit_sha=sha,
+        committed_at=committed_at,
+        skip_running=False,
+        plan=plan,
+    )
+    if summary is None:
+        notice = f"No standards apply to {branch}."
+    elif summary.get("paused"):
+        notice = summary["message"]
+    else:
+        notice = f"Running {summary['queued']} standard{'s' if summary['queued'] != 1 else ''} on {target}."
     return BranchRun(branch=branch, commit_sha=sha, summary=summary, notice=notice)
 
 
@@ -329,10 +447,11 @@ def branch_status(project, branch: str) -> list:
     return current_results([project], branch=branch)
 
 
-def commit_results(project, sha: str) -> CommitRow:
+def commit_results(project, sha: str, branch: str | None = None) -> CommitRow:
     """One commit's runs from what GitGrit recorded (no platform call), on
-    the branch it is read on (``scoring.commit_branch``, ``row.branch``)."""
-    row = CommitRow(sha=sha, branch=commit_branch(project, sha, None))
+    ``branch`` or, without it, the branch it is read on
+    (``scoring.commit_branch``, ``row.branch``)."""
+    row = CommitRow(sha=sha, branch=branch or commit_branch(project, sha, None))
     _attach_checks(project, [row], row.branch)
     return row
 

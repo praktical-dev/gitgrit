@@ -444,12 +444,21 @@ class ProjectCommitView(WorkspaceAPIView):
             "From what GitGrit recorded; 404 when the commit was never checked. "
             "Poll this after `run_project_check` until `commit_score.outcome` "
             "is no longer `checking`: then it is `failed`, `scored`, or `no_score` "
-            "(`reason` says which standard errored or was not run)."
+            "(`reason` says which standard errored or was not run). With "
+            "`branch`, the commit as checked on that branch (what CI asked "
+            "for); without it, on the branch it was last checked on."
         ),
+        parameters=[
+            OpenApiParameter(
+                "branch", str, required=False,
+                description="Read the commit's checks on this branch.",
+            )
+        ],
         responses=s.CommitSerializer,
     )
     def get(self, request, project_id, sha, **_):
-        return Response(_health.commit(self.tenant, str(project_id), sha))
+        branch = request.query_params.get("branch") or None
+        return Response(_health.commit(self.tenant, str(project_id), sha, branch))
 
 
 class ProjectCheckView(WorkspaceAPIView):
@@ -458,9 +467,14 @@ class ProjectCheckView(WorkspaceAPIView):
         tags=["health"],
         summary="Check a commit now",
         description=(
-            "Runs the standards that apply to the branch, in the background, on "
-            "one commit or on the branch's latest commit. Standards already "
-            "running are left alone."
+            "Makes sure one commit (or the branch's latest commit) is checked: "
+            "when its newest check on the branch is still running or ended "
+            "in a verdict (failed or scored), nothing is queued and "
+            "`reused_check` names it; otherwise every standard that applies "
+            "to the branch runs on it in the background. "
+            "A check that ended with no score is run again. `paused` and "
+            "`nothing_to_run` say why nothing was queued. Then poll "
+            "`get_project_commit`."
         ),
         request=s.RunCheckSerializer,
         responses={202: s.RunCheckResultSerializer},
