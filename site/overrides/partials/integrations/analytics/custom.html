@@ -1,27 +1,36 @@
 {#
   PostHog web analytics (Material's "custom" analytics provider, enabled by
-  extra.analytics in mkdocs.yml), strictly after consent.
+  extra.analytics in mkdocs.yml), strictly after consent. The cookie banner
+  is @praktical/site-kit's <praktical-consent> (partials/consent.html; the
+  kit's file is served from our own host by hooks/site_kit.py).
 
   - Nothing loads before consent: no PostHog script, no request, nothing
     stored. EU rules (ePrivacy Art. 5(3), in Spain LSSI-CE Art. 22.2, read
     with EDPB Guidelines 2/2023) treat a tracking script as access to the
     device even without cookies, so even cookieless counting waits for
-    "Accept". The banner is partials/consent.html.
-  - "Accept" loads PostHog on the spot: its ph_<key>_posthog cookie
-    (365 days, this host only) and session replay with every input masked.
-    "Reject" opts out if PostHog is already running and deletes its cookies
-    and storage (purge()); PostHog never loads again for that visitor.
-  - The choice is ours to remember: gg_consent in localStorage holds
-    {v, choice, at}, strictly necessary. It is void after 365 days or when
-    consent_version in mkdocs.yml changes (bump it whenever
-    legal/cookies.md changes what we set), and the banner asks again. Until
-    a new "Accept", any old PostHog cookie or storage is purged on load.
-    "Cookie settings" in the footer reopens the banner.
+    the visitor to allow analytics.
+  - The second script below is held back (type="text/plain"
+    data-consent="analytics"): the kit runs it only once the visitor allows
+    analytics (Accept all, or Customize), on that page and on every later one.
+    It loads PostHog: its ph_<key>_posthog cookie (365 days, this host only)
+    and session replay with every input masked.
+  - The first script runs on every page, before any choice: unless the
+    stored choice (the kit's praktical-consent in localStorage, for this
+    consent_version) allows analytics, it removes whatever PostHog left
+    behind. It also drops gg_consent, the record of our old banner, so
+    everyone is asked again. When the visitor withdraws analytics, the kit
+    removes ph_* and __ph* cookies and storage and reloads the page; this
+    script first stops a PostHog that is already running, so it can't write
+    them back while the page unloads.
+  - "Cookie settings" in the footer (data-praktical-consent="open") reopens
+    the choice. consent_version in mkdocs.yml: bump it whenever
+    legal/cookies.md changes what we set, and everyone is asked again.
   - Never call identify(): visitors stay anonymous even with a cookie.
-  - Production only: runs on gitgrit.dev, not staging or local mkdocs serve.
-    before_send is a second guard and drops every event unless the hostname
-    is still that host, so nothing is sent from localhost, 127.0.0.1,
-    staging, or www. Off production the banner never shows.
+  - Production only: PostHog runs on gitgrit.dev, not staging or local
+    mkdocs serve. before_send is a second guard and drops every event unless
+    the hostname is still that host, so nothing is sent from localhost,
+    127.0.0.1, staging, or www. The banner itself shows everywhere, as on our
+    other sites, so it can be seen and tested before production.
   - api_host is PostHog's managed reverse proxy on our own subdomain
     (extra.analytics.api_host). The loader fetches the SDK from
     <api_host>/static/array.js.
@@ -42,23 +51,18 @@
   - Loader stub: PostHog's official snippet (posthog.com/docs/libraries/js).
 #}
 <script>
-  function __md_analytics() {
-    if (location.hostname !== "{{ config.extra.analytics.host }}") return;
-
-    var KEY = "gg_consent";
+  (function () {
     var VERSION = "{{ config.extra.analytics.consent_version }}";
-    var MAX_AGE = 365 * 24 * 60 * 60 * 1000;
     var PH = "ph_{{ config.extra.analytics.key }}_posthog";
-    var started = false;
 
-    // "accepted", "rejected", or null: none yet, expired, or an older notice.
-    function choice() {
+    // Whether the stored choice, for this notice, allows analytics.
+    function allowed() {
       try {
-        var c = JSON.parse(localStorage.getItem(KEY) || "null");
-        if (c && c.v === VERSION && (c.choice === "accepted" || c.choice === "rejected")
-            && Date.now() - c.at < MAX_AGE) return c.choice;
-      } catch (e) {}
-      return null;
+        var c = JSON.parse(localStorage.getItem("praktical-consent") || "null");
+        return !!(c && c.version === VERSION && c.granted && c.granted.analytics === true);
+      } catch (e) {
+        return false;
+      }
     }
 
     // Delete whatever PostHog left behind (its cookies and storage).
@@ -77,79 +81,56 @@
       } catch (e) {}
     }
 
-    function start() {
-      if (started) return;
-      started = true;
-    !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-      posthog.init("{{ config.extra.analytics.key }}", {
-        api_host: "{{ config.extra.analytics.api_host }}",
-        ui_host: "https://eu.posthog.com",
-        defaults: "2026-08-30",
-        cross_subdomain_cookie: false,
-        enable_heatmaps: true,
-        session_recording: { maskAllInputs: true },
-        // Defence in depth: never send from localhost, 127.0.0.1, staging or www.
-        before_send: function (event) {
-          return location.hostname === "{{ config.extra.analytics.host }}" ? event : null;
-        },
-      });
-      whenReady(track);
-    }
+    try { localStorage.removeItem("gg_consent"); } catch (e) {}
+    var before = allowed();
+    if (!before) purge();
 
-    function banner(show) {
-      var el = document.querySelector(".gg-consent");
-      if (!el) return;
-      if (show) el.removeAttribute("hidden");
-      else el.setAttribute("hidden", "");
-    }
-
-    function decide(value) {
-      try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, choice: value, at: Date.now() })); } catch (e) {}
-      if (value === "accepted") {
-        start();
-        posthog.opt_in_capturing();
-      } else {
-        if (started) {
-          // Withdrawing on a page where PostHog already runs. Opting out alone
-          // leaves its cookies and storage, and the running SDK rewrites them
-          // after purge(): stop replay, stop persisting, drop anything queued.
-          posthog.opt_out_capturing();
-          posthog.stopSessionRecording();
-          posthog.set_config({
-            disable_persistence: true,
-            disable_session_recording: true,
-            before_send: function () { return null; },
-          });
-        }
-        purge();
+    window.addEventListener("praktical-consent", function (ev) {
+      var now = !!(ev.detail && ev.detail.granted && ev.detail.granted.analytics);
+      if (now && !before) window.__gg_analytics_just_allowed = true;
+      if (!now && window.__gg_posthog_started && window.posthog) {
+        // Withdrawn on a page where PostHog runs: opting out alone leaves its
+        // cookies and storage, and the running SDK rewrites them while the
+        // page unloads. Stop replay, stop persisting, drop anything queued.
+        window.posthog.opt_out_capturing();
+        window.posthog.stopSessionRecording();
+        window.posthog.set_config({
+          disable_persistence: true,
+          disable_session_recording: true,
+          before_send: function () { return null; },
+        });
       }
-      banner(false);
-    }
+      if (!now) purge();
+      before = now;
+    });
+  })();
+</script>
+<script type="text/plain" data-consent="analytics">
+  (function () {
+    if (location.hostname !== "{{ config.extra.analytics.host }}") return;
 
-    function wire() {
-      if (!document.querySelector(".gg-consent")) return;
-      var open = document.querySelector("[data-gg-consent-open]");
-      if (open) open.removeAttribute("hidden");
-      if (!choice()) banner(true);
-      document.addEventListener("click", function (ev) {
-        var btn = ev.target && ev.target.closest ? ev.target.closest("[data-gg-consent]") : null;
-        if (!btn) return;
-        var action = btn.getAttribute("data-gg-consent");
-        if (action === "accept") decide("accepted");
-        else if (action === "reject") decide("rejected");
-        else if (action === "open") banner(true);
-      });
-    }
+    !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+    posthog.init("{{ config.extra.analytics.key }}", {
+      api_host: "{{ config.extra.analytics.api_host }}",
+      ui_host: "https://eu.posthog.com",
+      defaults: "2026-08-30",
+      cross_subdomain_cookie: false,
+      enable_heatmaps: true,
+      session_recording: { maskAllInputs: true },
+      // Defence in depth: never send from localhost, 127.0.0.1, staging or www.
+      before_send: function (event) {
+        return location.hostname === "{{ config.extra.analytics.host }}" ? event : null;
+      },
+    });
+    window.__gg_posthog_started = true;
+    if (window.__gg_analytics_just_allowed) posthog.opt_in_capturing();
+    whenReady(track);
 
-    // This script runs in <head>, so wait for the body.
+    // Runs from <head> when the choice was made on an earlier page.
     function whenReady(fn) {
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
       else fn();
     }
-
-    if (choice() === "accepted") start();
-    else purge();
-    whenReady(wire);
 
     // ── Tracking: named CTA events and the pricing page (only once PostHog runs) ──
     function track() {
@@ -255,5 +236,5 @@
         });
       }
     }
-  }
+  })();
 </script>

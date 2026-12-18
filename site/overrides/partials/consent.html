@@ -1,18 +1,12 @@
 {#
-  Cookie consent banner. Hidden until the analytics script
-  (partials/integrations/analytics/custom.html) finds no valid choice, so it
-  only ever shows on production. Nothing analytics-related loads until Accept. Accept and Reject look the same on purpose:
-  refusing must be as easy as accepting (EU ePrivacy / UK PECR). Closing it
-  any other way is not consent; nothing loads.
+  @praktical/site-kit, shared by our websites (overrides/main.html loads it;
+  hooks/site_kit.py serves its file from our own host):
+  - <praktical-consent>: the cookie banner. Accept all, Essential only, or
+    Customize. Analytics (partials/integrations/analytics/custom.html) is
+    held back until the visitor allows it. version is
+    extra.analytics.consent_version: a new one asks everyone again.
+  - <praktical-accessibility>: the accessibility menu (text size, contrast,
+    readable font, animations and more), with the way to the statement.
 #}
-<div class="gg-consent" role="region" aria-label="Cookie consent" hidden>
-  <p class="gg-consent__text">
-    May we use cookies and analytics, including session replay? They show us how the site is used, across visits.
-    If you say no, no analytics runs and nothing is stored on your device except your choice.
-    <a href="{{ 'legal/cookies/' | url }}">Cookie notice</a>
-  </p>
-  <div class="gg-consent__actions">
-    <button type="button" class="gg-consent__btn" data-gg-consent="reject">Reject</button>
-    <button type="button" class="gg-consent__btn" data-gg-consent="accept">Accept</button>
-  </div>
-</div>
+<praktical-consent policy="{{ 'legal/cookies/' | url }}" version="{{ config.extra.analytics.consent_version }}" categories="analytics"></praktical-consent>
+<praktical-accessibility statement="{{ 'legal/accessibility/' | url }}"></praktical-accessibility>
