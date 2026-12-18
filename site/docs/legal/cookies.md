@@ -34,9 +34,9 @@ On [gitgrit.dev](https://gitgrit.dev) (not the app) we use PostHog, hosted in th
 | `ph_<key>_posthog__flags` (local storage) | PostHog's settings for this site, cached. | Until you reject or clear site data. | Only after you allow analytics. |
 | `__ph_opt_in_out_<key>` (local storage) | PostHog's copy of your choice. | Until you reject or clear site data. | Only after you allow analytics. |
 | `praktical-consent` (local storage) | Remembers your choice and the version of this notice you answered, so we don't ask on every page. Strictly necessary. | Until this notice changes what it describes, then we ask again. | When you choose. |
-| `praktical-a11y` (local storage) | Remembers the settings you picked in the accessibility menu (text size, contrast, and so on). Strictly necessary: you asked for them. | Until you reset them or clear site data. | Only if you change a setting. |
+| `praktical-a11y` (local storage) | Remembers your settings in the accessibility menu (text size, contrast, and so on), so they apply on every page. It holds only those settings. Strictly necessary. | Until you clear site data. | On your first visit, with the defaults; updated when you change a setting. |
 
-If you refuse analytics or withdraw it later, all the `ph_` and `__ph_` items above are deleted and PostHog no longer loads; only `praktical-consent` (and `praktical-a11y`, if you used the accessibility menu) remains. Data goes to PostHog through `e.gitgrit.dev`, a PostHog-operated address under our domain.
+If you refuse analytics or withdraw it later, all the `ph_` and `__ph_` items above are deleted and PostHog no longer loads; only `praktical-consent` and `praktical-a11y` remain. Data goes to PostHog through `e.gitgrit.dev`, a PostHog-operated address under our domain.
 
 ## Booking a demo
 
