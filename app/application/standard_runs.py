@@ -22,7 +22,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from app.application.commit_checks import forget_platform_lists
+from app.application.commit_checks import checking_commits_of, forget_platform_lists, requested_check_answers
 from app.application.changed_paths import ChangedPaths
 from app.application import workspace_limits
 from app.application.event_bus import publish
@@ -403,27 +403,41 @@ def enqueue_for_event(
             logger.info("Only scheduled standards matched %s on project=%s", event.event_type, project.name)
             continue
 
-        logger.info(
-            "Queueing %d standard(s) for project '%s' (event=%s)",
-            len(standards),
-            project.name,
-            event.event_type,
-        )
-        # Every event gets its own run — a push while the previous push's run
-        # is still in flight must not be dropped (skip_running=False); the
-        # per-project job lock serializes them instead.
-        summary = enqueue_run(
-            project,
-            standards,
-            event_type=event.event_type,
-            triggered_by=event.actor or "",
-            user=actor_user,
-            ref=event.ref or "",
-            commit_sha=event.commit_sha,
-            committed_at=parse_datetime(event.committed_at) if event.committed_at else None,
-            skip_running=False,
-            plan=plan,
-        )
+        # Under the project's lock, so CI asking for the same commit
+        # (``commit_checks.check_commit``) and this event decide one at a time.
+        with checking_commits_of(project):
+            if requested_check_answers(project, event.commit_sha, _branch(project, event.ref or ""), plan.expected):
+                # CI asked for this commit first and its check already covers
+                # what the event would run: running it again would run (and
+                # count) the same standards on the same commit twice.
+                logger.info(
+                    "Commit %s on project=%s is already checked at CI's request; not running it again (event=%s)",
+                    event.commit_sha[:7],
+                    project.name,
+                    event.event_type,
+                )
+                continue
+            logger.info(
+                "Queueing %d standard(s) for project '%s' (event=%s)",
+                len(standards),
+                project.name,
+                event.event_type,
+            )
+            # Every event gets its own run — a push while the previous push's run
+            # is still in flight must not be dropped (skip_running=False); the
+            # per-project job lock serializes them instead.
+            summary = enqueue_run(
+                project,
+                standards,
+                event_type=event.event_type,
+                triggered_by=event.actor or "",
+                user=actor_user,
+                ref=event.ref or "",
+                commit_sha=event.commit_sha,
+                committed_at=parse_datetime(event.committed_at) if event.committed_at else None,
+                skip_running=False,
+                plan=plan,
+            )
         if summary:
             queued.extend(summary["executions"])
 

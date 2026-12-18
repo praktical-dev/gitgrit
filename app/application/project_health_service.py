@@ -155,24 +155,29 @@ class ProjectHealthService:
             "commits": [_commit(project, row, branch) for row in rows],
         }
 
-    def commit(self, tenant: Tenant, project_id: str, sha: str) -> dict:
-        """One commit's checks, from what GitGrit recorded."""
+    def commit(self, tenant: Tenant, project_id: str, sha: str, branch: str | None = None) -> dict:
+        """One commit's checks, from what GitGrit recorded: on ``branch``,
+        or on the branch the commit is read on."""
         project = self._project(tenant, project_id)
-        row = commit_checks.commit_results(project, sha)
+        row = commit_checks.commit_results(project, sha, branch)
         if not row.checked:
-            raise NotFoundError(f"No checks recorded for commit {sha}")
+            raise NotFoundError(f"No checks recorded for commit {sha}" + (f" on {branch}" if branch else ""))
         return _commit(project, row, row.branch)
 
     def run(self, tenant: Tenant, user, project_id: str, branch: str | None, sha: str = "") -> dict:
-        """Check a branch's latest commit, or one commit, now."""
+        """Make sure a branch's latest commit, or one commit, is checked
+        (``commit_checks.check_commit``): follow the check it already has,
+        or queue one."""
         project = self._project(tenant, project_id)
-        run = commit_checks.run_on_branch(
-            project, branch or project.default_branch, sha=sha, user=user
-        )
+        run = commit_checks.check_commit(project, branch or project.default_branch, sha=sha, user=user)
+        summary = run.summary or {}
         return {
             "branch": run.branch,
             "commit_sha": run.commit_sha or None,
-            "queued": run.summary["queued"] if run.summary else 0,
-            "already_running": run.summary["already_running"] if run.summary else 0,
+            "queued": summary.get("queued", 0),
+            "already_running": summary.get("already_running", 0),
             "message": run.notice,
+            "reused_check": str(run.reused.pk) if run.reused else None,
+            "paused": bool(summary.get("paused")),
+            "nothing_to_run": run.summary is None,
         }

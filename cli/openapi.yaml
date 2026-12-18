@@ -1015,9 +1015,12 @@ paths:
   /api/v1/workspaces/{workspace_id}/projects/{project_id}/checks/:
     post:
       operationId: run_project_check
-      description: Runs the standards that apply to the branch, in the background,
-        on one commit or on the branch's latest commit. Standards already running
-        are left alone.
+      description: 'Makes sure one commit (or the branch''s latest commit) is checked:
+        when its newest check on the branch is still running or ended in a verdict
+        (failed or scored), nothing is queued and `reused_check` names it; otherwise
+        every standard that applies to the branch runs on it in the background. A
+        check that ended with no score is run again. `paused` and `nothing_to_run`
+        say why nothing was queued. Then poll `get_project_commit`.'
       summary: Check a commit now
       parameters:
       - in: path
@@ -1135,9 +1138,16 @@ paths:
       description: 'From what GitGrit recorded; 404 when the commit was never checked.
         Poll this after `run_project_check` until `commit_score.outcome` is no longer
         `checking`: then it is `failed`, `scored`, or `no_score` (`reason` says which
-        standard errored or was not run).'
+        standard errored or was not run). With `branch`, the commit as checked on
+        that branch (what CI asked for); without it, on the branch it was last checked
+        on.'
       summary: One commit's checks
       parameters:
+      - in: query
+        name: branch
+        schema:
+          type: string
+        description: Read the commit's checks on this branch.
       - in: path
         name: project_id
         schema:
@@ -3820,8 +3830,24 @@ components:
           type: integer
         already_running:
           type: integer
+          description: 'Standards not queued again: running already, or covered by
+            the commit''s existing check this request follows (reused_check).'
         message:
           type: string
+        reused_check:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'The commit''s existing check this request follows instead
+            of queueing one (started by its push or pull request, or an earlier request):
+            poll the commit for its verdict. Null when a check was queued.'
+        paused:
+          type: boolean
+          description: 'Nothing was queued: the workspace has no runs left this month
+            (message says so).'
+        nothing_to_run:
+          type: boolean
+          description: 'Nothing was queued: no standard applies to the branch.'
       required:
       - already_running
       - branch

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -25,18 +26,34 @@ func newCheckCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Check a commit against the project's standards",
-		Long: `Run the standards that apply to a branch, on one commit or on the branch's
-latest commit. With --wait, wait until the check finishes and exit by the
-commit's score — for CI, always pass the commit you built:
+		Long: `Make sure a commit is checked against the standards that apply to its
+branch: one commit (--sha) or the branch's latest. When the commit already
+has a check on the branch (its push or pull request started one), that
+check is followed instead of running the standards again; a check that ended
+with no score runs again. With --wait, wait for the verdict and exit by it.
 
-  gitgrit check --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" --wait
+In CI, always pass the project, the branch and the commit you built. In
+GitHub Actions:
+
+  pull_request:  --branch "${{ github.head_ref }}"
+                 --sha "${{ github.event.pull_request.head.sha }}"
+  push:          --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"
+  tag push:      --branch "${{ github.event.repository.default_branch }}"
+                 --sha "$GITHUB_SHA"
+
+  gitgrit check --project "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --wait
+
+(--project names the repository, so no checkout is needed. On a pull request
+$GITHUB_SHA is GitHub's merge commit, which GitGrit never checks.)
 
 Exit codes with --wait:
   0  the commit is scored and passes
   1  the commit failed: every standard ran and a Required one failed (it
      reads F and has no score), or the score is under --fail-under
   2  no score: an expected standard errored or never ran on the commit
-     (the reason says which), or --timeout passed while still checking
+     (the reason says which), nothing ran or will run (no standard applies
+     to the branch, or the workspace's runs are paused), or --timeout
+     passed while still checking
 
 Inside a git repository the branch defaults to the checked-out one.`,
 		Args: cobra.NoArgs,
@@ -74,15 +91,17 @@ Inside a git repository the branch defaults to the checked-out one.`,
 					fmt.Fprintln(cmd.ErrOrStderr(), "Tip: pass --sha with the commit you built, so the score is for exactly that commit.")
 				}
 			}
-			if run.Queued == 0 && run.AlreadyRunning == 0 {
-				return nil // nothing applies to the branch
+			if why := nothingRuns(run); why != "" {
+				// Fail closed: a gate that ran nothing must not pass.
+				fmt.Fprintln(cmd.ErrOrStderr(), why)
+				return &ExitError{Code: 2}
 			}
 			ctx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 			var commit *api.Commit
 			var raw []byte
 			if run.CommitSha != nil {
-				commit, raw, err = waitForCommit(ctx, t, *run.CommitSha)
+				commit, raw, err = waitForCommit(ctx, t, *run.CommitSha, run.Branch)
 			} else {
 				commit, raw, err = waitForBranchHead(ctx, t, run.Branch)
 			}
@@ -119,12 +138,34 @@ Inside a git repository the branch defaults to the checked-out one.`,
 	return cmd
 }
 
+// nothingRuns says why a check request started nothing and follows nothing
+// (the workspace's runs are paused, or no standard applies to the branch),
+// or "" when there is a check to wait for. Servers from before reused_check,
+// paused and nothing_to_run say it by queueing nothing.
+func nothingRuns(run *api.RunCheckResult) string {
+	if run.ReusedCheck != nil {
+		return ""
+	}
+	paused := run.Paused != nil && *run.Paused
+	nothing := run.NothingToRun != nil && *run.NothingToRun
+	if !paused && !nothing && (run.Queued > 0 || run.AlreadyRunning > 0) {
+		return ""
+	}
+	if run.Message != "" {
+		return "No score: " + strings.TrimSuffix(run.Message, ".") + "."
+	}
+	return "No score: nothing ran on the commit."
+}
+
 // verdict turns a finished check into the exit code and, when it is not 0,
 // a sentence saying why: the commit's one outcome decides.
 func verdict(c *api.Commit, failUnder int) (int, string) {
 	s := c.CommitScore
 	if s == nil {
 		return 2, "No score: the commit has no outcome yet."
+	}
+	if s.Standards.Expected == 0 {
+		return 2, "No score: no standard was expected on the commit."
 	}
 	switch s.Outcome {
 	case api.OutcomeEnumChecking:
@@ -147,9 +188,15 @@ func verdict(c *api.Commit, failUnder int) (int, string) {
 	return 0, ""
 }
 
-func waitForCommit(ctx context.Context, t *target, sha string) (*api.Commit, []byte, error) {
+// waitForCommit polls the commit, as checked on branch, until none of its runs
+// is going: its newest check there gives the verdict, whichever started it.
+func waitForCommit(ctx context.Context, t *target, sha, branch string) (*api.Commit, []byte, error) {
+	params := &api.GetProjectCommitParams{}
+	if branch != "" {
+		params.Branch = &branch
+	}
 	for {
-		resp, err := t.s.API.GetProjectCommitWithResponse(ctx, t.ws.ID, t.p.ID, sha)
+		resp, err := t.s.API.GetProjectCommitWithResponse(ctx, t.ws.ID, t.p.ID, sha, params)
 		if err != nil {
 			return nil, nil, waitErr(ctx, err)
 		}

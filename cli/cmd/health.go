@@ -200,7 +200,7 @@ func newCommitCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			resp, err := t.s.API.GetProjectCommitWithResponse(cmd.Context(), t.ws.ID, t.p.ID, gitctx.FullSHA(args[0]))
+			resp, err := t.s.API.GetProjectCommitWithResponse(cmd.Context(), t.ws.ID, t.p.ID, gitctx.FullSHA(args[0]), nil)
 			if err != nil {
 				return err
 			}

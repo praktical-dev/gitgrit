@@ -249,3 +249,108 @@ class TestRunCheck(HealthAPITestCase):
         self.auth = {"Authorization": f"Bearer {make_oauth_token(self.user, scope='read')}"}
         assert self.send("post", f"{self.p}/checks/").status_code == 403
         assert self.get(f"{self.p}/health/").status_code == 200
+
+
+class TestCheckFollowsTheCommitsCheck(HealthAPITestCase):
+    """CI's ``gitgrit check`` on a commit its push or pull request already
+    started a check of follows that check: nothing runs (or counts) twice."""
+
+    def ask(self, sha=A, branch="main"):
+        r = self.send("post", f"{self.p}/checks/", {"branch": branch, "sha": sha})
+        assert r.status_code == 202, r.content
+        return r.json()
+
+    def test_a_check_still_going_is_followed(self):
+        running = self.check(A, status=Status.RUNNING, score=0)
+        body = self.ask()
+        assert body["queued"] == 0
+        assert body["already_running"] == 1  # an older CLI waits on it
+        assert body["reused_check"] == str(running.commit_check_id)
+        assert (body["paused"], body["nothing_to_run"]) == (False, False)
+        assert "is already being checked on main" in body["message"]
+        assert CommitCheck.objects.count() == 1
+        assert StandardExecution.objects.count() == 1
+
+    def test_a_finished_verdict_is_followed(self):
+        failed = self.check(A, status=Status.FAILED, score=10)
+        body = self.ask()
+        assert (body["queued"], body["reused_check"]) == (0, str(failed.commit_check_id))
+        assert "was already checked" in body["message"]
+        assert CommitCheck.objects.count() == 1
+
+    def test_a_check_with_no_score_runs_again(self):
+        self.check(A, status=Status.ERROR, score=0)
+        body = self.ask()
+        assert (body["queued"], body["reused_check"]) == (1, None)
+        assert CommitCheck.objects.count() == 2
+
+    def test_a_check_on_another_branch_is_not_followed(self):
+        self.check(A, branch="feature/x", status=Status.RUNNING, score=0)
+        body = self.ask(branch="main")
+        assert (body["queued"], body["reused_check"]) == (1, None)
+
+    def test_a_standard_running_on_another_commit_still_runs_on_this_one(self):
+        """The race CI hit: the standard was running on the previous push,
+        so the commit's check left it out and read "not run"."""
+        self.check(B, status=Status.RUNNING, score=0)
+        body = self.ask(sha=A)
+        assert (body["queued"], body["already_running"]) == (1, 0)
+        check = CommitCheck.objects.get(commit_sha=A)
+        assert check.expected_standard_ids == [str(self.standard.pk)]
+        assert check.executions.count() == 1
+
+    def test_paused_workspace_says_so(self):
+        with mock.patch("app.application.workspace_limits.allow_runs", return_value=False), \
+                mock.patch("app.application.workspace_limits.paused_message", return_value="Runs are paused."):
+            body = self.ask()
+        assert body["message"] == "Runs are paused."
+        assert (body["queued"], body["paused"], body["nothing_to_run"]) == (0, True, False)
+        assert body["reused_check"] is None
+
+    def test_nothing_applies_says_so(self):
+        self.project.standards.clear()
+        body = self.ask()
+        assert (body["queued"], body["already_running"], body["nothing_to_run"]) == (0, 0, True)
+        assert body["message"] == "No standards apply to main."
+
+    def test_the_webhook_after_ci_does_not_run_it_again(self):
+        from app.application.standard_runs import enqueue_for_event
+        from app.domain.events import DomainEvent
+
+        self.project.platform = "github"
+        self.project.external_id = "77"
+        self.project.save()
+        self.ask()
+        event = DomainEvent(
+            event_type="push", platform="github", external_project_id="77",
+            ref="refs/heads/main", commit_sha=A, changed_paths=None, base_sha="",
+        )
+        with mock.patch("app.application.standard_runs.resolve_user", return_value=None):
+            assert enqueue_for_event(event) == []
+        assert CommitCheck.objects.count() == 1
+        assert StandardExecution.objects.count() == 1
+
+    def test_the_webhook_for_another_commit_still_runs(self):
+        from app.application.standard_runs import enqueue_for_event
+        from app.domain.events import DomainEvent
+
+        self.project.platform = "github"
+        self.project.external_id = "77"
+        self.project.save()
+        self.ask(sha=A)
+        event = DomainEvent(
+            event_type="push", platform="github", external_project_id="77",
+            ref="refs/heads/main", commit_sha=C, changed_paths=None, base_sha="",
+        )
+        with mock.patch("app.application.standard_runs.resolve_user", return_value=None):
+            assert len(enqueue_for_event(event)) == 1
+        assert CommitCheck.objects.count() == 2
+
+    def test_reading_the_commit_on_the_branch_ci_asked_for(self):
+        self.check(A, branch="feature/x", status=Status.PASSED, score=100)
+        self.check(A, branch="main", status=Status.FAILED, score=10)
+        on_main = self.get(f"{self.p}/commits/{A}/", branch="main").json()
+        on_feature = self.get(f"{self.p}/commits/{A}/", branch="feature/x").json()
+        assert (on_main["commit_score"]["value"], on_main["commit_score"]["commit"]["branch"]) == (10, "main")
+        assert (on_feature["commit_score"]["value"], on_feature["commit_score"]["commit"]["branch"]) == (100, "feature/x")
+        assert self.get(f"{self.p}/commits/{A}/", branch="nope").status_code == 404

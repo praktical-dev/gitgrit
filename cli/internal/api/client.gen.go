@@ -1438,13 +1438,23 @@ type RunCheckRequest struct {
 
 // RunCheckResult defines model for RunCheckResult.
 type RunCheckResult struct {
+	// AlreadyRunning Standards not queued again: running already, or covered by the commit's existing check this request follows (reused_check).
 	AlreadyRunning int    `json:"already_running"`
 	Branch         string `json:"branch"`
 
 	// CommitSha Null when the platform could not resolve the head yet.
 	CommitSha *string `json:"commit_sha"`
 	Message   string  `json:"message"`
-	Queued    int     `json:"queued"`
+
+	// NothingToRun Nothing was queued: no standard applies to the branch.
+	NothingToRun *bool `json:"nothing_to_run,omitempty"`
+
+	// Paused Nothing was queued: the workspace has no runs left this month (message says so).
+	Paused *bool `json:"paused,omitempty"`
+	Queued int   `json:"queued"`
+
+	// ReusedCheck The commit's existing check this request follows instead of queueing one (started by its push or pull request, or an earlier request): poll the commit for its verdict. Null when a check was queued.
+	ReusedCheck *openapi_types.UUID `json:"reused_check,omitempty"`
 }
 
 // RunsSummary defines model for RunsSummary.
@@ -1797,6 +1807,12 @@ type ListProjectCommitsParams struct {
 	Page   *int    `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// GetProjectCommitParams defines parameters for GetProjectCommit.
+type GetProjectCommitParams struct {
+	// Branch Read the commit's checks on this branch.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty"`
+}
+
 // GetProjectHealthParams defines parameters for GetProjectHealth.
 type GetProjectHealthParams struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty"`
@@ -2115,7 +2131,7 @@ type ClientInterface interface {
 	UploadProjectCommitWithBody(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetProjectCommit request
-	GetProjectCommit(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetProjectCommit(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, params *GetProjectCommitParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetProjectHealth request
 	GetProjectHealth(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, params *GetProjectHealthParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2728,8 +2744,8 @@ func (c *Client) UploadProjectCommitWithBody(ctx context.Context, workspaceId op
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetProjectCommit(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetProjectCommitRequest(c.Server, workspaceId, projectId, sha)
+func (c *Client) GetProjectCommit(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, params *GetProjectCommitParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectCommitRequest(c.Server, workspaceId, projectId, sha, params)
 	if err != nil {
 		return nil, err
 	}
@@ -4687,7 +4703,7 @@ func NewUploadProjectCommitRequestWithBody(server string, workspaceId openapi_ty
 }
 
 // NewGetProjectCommitRequest generates requests for GetProjectCommit
-func NewGetProjectCommitRequest(server string, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string) (*http.Request, error) {
+func NewGetProjectCommitRequest(server string, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, params *GetProjectCommitParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -4724,6 +4740,33 @@ func NewGetProjectCommitRequest(server string, workspaceId openapi_types.UUID, p
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Branch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "branch", *params.Branch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -5920,7 +5963,7 @@ type ClientWithResponsesInterface interface {
 	UploadProjectCommitWithBodyWithResponse(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadProjectCommitResponse, error)
 
 	// GetProjectCommitWithResponse request
-	GetProjectCommitWithResponse(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, reqEditors ...RequestEditorFn) (*GetProjectCommitResponse, error)
+	GetProjectCommitWithResponse(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, params *GetProjectCommitParams, reqEditors ...RequestEditorFn) (*GetProjectCommitResponse, error)
 
 	// GetProjectHealthWithResponse request
 	GetProjectHealthWithResponse(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, params *GetProjectHealthParams, reqEditors ...RequestEditorFn) (*GetProjectHealthResponse, error)
@@ -8128,8 +8171,8 @@ func (c *ClientWithResponses) UploadProjectCommitWithBodyWithResponse(ctx contex
 }
 
 // GetProjectCommitWithResponse request returning *GetProjectCommitResponse
-func (c *ClientWithResponses) GetProjectCommitWithResponse(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, reqEditors ...RequestEditorFn) (*GetProjectCommitResponse, error) {
-	rsp, err := c.GetProjectCommit(ctx, workspaceId, projectId, sha, reqEditors...)
+func (c *ClientWithResponses) GetProjectCommitWithResponse(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, sha string, params *GetProjectCommitParams, reqEditors ...RequestEditorFn) (*GetProjectCommitResponse, error) {
+	rsp, err := c.GetProjectCommit(ctx, workspaceId, projectId, sha, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

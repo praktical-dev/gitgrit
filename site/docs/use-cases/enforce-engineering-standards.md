@@ -35,13 +35,19 @@ When a check fails, GitGrit shows **the commit, the branch and the exact reason*
 Mark a standard **Required** and a failure fails the project. Add one step to your pipeline and **the build fails too**:
 
 ```yaml
-- run: curl -fsSL https://gitgrit.dev/install.sh | sh
-- run: ~/.local/bin/gitgrit check --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" --wait
-  env:
-    GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+  gitgrit:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.fork != true
+    steps:
+      - run: curl -fsSL https://gitgrit.dev/install.sh | sh
+      - run: ~/.local/bin/gitgrit check --project "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --wait
+        env:
+          GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+          BRANCH: ${{ github.head_ref || (github.ref_type == 'tag' && github.event.repository.default_branch) || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 ```
 
-Add `--fail-under 90` to also fail any build that drops **below an A**. See the [CLI guide](../getting-started/cli.md).
+It waits for the check GitGrit already runs on the commit, so **nothing runs twice**. Add `--fail-under 90` to also fail any build that drops **below an A**. See the [CLI guide](../getting-started/cli.md#in-ci).
 
 ### Strict where it counts, gentle elsewhere
 

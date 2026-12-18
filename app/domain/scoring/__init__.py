@@ -28,6 +28,8 @@ Vocabulary, one class per term:
   (``CommitStanding``), ``latest_results`` and ``never_ran_ids`` what to
   list. A commit reads its newest CheckRun alone.
 - ``BranchCommitTimeline``: how a branch's commits and scores are ordered.
+- ``CommitCheckRequest``: someone (CI) asks for a commit to be checked:
+  whether its newest check already answers, so nothing runs twice.
 
 Each run keeps the importance its standard had when it ran, so changing
 importance or attachments later never rescores a commit.
@@ -36,6 +38,7 @@ from app.domain.scoring.attached_standard import AttachedStandard
 from app.domain.scoring.branch_commit_timeline import BranchCommitTimeline
 from app.domain.scoring.check_plan import CheckPlan
 from app.domain.scoring.check_run import CheckRun
+from app.domain.scoring.commit_check_request import CommitCheckRequest
 from app.domain.scoring.commit_score_outcome import CommitScoreOutcome
 from app.domain.scoring.commit_score_value import CommitScoreValue
 from app.domain.scoring.commit_scoring_policy import CommitScoringPolicy
@@ -54,6 +57,7 @@ __all__ = [
     "BranchCommitTimeline",
     "CheckPlan",
     "CheckRun",
+    "CommitCheckRequest",
     "CommitScoreOutcome",
     "CommitScoreValue",
     "CommitScoringPolicy",

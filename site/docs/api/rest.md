@@ -140,12 +140,19 @@ See [The score](../getting-started/projects.md#the-score) for how it is calculat
 ## Example: a CI gate without the CLI
 
 ```sh
-# Run the standards on this commit and wait for the result
+# Make sure this commit is checked (on a pull request, use the head branch
+# and head commit, not GitHub's merge commit)
 curl -s -X POST \
   -H "Authorization: Bearer $GITGRIT_WS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d "{\"sha\": \"$GITHUB_SHA\", \"branch\": \"$GITHUB_REF_NAME\"}" \
+  -d "{\"sha\": \"$SHA\", \"branch\": \"$BRANCH\"}" \
   "https://app.gitgrit.dev/api/v1/workspaces/$WS/projects/$PROJECT/checks/"
+
+# Then poll the commit, as checked on that branch, until `running` is 0
+curl -s -H "Authorization: Bearer $GITGRIT_WS_TOKEN" \
+  "https://app.gitgrit.dev/api/v1/workspaces/$WS/projects/$PROJECT/commits/$SHA/?branch=$BRANCH"
 ```
+
+When the commit already has a check on the branch (its push or pull request started one), the request follows it instead of running the standards again: `queued` is 0 and `reused_check` names it. `paused` or `nothing_to_run` say when nothing ran or will run; a gate should fail then.
 
 `gitgrit check --wait` does this, then polls the commit until every standard has a result, and exits non-zero when a Required standard fails. See [Command Line](../getting-started/cli.md#in-ci).
