@@ -2,7 +2,10 @@
  * Behaviour of the docs-site PostHog snippet.
  *
  * Runs the partial itself (Node's vm plus a tiny DOM). Nothing here is loaded
- * by MkDocs, and the snippet is not modified to export helpers.
+ * by MkDocs, and the snippet is not modified to export helpers. The partial
+ * has two scripts: the PostHog snippet, held back until @praktical/site-kit's
+ * cookie banner allows analytics, and a small guard that runs on every page
+ * and cleans up after PostHog when analytics isn't allowed.
  *
  *   node --test site/tests/analytics_events.test.mjs
  *
@@ -28,6 +31,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const partialPath = path.join(root, "site/overrides/partials/integrations/analytics/custom.html");
 const homePath = path.join(root, "site/overrides/home.html");
 const footerPath = path.join(root, "site/overrides/partials/footer.html");
+const consentPath = path.join(root, "site/overrides/partials/consent.html");
+const mainPath = path.join(root, "site/overrides/main.html");
 const mkdocsPath = path.join(root, "site/mkdocs.yml");
 const builtHome = path.join(root, "site/build/index.html");
 const builtQuickstart = path.join(root, "site/build/getting-started/quickstart/index.html");
@@ -42,10 +47,20 @@ function read(file) {
   return readFileSync(file, "utf8");
 }
 
+// The PostHog snippet: held back until the visitor allows analytics.
 function extractScript(html) {
-  const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  const blocks = [...html.matchAll(/<script type="text\/plain" data-consent="analytics">([\s\S]*?)<\/script>/g)].map((match) => match[1]);
   const script = blocks.find((block) => block.includes("posthog.init"));
-  assert.ok(script, "analytics <script> containing posthog.init was not found");
+  assert.ok(script, "held-back analytics <script> containing posthog.init was not found");
+  assert.equal([...html.matchAll(/posthog\.init/g)].length, 1, "posthog.init appears only in the held-back script");
+  return script;
+}
+
+// The guard: runs on every page, before and after any choice.
+function extractGuard(html) {
+  const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  const script = blocks.find((block) => block.includes('"praktical-consent"'));
+  assert.ok(script, "the consent guard <script> was not found");
   return script;
 }
 
@@ -183,45 +198,15 @@ function bomb(name) {
   );
 }
 
-// localStorage that only lets the consent record through, plus removal of
-// PostHog's own keys (purge).
 const POSTHOG_KEYS = (key) => [`ph_${key}_posthog`, `ph_${key}_posthog__flags`, `__ph_opt_in_out_${key}`];
-function consentStorage(initial) {
-  const data = new Map(initial === undefined ? [] : [["gg_consent", JSON.stringify(initial)]]);
-  const writes = [];
-  const removed = [];
-  return {
-    writes,
-    removed,
-    removeItem(key) {
-      assert.ok(POSTHOG_KEYS(config.key).includes(key), `localStorage.removeItem(${key})`);
-      removed.push(key);
-      data.delete(key);
-    },
-    get record() {
-      return data.has("gg_consent") ? JSON.parse(data.get("gg_consent")) : null;
-    },
-    getItem(key) {
-      assert.equal(key, "gg_consent", `localStorage.getItem(${key})`);
-      return data.has(key) ? data.get(key) : null;
-    },
-    setItem(key, value) {
-      assert.equal(key, "gg_consent", `localStorage.setItem(${key})`);
-      writes.push(key);
-      data.set(key, String(value));
-    },
-  };
-}
 
-// A valid "accepted" record: PostHog loads on page load.
-function accepted() {
-  return consentStorage({ v: config.consentVersion, choice: "accepted", at: Date.now() });
-}
-
-// storage: a consentStorage, a bomb, or undefined (production: accepted; elsewhere: bomb).
+// storage: what localStorage is (default: a bomb).
 // cookie: what document.cookie reads; writes are recorded, and must expire a PostHog cookie.
-function boot(script, loc, setup, storage, cookie) {
-  if (storage === undefined) storage = loc.hostname === "gitgrit.dev" ? accepted() : bomb("localStorage");
+// The held-back snippet runs only once the kit has the visitor's consent, and
+// never touches storage or cookies itself: the default storage is a bomb.
+// globals: set on window before the snippet runs (e.g. the guard's flags).
+function boot(script, loc, setup, storage, cookie, globals = {}) {
+  if (storage === undefined) storage = bomb("localStorage");
   const cookieWrites = [];
   const listeners = [];
   const html = new El("html");
@@ -280,10 +265,9 @@ function boot(script, loc, setup, storage, cookie) {
     JSON,
   };
   sandbox.window = sandbox;
+  Object.assign(sandbox, globals);
   vm.createContext(sandbox);
   vm.runInContext(script, sandbox, { filename: "custom.html" });
-  assert.equal(typeof sandbox.__md_analytics, "function");
-  sandbox.__md_analytics();
   return { sandbox, listeners, location, body, cookieWrites };
 }
 
@@ -571,9 +555,12 @@ function assertSnippet(script, { key }) {
 
 const partial = read(partialPath);
 const sourceScript = extractScript(partial);
+const guardScript = extractGuard(partial);
 const config = analyticsConfig();
 
 test("loader stub, consent-gated init, and storage limits stay intact", () => {
+  // Held back for the kit, which runs it only once analytics is allowed.
+  assert.match(partial, /<script type="text\/plain" data-consent="analytics">\s*\(function \(\) \{\s*if \(location\.hostname !== "\{\{ config\.extra\.analytics\.host \}\}"\) return;/);
   const stub = sourceScript.split("\n").find((line) => line.includes("!function(t,e)"));
   assert.ok(stub);
   assert.equal(
@@ -582,23 +569,25 @@ test("loader stub, consent-gated init, and storage limits stay intact", () => {
   );
   assert.equal(sourceScript.split("!function(t,e)").length, 2);
   assert.equal([...sourceScript.matchAll(/\{\{ config\.extra\.analytics\.host \}\}/g)].length, 2);
-  assert.equal([...sourceScript.matchAll(/\{\{ config\.extra\.analytics\.key \}\}/g)].length, 3);
+  assert.equal([...sourceScript.matchAll(/\{\{ config\.extra\.analytics\.key \}\}/g)].length, 1);
   assert.equal([...sourceScript.matchAll(/\{\{ config\.extra\.analytics\.api_host \}\}/g)].length, 1);
-  assert.equal([...sourceScript.matchAll(/\{\{ config\.extra\.analytics\.consent_version \}\}/g)].length, 1);
+  assert.equal([...sourceScript.matchAll(/\{\{ config\.extra\.analytics\.consent_version \}\}/g)].length, 0);
   assert.doesNotMatch(sourceScript, /cookieless_mode|opt_out_capturing_by_default/);
   assert.match(sourceScript, /maskAllInputs: true/);
-  // Our own storage: the consent record, and removing PostHog's keys.
+  // The snippet keeps nothing itself: the choice is the kit's.
+  assert.doesNotMatch(sourceScript, /localStorage|sessionStorage|document\.cookie|identify\(/);
+  // The guard: reads the kit's record, removes PostHog's keys and our old
+  // banner's record, and its only cookie write is an expiry for PostHog's.
+  assert.equal([...guardScript.matchAll(/\{\{ config\.extra\.analytics\.consent_version \}\}/g)].length, 1);
   assert.deepEqual(
-    [...sourceScript.matchAll(/localStorage\.(\w+)\(([^,)]*)/g)].map((m) => `${m[1]}(${m[2]})`),
-    ["getItem(KEY)", "removeItem(name)", "setItem(KEY)"],
+    [...guardScript.matchAll(/localStorage\.(\w+)\(([^,)]*)/g)].map((m) => `${m[1]}(${m[2]})`),
+    ['getItem("praktical-consent"', "removeItem(name)", 'removeItem("gg_consent"'].map((c) => `${c})`.replace("))", ")")),
   );
-  assert.match(sourceScript, /var KEY = "gg_consent";/);
-  // The only cookie we write is an expiry for PostHog's.
   assert.deepEqual(
-    [...sourceScript.matchAll(/document\.cookie = (.+);$/gm)].map((m) => m[1]),
+    [...guardScript.matchAll(/document\.cookie = (.+);$/gm)].map((m) => m[1]),
     ['name + "=; Max-Age=0; path=/; SameSite=Lax"'],
   );
-  assert.doesNotMatch(sourceScript, /sessionStorage|identify\(/);
+  assert.doesNotMatch(guardScript, /sessionStorage|identify\(|posthog\.init|setItem/);
   assert.doesNotMatch(sourceScript, /autocapture:\s*false/);
   assert.equal(config.host, "gitgrit.dev");
 });
@@ -722,7 +711,7 @@ test("mkdocs serve on 127.0.0.1 does not contact PostHog", async (t) => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /location\.hostname !== "gitgrit\.dev"/);
-  assert.match(html, /"undefined"!=typeof __md_analytics&&__md_analytics\(\)/);
+  assert.match(html, /<script type="text\/plain" data-consent="analytics">/);
 
   const requests = await browse(docsUrl);
   const posthog = requests.filter((url) => /posthog\.com/i.test(url));
@@ -925,136 +914,145 @@ async function waitJson(url) {
   throw lastError || new Error(`timed out waiting for ${url}`);
 }
 
-// ── Consent banner ──────────────────────────────────────────────────────
+// ── Consent: @praktical/site-kit's banner and our guard ─────────────────
 
-function withBanner(body) {
-  const banner = new El("div");
-  banner.setAttribute("class", "gg-consent");
-  banner.setAttribute("hidden", "");
-  const reject = new El("button");
-  reject.setAttribute("data-gg-consent", "reject");
-  const accept = new El("button");
-  accept.setAttribute("data-gg-consent", "accept");
-  banner.append(reject);
-  banner.append(accept);
-  const settingsItem = new El("li");
-  settingsItem.setAttribute("data-gg-consent-open", "");
-  settingsItem.setAttribute("hidden", "");
-  const settings = new El("button");
-  settings.setAttribute("data-gg-consent", "open");
-  settingsItem.append(settings);
-  body.append(banner);
-  body.append(settingsItem);
-}
-
-function consentPage(stored, cookie = "") {
-  const storage = consentStorage(stored);
-  const page = boot(render(sourceScript, config), productionPage, withBanner, storage, cookie);
-  const banner = find(page.body, ".gg-consent");
-  const settingsItem = find(page.body, "[data-gg-consent-open]");
-  const button = (action) =>
-    banner.childNodes.find((b) => b.getAttribute("data-gg-consent") === action) ??
-    settingsItem.childNodes[0];
-  const click = (target) => {
-    const consent = page.listeners.filter((l) => l.type === "click" && !l.capture);
-    assert.equal(consent.length, 1);
-    consent[0].fn({ target });
+// Runs the guard as on a page load. stored: the kit's record (or undefined);
+// legacy: our old banner's gg_consent record; cookie: what document.cookie reads.
+function guardPage(stored, cookie = "", legacy) {
+  const data = new Map();
+  if (stored !== undefined) data.set("praktical-consent", JSON.stringify(stored));
+  if (legacy !== undefined) data.set("gg_consent", JSON.stringify(legacy));
+  const removed = [];
+  const storage = {
+    getItem(key) {
+      assert.equal(key, "praktical-consent", `localStorage.getItem(${key})`);
+      return data.has(key) ? data.get(key) : null;
+    },
+    removeItem(key) {
+      assert.ok([...POSTHOG_KEYS(config.key), "gg_consent"].includes(key), `localStorage.removeItem(${key})`);
+      removed.push(key);
+      data.delete(key);
+    },
+    setItem(key) {
+      assert.fail(`localStorage.setItem(${key}): the choice is the kit's to store`);
+    },
   };
-  const calls = (name) => [...(page.sandbox.posthog ?? [])].filter((e) => Array.isArray(e) && e[0] === name);
-  return { page, storage, banner, settingsItem, button, click, calls };
+  const cookieWrites = [];
+  const document = {};
+  Object.defineProperty(document, "cookie", {
+    get() {
+      return cookie;
+    },
+    set(value) {
+      assert.match(value, new RegExp(`^ph_${config.key}_posthog(_cpm)?=; Max-Age=0; path=/; SameSite=Lax$`));
+      cookieWrites.push(value);
+    },
+  });
+  const listeners = [];
+  const sandbox = {
+    document,
+    localStorage: storage,
+    JSON,
+    addEventListener(type, fn) {
+      listeners.push({ type, fn });
+    },
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(render(guardScript, config), sandbox, { filename: "custom.html (guard)" });
+  const choose = (granted) => {
+    const consent = listeners.filter((l) => l.type === "praktical-consent");
+    assert.equal(consent.length, 1);
+    consent[0].fn({ detail: { version: config.consentVersion, granted, at: Date.now() } });
+  };
+  return { sandbox, removed, cookieWrites, choose, data };
 }
 
-const DAY = 24 * 60 * 60 * 1000;
+const allows = (analytics, version = config.consentVersion) => ({ version, granted: { analytics }, at: Date.now() });
+const PH_COOKIE = () => `ph_${config.key}_posthog=x; other=1`;
 
-test("consent: no choice yet shows the banner and loads nothing", () => {
-  const c = consentPage();
-  assert.equal(c.banner.getAttribute("hidden"), null);
-  assert.equal(c.settingsItem.getAttribute("hidden"), null, "Cookie settings is shown in production");
-  assert.equal(c.page.sandbox.posthog, undefined, "PostHog must not load before consent");
-  assert.equal(collect(c.page.body, "SCRIPT").some((n) => n.src), false, "no script fetched");
-  assert.deepEqual(c.storage.writes, []);
-  assert.equal(c.page.listeners.filter((l) => l.capture === true).length, 0, "no tracking listener");
+test("consent: before any choice, PostHog's leftovers go and nothing loads", () => {
+  const g = guardPage(undefined, PH_COOKIE());
+  assert.deepEqual(g.removed, ["gg_consent", ...POSTHOG_KEYS(config.key)]);
+  assert.equal(g.cookieWrites.length, 2, "both PostHog cookies expired");
+  assert.equal(g.sandbox.posthog, undefined, "the guard never loads PostHog");
 });
 
-test("consent: Accept stores the choice, loads PostHog, opts in, and starts tracking", () => {
-  const c = consentPage();
-  c.click(c.button("accept"));
-  assert.equal(c.storage.record.choice, "accepted");
-  assert.equal(c.storage.record.v, config.consentVersion);
-  assert.equal(typeof c.storage.record.at, "number");
-  assert.ok(c.page.sandbox.posthog, "PostHog loads on Accept");
-  assert.equal(c.page.sandbox.posthog._i.length, 1);
-  assert.equal(c.calls("opt_in_capturing").length, 1);
-  assert.equal(c.banner.getAttribute("hidden"), "");
-  assert.equal(c.page.listeners.filter((l) => l.capture === true).length, 1, "tracking listener registered");
+test("consent: a choice that allows analytics for this notice keeps PostHog's storage", () => {
+  const g = guardPage(allows(true), PH_COOKIE());
+  assert.deepEqual(g.removed, ["gg_consent"]);
+  assert.deepEqual(g.cookieWrites, []);
 });
 
-test("consent: Reject stores the choice, loads nothing, and clears PostHog's storage", () => {
-  const c = consentPage(undefined, `ph_${config.key}_posthog=x; other=1`);
-  c.click(c.button("reject"));
-  assert.equal(c.storage.record.choice, "rejected");
-  assert.equal(c.page.sandbox.posthog, undefined);
-  assert.equal(c.banner.getAttribute("hidden"), "");
-  assert.deepEqual(c.storage.removed.slice(-3), POSTHOG_KEYS(config.key));
-  assert.equal(c.page.cookieWrites.length >= 2, true, "both PostHog cookies expired");
+test("consent: an older notice, Essential only, or only our old banner's Accept all clean up", () => {
+  for (const [stored, legacy] of [
+    [allows(true, "2000-01-01"), undefined],
+    [allows(false), undefined],
+    [{ version: config.consentVersion, granted: { analytics: "yes" }, at: Date.now() }, undefined],
+    [undefined, { v: "2026-11-26.2", choice: "accepted", at: Date.now() }],
+  ]) {
+    const g = guardPage(stored, PH_COOKIE(), legacy);
+    assert.deepEqual(g.removed, ["gg_consent", ...POSTHOG_KEYS(config.key)], JSON.stringify(stored));
+    assert.equal(g.cookieWrites.length, 2);
+    assert.equal(g.data.has("gg_consent"), false, "the old banner's record is gone");
+  }
 });
 
-test("consent: withdrawing after Accept opts out and purges", () => {
-  const c = consentPage({ v: config.consentVersion, choice: "accepted", at: Date.now() }, `ph_${config.key}_posthog=x`);
-  assert.ok(c.page.sandbox.posthog, "a valid Accept loads PostHog on page load");
-  assert.equal(c.banner.getAttribute("hidden"), "");
-  assert.deepEqual(c.page.cookieWrites, [], "nothing purged while consent holds");
-  c.click(c.settingsItem.childNodes[0]);
-  assert.equal(c.banner.getAttribute("hidden"), null);
-  c.click(c.button("reject"));
-  assert.equal(c.calls("opt_out_capturing").length, 1);
-  assert.equal(c.calls("stopSessionRecording").length, 1, "replay stops on the spot");
-  const [, settings] = c.calls("set_config")[0];
+test("consent: withdrawing where PostHog runs stops it before the kit reloads, and purges", () => {
+  const g = guardPage(allows(true), PH_COOKIE());
+  const calls = [];
+  g.sandbox.__gg_posthog_started = true;
+  g.sandbox.posthog = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
+  g.choose({ analytics: false });
+  assert.deepEqual(calls.map((c) => c[0]), ["opt_out_capturing", "stopSessionRecording", "set_config"]);
+  const settings = calls[2][1];
   assert.equal(settings.disable_persistence, true, "PostHog stops rewriting its storage");
   assert.equal(settings.disable_session_recording, true);
   assert.equal(settings.before_send({ event: "$pageview" }), null, "nothing more is sent from this page");
-  assert.equal(c.storage.record.choice, "rejected");
-  assert.deepEqual(c.storage.removed, POSTHOG_KEYS(config.key));
-  assert.equal(c.page.cookieWrites.length, 2);
+  assert.deepEqual(g.removed, ["gg_consent", ...POSTHOG_KEYS(config.key)]);
+  assert.equal(g.cookieWrites.length, 2);
 });
 
-test("consent: expired or older notices ask again, load nothing, and purge", () => {
-  const now = Date.now();
-  for (const stored of [
-    { v: config.consentVersion, choice: "accepted", at: now - 366 * DAY },
-    { v: "2000-01-01", choice: "accepted", at: now },
-    { v: config.consentVersion, choice: "maybe", at: now },
-  ]) {
-    const c = consentPage(stored, `ph_${config.key}_posthog=old`);
-    assert.equal(c.banner.getAttribute("hidden"), null, JSON.stringify(stored));
-    assert.equal(c.page.sandbox.posthog, undefined);
-    assert.equal(c.page.cookieWrites.length, 2, "the old PostHog cookies are expired");
-    assert.deepEqual(c.storage.removed, POSTHOG_KEYS(config.key));
-  }
-  const rejected = consentPage({ v: config.consentVersion, choice: "rejected", at: now }, "");
-  assert.equal(rejected.banner.getAttribute("hidden"), "");
-  assert.equal(rejected.page.sandbox.posthog, undefined);
-  assert.deepEqual(rejected.page.cookieWrites, [], "no PostHog cookie, nothing to expire");
+test("consent: allowing analytics on this page opts PostHog in once the kit runs it", () => {
+  const g = guardPage(undefined, "");
+  g.choose({ analytics: true });
+  assert.equal(g.sandbox.__gg_analytics_just_allowed, true);
+
+  const optIns = (page) => [...page.sandbox.posthog].filter((e) => Array.isArray(e) && e[0] === "opt_in_capturing");
+  const now = boot(render(sourceScript, config), productionPage, null, undefined, undefined, { __gg_analytics_just_allowed: true });
+  assert.equal(optIns(now).length, 1);
+  assert.equal(now.sandbox.__gg_posthog_started, true);
+  const later = boot(render(sourceScript, config), productionPage);
+  assert.equal(optIns(later).length, 0, "a choice from an earlier page doesn't opt in again");
 });
 
-test("consent banner markup: equal buttons, notice link, footer settings", () => {
-  const consent = read(path.join(root, "site/overrides/partials/consent.html"));
-  assert.match(consent, /<div class="gg-consent"[^>]*\bhidden>/);
-  const buttons = [...consent.matchAll(/<button type="button" class="([^"]+)" data-gg-consent="(\w+)">/g)];
-  assert.deepEqual(buttons.map((m) => m[2]), ["reject", "accept"]);
-  assert.equal(new Set(buttons.map((m) => m[1])).size, 1, "Accept and Reject must look the same");
-  assert.match(consent, /legal\/cookies\//);
+test("site kit markup: banner, accessibility menu, footer settings, served from our host", () => {
+  const consent = read(consentPath);
+  assert.match(consent, /<praktical-consent policy="\{\{ 'legal\/cookies\/' \| url \}\}" version="\{\{ config\.extra\.analytics\.consent_version \}\}" categories="analytics"><\/praktical-consent>/);
+  assert.match(consent, /<praktical-accessibility statement="\{\{ 'legal\/accessibility\/' \| url \}\}"><\/praktical-accessibility>/);
 
   const footer = read(footerPath);
-  assert.match(footer, /<li data-gg-consent-open hidden><button type="button" class="gg-footer__link-btn" data-gg-consent="open">Cookie settings<\/button><\/li>/);
+  assert.match(footer, /<button type="button" class="gg-footer__link-btn" data-praktical-consent="open" hidden>Cookie settings<\/button>/);
   assert.match(footer, /\{% include "partials\/consent\.html" %\}/);
+
+  const main = read(mainPath);
+  assert.match(main, /<script type="module" src="\{\{ config\.extra\.site_kit_src \| url \}\}"><\/script>/);
+  assert.doesNotMatch(main + consent, /jsdelivr[^"]*site-kit|unpkg/, "never from a CDN");
 });
 
-test("staging and local never show the banner or touch storage", () => {
-  for (const hostname of ["127.0.0.1", "staging.gitgrit.dev", "www.gitgrit.dev"]) {
-    // localStorage is the bomb here: any access would throw.
-    const page = boot(render(sourceScript, config), { hostname, href: `https://${hostname}/` }, withBanner);
-    assert.equal(find(page.body, ".gg-consent").getAttribute("hidden"), "");
-    assert.equal(find(page.body, "[data-gg-consent-open]").getAttribute("hidden"), "");
+test("built HTML: the kit's file, its banner at this consent_version, and the menu", (t) => {
+  if (!existsSync(builtHome)) {
+    if (process.env.REQUIRE_BUILT_HTML) assert.fail(`missing built docs under site/build (looked for ${builtHome})`);
+    t.skip("build the site first");
+    return;
   }
+  const home = read(builtHome);
+  const src = home.match(/<script type="module" src="(assets\/site-kit\.js\?v=[0-9a-f]{10})"><\/script>/);
+  assert.ok(src, "the homepage loads assets/site-kit.js?v=<hash> as a module");
+  const kit = readFileSync(path.join(root, "site/build/assets/site-kit.js"));
+  assert.equal(createHash("sha256").update(kit).digest("hex").slice(0, 10), src[1].split("v=")[1]);
+  assert.match(kit.toString(), /praktical-consent/);
+  assert.match(home, new RegExp(`<praktical-consent policy="legal/cookies/" version="${config.consentVersion}" categories="analytics">`));
+  assert.match(home, /<praktical-accessibility statement="legal\/accessibility\/">/);
+  assert.equal(extractGuard(home).includes(`"${config.consentVersion}"`), true, "guard and banner share the version");
 });

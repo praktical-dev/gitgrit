@@ -133,6 +133,12 @@ jobs:
       # files run one at a time and that rebuild cannot wipe the homepage HTML
       # out from under another file. what's-new.md is generated from GitHub
       # releases; the token lifts the anonymous rate limit.
+      # The site kit (cookie banner, accessibility menu) comes from npm at the
+      # version site/package-lock.json pins; hooks/site_kit.py copies it into
+      # the build.
+      - name: Site kit
+        run: npm ci --prefix site --ignore-scripts
+
       - name: Docs site tests
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

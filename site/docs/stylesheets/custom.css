@@ -1133,7 +1133,7 @@
 }
 .md-typeset .gg-pr-card__note {
   font-size: 0.8rem;
-  color: var(--gg-text-dimmer);
+  color: var(--gg-text-dim);  /* --gg-text-dimmer fell below 4.5:1 on the card */
   margin: 0.4rem 0 1.25rem;
 }
 .md-typeset .gg-pr-card__btn {
@@ -1193,6 +1193,8 @@
   line-height: 1.6;
   color: var(--site-text-body, var(--gg-text));
 }
+/* A link inside a sentence is underlined: colour alone doesn't set it apart. */
+.md-typeset .gg-pr-enterprise__text p a { text-decoration: underline; text-underline-offset: 2px; }
 .md-typeset .gg-pr-enterprise .gg-pr-card__btn { flex: none; min-width: 11rem; }
 @media (max-width: 60em) {
   .md-typeset .gg-pr-enterprise { flex-direction: column; align-items: stretch; gap: 1.25rem; max-width: 28rem; margin-left: auto; margin-right: auto; }
@@ -1294,58 +1296,33 @@
   .md-typeset .gg-faq .gg-faq__item p { font-size: 0.95rem; line-height: 1.5; }
 }
 
-/* ── Cookie consent banner (overrides/partials/consent.html) ──
-   Accept and Reject share one style: refusing must be as easy as accepting. */
-.gg-consent {
-  position: fixed;
-  z-index: 10;
-  left: 1rem;
-  right: 1rem;
-  bottom: 1rem;
-  max-width: 34rem;
-  margin-left: auto;
-  padding: 1rem 1.125rem;
-  background: var(--gg-surface);
-  border: 1px solid var(--gg-border);
-  border-radius: var(--gg-radius-lg);
-  box-shadow: var(--gg-shadow-card);
-  color: var(--site-text-body);
-  font-family: var(--gg-font-sans);
-  font-size: 0.8rem;
-  line-height: 1.5;
+/* ── @praktical/site-kit (overrides/partials/consent.html): the cookie banner
+   and the accessibility menu take the site's look through --pk-* variables.
+   Accept all and Essential only share one style in the kit: refusing must be
+   as easy as accepting. */
+:root {
+  --pk-accent: var(--gg-primary);
+  --pk-on-accent: var(--gg-bg-base);
+  --pk-surface: var(--gg-surface);
+  --pk-text: var(--gg-text);
+  --pk-muted: var(--gg-text-dim);
+  --pk-line: var(--gg-bg-300);
+  --pk-radius: var(--gg-radius-lg);
+  --pk-font: var(--gg-font-sans);
 }
 
-.gg-consent__text {
-  margin: 0 0 0.75rem;
+/* Larger text in the accessibility menu: the kit sets the root font size to
+   100–150 %, but Material's own root is already 125 % (137.5 % and 150 % on
+   wide screens), so at most sizes that changed nothing. Scale Material's root
+   by the kit's --pk-text-scale instead. */
+html { font-size: calc(125% * var(--pk-text-scale, 1)) !important; }
+@media screen and (min-width: 100em) {
+  html { font-size: calc(137.5% * var(--pk-text-scale, 1)) !important; }
+}
+@media screen and (min-width: 125em) {
+  html { font-size: calc(150% * var(--pk-text-scale, 1)) !important; }
 }
 
-.gg-consent__text a {
-  color: var(--gg-primary);
-}
-
-.gg-consent__actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-
-.gg-consent__btn {
-  min-width: 6.5rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--gg-primary);
-  border-radius: var(--gg-radius);
-  background: transparent;
-  color: var(--gg-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.gg-consent__btn:hover {
-  background: var(--gg-primary-glow);
-}
-
-.gg-consent__btn:focus-visible,
 .gg-footer__link-btn:focus-visible {
   outline: 2px solid var(--gg-primary);
   outline-offset: 2px;
