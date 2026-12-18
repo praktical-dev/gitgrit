@@ -50,16 +50,34 @@ default. Plain `http://` is only allowed for local hosts.
 
 ### CI
 
-Create a workspace token (workspace settings → API Tokens) and:
+Create a workspace token (workspace settings → API Tokens), save it as the
+`GITGRIT_TOKEN` secret, and add this job to the workflow that runs on
+`push` and `pull_request`:
 
 ```yaml
-- run: curl -fsSL https://gitgrit.dev/install.sh | sh
-- run: ~/.local/bin/gitgrit check --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" --wait
-  env:
-    GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+  gitgrit:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.fork != true
+    steps:
+      - run: curl -fsSL https://gitgrit.dev/install.sh | sh
+      - run: ~/.local/bin/gitgrit check --project "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --wait
+        env:
+          GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+          BRANCH: ${{ github.head_ref || (github.ref_type == 'tag' && github.event.repository.default_branch) || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 ```
 
-By default the build fails only when the commit fails (every standard ran and a Required one failed); it exits 2 when the commit has no score (a standard errored or never ran). `--fail-under 90` also fails it below an A.
+| Event | `--branch` | `--sha` |
+|---|---|---|
+| Pull request | `${{ github.head_ref }}` | `${{ github.event.pull_request.head.sha }}` |
+| Push | `$GITHUB_REF_NAME` | `$GITHUB_SHA` |
+| Tag | the default branch, `${{ github.event.repository.default_branch }}` | `$GITHUB_SHA` |
+
+On a pull request `$GITHUB_SHA` is GitHub's merge commit, which GitGrit never checks: use the head commit. `--project "$GITHUB_REPOSITORY"` names the repository, so the job needs no checkout. Pull requests from forks get no secrets, so the job skips them.
+
+When GitGrit already has a check of the commit on that branch (its push or pull request started one), `check` follows that check instead of running the standards again, so nothing runs, or counts against your plan, twice; a check that ended with no score runs again.
+
+By default the build fails only when the commit fails (every standard ran and a Required one failed). It exits 2 when the commit has no score: a standard errored or never ran, or nothing ran at all (no standard applies to the branch, or the workspace's runs are paused). `--fail-under 90` also fails it below an A.
 
 ### Artifact projects (uploaded builds)
 

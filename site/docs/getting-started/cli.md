@@ -169,22 +169,38 @@ Standards can be named (`"README Exists"`) or given by id. Add `--json` to any c
 
 Create a workspace token in **Workspace Settings** → **API Tokens** and save it as the `GITGRIT_TOKEN` secret. A workspace token can do everything a member can, except manage connections.
 
-Check the exact commit the pipeline built, and fail the build by its [score](projects.md#the-score):
+Check the exact commit the pipeline built, and fail the build by its [score](projects.md#the-score). Add this job to the workflow that runs on `push` and `pull_request`:
 
 ```yaml
-- run: curl -fsSL https://gitgrit.dev/install.sh | sh
-- run: ~/.local/bin/gitgrit check --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" --wait
-  env:
-    GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+  gitgrit:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.fork != true
+    steps:
+      - run: curl -fsSL https://gitgrit.dev/install.sh | sh
+      - run: ~/.local/bin/gitgrit check --project "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --wait
+        env:
+          GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+          BRANCH: ${{ github.head_ref || (github.ref_type == 'tag' && github.event.repository.default_branch) || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 ```
 
+| Event | `--branch` | `--sha` |
+|---|---|---|
+| Pull request | `${{ github.head_ref }}` | `${{ github.event.pull_request.head.sha }}` |
+| Push | `$GITHUB_REF_NAME` | `$GITHUB_SHA` |
+| Tag | the default branch, `${{ github.event.repository.default_branch }}` | `$GITHUB_SHA` |
+
+On a pull request `$GITHUB_SHA` is GitHub's merge commit, which GitGrit never checks: use the head commit. `--project "$GITHUB_REPOSITORY"` names the repository, so the job needs no checkout. Pull requests from forks get no secrets, so the job skips them.
+
 Always pass `--sha`: without it GitGrit checks whatever the branch's head is by then, which may not be the commit you built.
+
+When GitGrit already has a check of the commit on that branch (its push or pull request started one), `check` follows that check instead of running the standards again, so nothing runs, or counts against your plan, twice; a check that ended with no score runs again.
 
 | Exit code | When |
 |---|---|
 | `0` | The commit is scored and passes |
 | `1` | The commit failed: every standard ran and a Required one failed (it reads F and has no score), or the score is under `--fail-under` |
-| `2` | No score: an expected standard errored or never ran on the commit (the reason says which), or `--timeout` passed while it was still checking |
+| `2` | No score: an expected standard errored or never ran on the commit (the reason says which), nothing ran or will run (no standard applies to the branch, or the workspace's runs are paused), or `--timeout` passed while it was still checking |
 
 A failing Major or Minor standard lowers the score but does not fail the build on its own; add `--fail-under 90` to fail below an A (or `75` below a B). `--json` prints the commit, with its `commit_score`, for later steps.
 
