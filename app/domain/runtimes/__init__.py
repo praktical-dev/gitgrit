@@ -22,10 +22,12 @@ from app.domain.runtimes.cluster_capacity import ClusterCapacity
 from app.domain.runtimes.cluster_config import ClusterConfig
 from app.domain.runtimes.worker_change import WorkerChange
 from app.domain.runtimes.worker_history import WorkerHistory
+from app.domain.runtimes.worker_slot_time import WorkerSlotTime
+from app.domain.runtimes.slot_time import SlotTime
 
 __all__ = [
     "CpuTimes", "HostSampleRecord", "HourlyThroughput", "QueueConfig", "QueueReplay", "ReplayResult",
     "ReplayRun", "RunRecord", "RuntimePeriod", "RuntimeBreakdown", "RuntimeGroup", "SizingAdvisor", "SizingHint", "Spread",
     "QUICK_START_SECONDS", "WaitShares", "WorkerSettings", "WorkerRecord", "MachineCapacity",
-    "ClusterCapacity", "ClusterConfig", "WorkerChange", "WorkerHistory",
+    "ClusterCapacity", "ClusterConfig", "WorkerChange", "WorkerHistory", "WorkerSlotTime", "SlotTime",
 ]

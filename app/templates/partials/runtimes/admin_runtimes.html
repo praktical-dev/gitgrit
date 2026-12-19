@@ -13,13 +13,17 @@ Expects `section` (AdminRuntimesSection) and `r` (SystemRuntimes).{% endcomment 
       <div class="stat py-3"><div class="stat-title">Runs waiting for a sandbox</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.runs_waiting }}</div><div class="stat-desc">{% if section.queue.runs_waiting %}oldest queued {{ section.queue.oldest_run_waiting_seconds|secs }} ago{% else %}nothing waiting{% endif %}</div></div>
       <div class="stat py-3"><div class="stat-title">Runs in a sandbox</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.runs_running }}</div></div>
     </div>
+    {% if section.queue.waiting_by_queue %}<p class="text-sm mt-2" data-waiting-by-queue>Due and waiting, by queue: {% for queue, n in section.queue.waiting_by_queue %}<b>{{ queue }}</b> {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     {% if section.queue.jobs_running %}
-      <ul class="text-sm mt-2 space-y-1">
-        {% for workspace, project, seconds in section.queue.jobs_running %}
-          <li>Running: <b>{{ project }}</b> <span class="opacity-60">({{ workspace }})</span>, for {{ seconds|secs }}</li>
-        {% endfor %}
-      </ul>
-    {% else %}<p class="text-sm opacity-60 mt-2">No job is running.</p>{% endif %}
+      <table class="table table-sm mt-2 w-auto" data-jobs-running>
+        <thead><tr><th>Worker</th><th>Job</th><th>Queue</th><th>About</th><th class="text-right">Running for</th></tr></thead>
+        <tbody>
+          {% for worker, task, queue, about, seconds in section.queue.jobs_running %}
+            <tr><td>{{ worker }}</td><td>{{ task }}</td><td>{{ queue }}</td><td>{{ about }}</td><td class="text-right tabular-nums">{{ seconds|secs }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}<p class="text-sm opacity-60 mt-2">No job is running, in any queue.</p>{% endif %}
     {% if section.queue.sandboxes %}
       <table class="table table-sm mt-2 w-auto">
         <thead><tr><th>Worker</th><th>Standard</th><th>Project</th><th class="text-right">In its sandbox for</th></tr></thead>

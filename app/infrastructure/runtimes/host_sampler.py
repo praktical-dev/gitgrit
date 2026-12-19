@@ -99,4 +99,5 @@ class HostSampler:
             queue_waiting=waiting.count(),
             oldest_waiting_seconds=int((now - oldest).total_seconds()) if oldest else None,
             config=config,
+            jobs=self.registry.running_jobs() if self.registry is not None else None,
         )

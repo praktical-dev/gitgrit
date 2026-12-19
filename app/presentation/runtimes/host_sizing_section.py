@@ -59,6 +59,30 @@ class HostSizingSection:
         return sorted(rows, key=lambda row: (order[row[1]], row[0].hostname, -row[0].last_seen.timestamp()))
 
     @property
+    def worker_machines(self):
+        """(machine id, its hostnames, [(worker, status)]) machine by machine,
+        each machine's core worker before its background one."""
+        groups: dict[str, list] = {}
+        for worker, status in self.workers:
+            groups.setdefault(worker.machine, []).append((worker, status))
+        order = {"online": 0, "offline": 1, "stopped": 2}
+        result = []
+        for machine, rows in groups.items():
+            rows.sort(key=lambda r: (order[r[1]], r[0].settings.role != "core", -r[0].last_seen.timestamp()))
+            hostnames = ", ".join(sorted({w.hostname for w, _ in rows}))
+            result.append((machine, hostnames, rows))
+        return sorted(result, key=lambda g: (order[g[2][0][1]], g[1]))
+
+    @property
+    def slot_time(self):
+        """Each worker's slot time over the period by job type, as (worker
+        slot time, [(task, minutes, share %, bar %)])."""
+        rows = []
+        for w in self.s.slot_time.workers:
+            rows.append((w, [(task, n, round(100 * share)) for task, n, share in w.tasks]))
+        return rows
+
+    @property
     def capacity(self):
         return self.s.capacity
 

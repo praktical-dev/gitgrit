@@ -142,9 +142,25 @@ def install_worker_heartbeat(argv: list[str] | None = None) -> bool:
             logger.exception("worker could not register")
         sampler = HostSampler(concurrency, registry=registry)
         sampler.start()
+        # Note the id Procrastinate gives this worker, which the jobs it runs
+        # carry: the dashboard says which worker runs which job.
+        job_manager = real.job_manager
+        register_worker = job_manager.register_worker
+
+        async def register_and_note() -> int:
+            job_worker_id = await register_worker()
+            if registry is not None:
+                try:
+                    await sync_to_async(registry.attach_job_worker)(job_worker_id)
+                except Exception:
+                    logger.exception("worker could not note its job worker id")
+            return job_worker_id
+
+        job_manager.register_worker = register_and_note  # type: ignore[method-assign]
         try:
             return await original(**worker_kwargs)
         finally:
+            job_manager.register_worker = register_worker  # type: ignore[method-assign]
             sampler.stop()
             if registry is not None:
                 await sync_to_async(registry.stop)()

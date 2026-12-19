@@ -282,3 +282,101 @@ class WorkerHistoryTests(SimpleTestCase):
     def test_a_worker_that_went_quiet_is_offline(self):
         workers = [worker("a", "m1"), worker("b", "m2", started=10, seen=50)]
         assert self.changes(workers)[-1] == ("b", ("worker went offline (stopped reporting)",))
+
+
+def job_sample(worker_id, jobs, *, waiting=0, minute=0, queues=("standards", "notifications"), concurrency=2):
+    return HostSampleRecord(
+        taken_at=T0 + timedelta(minutes=minute), cpu_busy_pct=10.0, cpu_steal_pct=0.0, memory_total_mb=1900,
+        memory_available_mb=800, sandboxes_running=0, sandbox_memory_in_use_mb=0, sandbox_memory_budget_mb=1024,
+        most_sandboxes=8, queue_waiting=waiting, host="box",
+        config={"concurrency": concurrency, "queues": list(queues)}, jobs=tuple(jobs), worker=worker_id,
+    )
+
+
+class CoreAndBackgroundWorkerTests(SimpleTestCase):
+    """A machine runs a core worker (standards, notifications) and a
+    background one (graph): they are told apart, and only workers serving
+    the same queues are flagged for sharing a machine."""
+
+    OFFLINE = timedelta(minutes=3)
+
+    def test_a_worker_without_the_standards_queue_is_background(self):
+        assert worker("a", "m", queues=["graph"]).settings.role == "background"
+        assert worker("a", "m", queues=["standards", "notifications"]).settings.role == "core"
+        assert worker("a", "m").settings.role == "core"  # every queue
+
+    def test_a_core_and_a_background_worker_on_one_machine_are_not_flagged(self):
+        from app.domain.runtimes import ClusterCapacity
+
+        capacity = ClusterCapacity.of(
+            [worker("a", "m", queues=["standards", "notifications"]), worker("a", "m", queues=["graph"])], 128)
+        assert capacity.shared_machines == ()
+        assert capacity.slots == 8
+
+    def test_two_core_workers_on_one_machine_still_are(self):
+        from app.domain.runtimes import ClusterCapacity
+
+        capacity = ClusterCapacity.of(
+            [worker("a", "m", queues=["standards"]), worker("b", "m", queues=["standards", "notifications"])], 128)
+        assert [m.label for m in capacity.shared_machines] == ["a, b"]
+
+    def test_a_background_worker_starting_next_to_a_core_one_is_not_a_restart_of_it(self):
+        from app.domain.runtimes import WorkerHistory
+
+        workers = [worker("a", "m", started=0, queues=["standards", "notifications"]),
+                   worker("a", "m", started=1, queues=["graph"], concurrency=1)]
+        changes = [c.changes for c in WorkerHistory(workers, self.OFFLINE).changes(T0, T0 + timedelta(minutes=10))]
+        assert changes == [("worker started (2 jobs × 4 runs, 1 GB budget)",),
+                           ("worker started (background, 1 job at once, queues graph)",)]
+
+
+class SlotTimeTests(SimpleTestCase):
+    def test_slot_minutes_are_summed_by_job_type_per_worker(self):
+        from app.domain.runtimes import SlotTime
+
+        samples = [
+            job_sample("core", [("run_standards", "standards"), ("deliver_notification", "notifications")], minute=0),
+            job_sample("core", [("run_standards", "standards")], minute=1),
+            job_sample("core", [], minute=2),
+            job_sample("bg", [("infer_project_dependencies", "graph")], minute=0, queues=("graph",), concurrency=1),
+            job_sample("bg", [("sync_delivery", "graph")], minute=1, queues=("graph",), concurrency=1),
+        ]
+        core, bg = SlotTime.of(tuple(samples)).workers
+
+        assert (core.role, core.total, core.busy, core.idle) == ("core", 6, 3, 3)
+        assert core.tasks[0] == ("run_standards", 2, 2 / 6)
+        assert (bg.role, bg.total, bg.idle) == ("background", 2, 0)
+        assert dict((t, n) for t, n, _ in bg.tasks) == {"infer_project_dependencies": 1, "sync_delivery": 1}
+
+    def test_samples_that_did_not_record_jobs_are_left_out(self):
+        from app.domain.runtimes import SlotTime
+
+        old = HostSampleRecord(
+            taken_at=T0, cpu_busy_pct=None, cpu_steal_pct=None, memory_total_mb=None, memory_available_mb=None,
+            sandboxes_running=0, sandbox_memory_in_use_mb=0, sandbox_memory_budget_mb=0, most_sandboxes=None,
+            queue_waiting=0, config={}, worker="w",
+        )
+        assert SlotTime.of((old,)).workers == ()
+
+
+class CoreSlotTakenHintTests(SimpleTestCase):
+    TITLE = "Standards waited while a core slot ran something else"
+
+    def advise(self, samples):
+        return [h for h in SizingAdvisor(samples=tuple(samples), runs=(), replays=(), plain_limit_mb=128,
+                                         target_wait_seconds=10).hints() if h.title == self.TITLE]
+
+    def test_standards_waiting_while_a_core_slot_ran_a_notification_is_flagged(self):
+        hints = self.advise([
+            job_sample("core", [("run_standards", "standards"), ("deliver_notification", "notifications")], waiting=3),
+            job_sample("core", [("run_standards", "standards"), ("run_standards", "standards")], waiting=2, minute=1),
+        ])
+        assert len(hints) == 1
+        assert hints[0].evidence[0] == ("Minutes with standards waiting", "1 of 2 had a core slot on other work")
+        assert hints[0].evidence[1] == ("deliver_notification", "in a core slot for 1 of those minutes")
+
+    def test_background_work_and_minutes_with_nothing_waiting_are_not(self):
+        assert self.advise([
+            job_sample("bg", [("infer_project_dependencies", "graph")], waiting=4, queues=("graph",), concurrency=1),
+            job_sample("core", [("deliver_notification", "notifications")], waiting=0),
+        ]) == []

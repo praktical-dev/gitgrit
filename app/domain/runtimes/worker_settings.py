@@ -85,6 +85,12 @@ class WorkerSettings:
         """Whether it takes standard runs (an empty list: every queue)."""
         return not self.queues or "standards" in self.queues
 
+    @property
+    def role(self) -> str:
+        """"core" when it takes standard runs, else "background" (the
+        dependency map, delivery syncs, housekeeping)."""
+        return "core" if self.runs_standards else "background"
+
     def changes_from(self, before: "WorkerSettings") -> tuple[str, ...]:
         """What differs from ``before``, as "jobs at once 1 → 2"."""
         changes = []

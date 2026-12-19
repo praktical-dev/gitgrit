@@ -75,6 +75,7 @@ class SizingAdvisor:
             self._limits_oversized(),
             self._waits(),
             self._shared_machine(),
+            self._core_slot_taken(),
         ) if h is not None]
         return found
 
@@ -266,9 +267,43 @@ class SizingAdvisor:
             )
         return SizingHint(level="act", title=f"Waits are over {_seconds(target)}", detail=detail, evidence=tuple(evidence))
 
+    def _core_slot_taken(self) -> SizingHint | None:
+        """Standards waited while a slot of a worker that runs them ran
+        something else. With standards on their own core worker this should
+        be rare; the background worker's jobs never count."""
+        taken = [
+            s for s in self.samples
+            if s.jobs and s.queue_waiting > 0 and s.role == "core"
+            and any(queue != "standards" for _task, queue in s.jobs)
+        ]
+        if not taken:
+            return None
+        others: dict[str, int] = {}
+        for sample in taken:
+            for task, queue in sample.jobs:
+                if queue != "standards":
+                    others[task] = others.get(task, 0) + 1
+        waiting = [s for s in self._waiting() if s.jobs is not None and s.role == "core"]
+        evidence = [("Minutes with standards waiting", f"{len(taken)} of {len(waiting)} had a core slot on other work")]
+        evidence += [(task, f"in a core slot for {n} of those minutes") for task, n in
+                     sorted(others.items(), key=lambda kv: -kv[1])]
+        return SizingHint(
+            level="watch",
+            title="Standards waited while a core slot ran something else",
+            detail=(
+                "Runs waited for a slot of the core worker while one of its slots ran other work: "
+                "notifications or housekeeping. A job that holds a core slot long belongs on the "
+                "background worker's queue."
+            ),
+            evidence=tuple(evidence),
+        )
+
     def _shared_machine(self) -> SizingHint | None:
-        """Several workers on one machine share its sandbox memory budget
-        (the gate is machine-wide): fine, as long as they agree on it."""
+        """Several workers that serve the same queues (standards) on one
+        machine share its sandbox memory budget (the gate is machine-wide):
+        fine, as long as they agree on it. A core worker and a background
+        worker side by side are the plan, not a finding: the background one
+        runs no standards and is not counted (``ClusterCapacity``)."""
         if self.capacity is None or not self.capacity.shared_machines:
             return None
         differ = [m for m in self.capacity.shared_machines if m.budgets_differ]
@@ -290,7 +325,7 @@ class SizingAdvisor:
             )
         return SizingHint(
             level="watch",
-            title="Several workers share a machine",
+            title="Several workers serving standards share a machine",
             detail=(
                 "They share its sandbox memory budget, so a second worker there adds job slots, "
                 "not memory. For more room, add the worker on its own machine."

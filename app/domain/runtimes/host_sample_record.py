@@ -22,6 +22,17 @@ class HostSampleRecord:
     config: dict
     host: str = ""
     machine: str = ""
+    # The jobs its worker was running at that minute, as (task, queue); None
+    # when not recorded.
+    jobs: tuple[tuple[str, str], ...] | None = None
+    worker: str = ""  # the worker's id, "" when not recorded
+
+    @property
+    def role(self) -> str:
+        """The sampling worker's role, from its settings (``WorkerSettings``)."""
+        from app.domain.runtimes.worker_settings import WorkerSettings
+
+        return WorkerSettings.from_dict(self.config).role
 
     @property
     def memory_used_mb(self) -> int | None:

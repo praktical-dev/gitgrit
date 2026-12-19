@@ -292,3 +292,100 @@ class QueueNowTests(TestCase):
         queue = QueueNow.read()
         assert (queue.runs_waiting, queue.runs_running) == (1, 1)
         assert queue.jobs_waiting == 0
+
+
+def _procrastinate_worker() -> int:
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
+        return cursor.fetchone()[0]
+
+
+def _doing_job(queue, task, worker_id, args="{}"):
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO procrastinate_jobs (queue_name, task_name, args, status, worker_id) "
+            "VALUES (%s, %s, %s::jsonb, 'doing', %s) RETURNING id", [queue, task, args, worker_id])
+        return cursor.fetchone()[0]
+
+
+CORE_SETTINGS = {"concurrency": 2, "runs_per_job": 4, "memory_budget_mb": 1024, "queues": ["standards", "notifications"],
+                 "plain": {"memory_mb": 128, "cpus": 0.5, "timeout_seconds": 30},
+                 "ai": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240}, "vcpus": 2, "host_memory_mb": 1905}
+BACKGROUND_SETTINGS = {**CORE_SETTINGS, "concurrency": 1, "queues": ["graph"]}
+
+
+class CoreAndBackgroundWorkersTests(TestCase):
+    """The core worker and the background worker, side by side on one
+    machine: what each runs now, how its slots were spent, and no warning
+    for the pair."""
+
+    def setUp(self):
+        self.root = baker.make("app.User", is_superuser=True, is_staff=True)
+        self.client.force_login(self.root)
+        now = timezone.now()
+        self.core = Worker.objects.create(hostname="box-core", machine="boot-a", started_at=now - timedelta(hours=1),
+                                          last_seen=now, settings=CORE_SETTINGS, job_worker_id=_procrastinate_worker())
+        self.background = Worker.objects.create(hostname="box-background", machine="boot-a",
+                                                started_at=now - timedelta(hours=1), last_seen=now,
+                                                settings=BACKGROUND_SETTINGS, job_worker_id=_procrastinate_worker())
+
+    def test_the_queue_lists_every_job_in_every_slot_with_its_worker(self):
+        project = baker.make("app.Project", name="acme/ledger", tenant=baker.make("app.Tenant", name="Acme"))
+        _doing_job("standards", "run_standards", self.core.job_worker_id, f'{{"project_id": "{project.pk}"}}')
+        _doing_job("notifications", "deliver_notification", self.core.job_worker_id)
+        _doing_job("graph", "infer_project_dependencies", self.background.job_worker_id,
+                   f'{{"project_id": "{project.pk}"}}')
+
+        rows = {(w, task, queue, about) for w, task, queue, about, _ in QueueNow.read().jobs_running}
+
+        assert rows == {
+            ("box-core", "run_standards", "standards", "acme/ledger (Acme)"),
+            ("box-core", "deliver_notification", "notifications", ""),
+            ("box-background", "infer_project_dependencies", "graph", "acme/ledger (Acme)"),
+        }
+        html = self.client.get(reverse("admin_runtimes")).content.decode()
+        assert "data-jobs-running" in html and "infer_project_dependencies" in html
+
+    def test_host_sizing_groups_workers_by_machine_and_does_not_flag_the_pair(self):
+        now = timezone.now()
+        for minute in range(3):
+            baker.make(HostSample, taken_at=now - timedelta(minutes=minute + 1), host="box-core", machine="boot-a",
+                       worker=self.core, config=CORE_SETTINGS, queue_waiting=2,
+                       jobs=[{"task": "run_standards", "queue": "standards"},
+                             {"task": "deliver_notification", "queue": "notifications"}])
+            baker.make(HostSample, taken_at=now - timedelta(minutes=minute + 1), host="box-background",
+                       machine="boot-a", worker=self.background, config=BACKGROUND_SETTINGS, queue_waiting=2,
+                       jobs=[{"task": "sync_delivery", "queue": "graph"}])
+
+        html = self.client.get(reverse("admin_host_sizing") + "?period=24h").content.decode()
+
+        assert html.count("data-worker-machine=") == 1
+        assert 'data-worker-role="core"' in html and 'data-worker-role="background"' in html
+        assert "workers that run standards share" not in html
+        assert "Several workers serving standards share a machine" not in html
+        assert "data-slot-time" in html and "sync_delivery" in html
+        assert "Standards waited while a core slot ran something else" in html
+
+
+class WorkerJobsTests(TestCase):
+    def test_a_worker_notes_its_job_id_and_samples_the_jobs_in_its_slots(self):
+        from app.infrastructure.runtimes.worker_registry import WorkerRegistry
+
+        proc = Path(tempfile.mkdtemp())
+        readings = HostReadings(str(proc))
+        registry = WorkerRegistry.register(1, ["graph"], readings)
+        try:
+            assert HostSampler(1, readings=readings, registry=registry).sample().jobs is None
+            job_worker = _procrastinate_worker()
+            registry.attach_job_worker(job_worker)
+            _doing_job("graph", "sync_delivery", job_worker)
+            _doing_job("graph", "snapshot_workspace_usage", _procrastinate_worker())  # another worker's
+            sample = HostSampler(1, readings=readings, registry=registry).sample()
+        finally:
+            registry.stop()
+        assert Worker.objects.get(pk=registry.id).job_worker_id == job_worker
+        assert sample.jobs == [{"task": "sync_delivery", "queue": "graph"}]

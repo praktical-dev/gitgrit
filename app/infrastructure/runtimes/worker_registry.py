@@ -41,6 +41,7 @@ class WorkerRegistry:
         self.readings = readings or HostReadings()
         self.machine = self.readings.machine_id()
         self.hostname = hostname()
+        self.job_worker_id: int | None = None
 
     @classmethod
     def register(cls, concurrency: int | None, queues=(), readings: HostReadings | None = None) -> "WorkerRegistry":
@@ -67,6 +68,29 @@ class WorkerRegistry:
 
     def settings(self):
         return settings_in_force(self.concurrency, self.queues, self.readings)
+
+    def attach_job_worker(self, job_worker_id: int) -> None:
+        """Note this process's id in Procrastinate's worker table, which the
+        jobs it runs carry, so the dashboard can say which worker runs what."""
+        from app.domain.models import Worker
+
+        self.job_worker_id = job_worker_id
+        Worker.objects.filter(pk=self.id).update(job_worker_id=job_worker_id)
+
+    def running_jobs(self) -> list[dict] | None:
+        """The jobs this worker is running now, each {"task", "queue"}; None
+        before Procrastinate has registered it."""
+        from django.db import connection
+
+        if self.job_worker_id is None:
+            return None
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "select task_name, queue_name from procrastinate_jobs "
+                "where worker_id = %s and status = 'doing' order by id",
+                [self.job_worker_id],
+            )
+            return [{"task": task, "queue": queue} for task, queue in cursor.fetchall()]
 
     def beat(self) -> None:
         from app.domain.models import Worker

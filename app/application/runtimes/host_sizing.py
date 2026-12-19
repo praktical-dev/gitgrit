@@ -19,6 +19,7 @@ from app.domain.runtimes import (
     RuntimePeriod,
     SizingAdvisor,
     SizingHint,
+    SlotTime,
     WorkerChange,
     WorkerHistory,
     WorkerRecord,
@@ -62,6 +63,8 @@ class HostSizing:
                 sandbox_memory_budget_mb=s.sandbox_memory_budget_mb, most_sandboxes=s.most_sandboxes,
                 queue_waiting=s.queue_waiting, config=s.config or {}, host=s.host,
                 machine=s.machine or s.host,
+                jobs=None if s.jobs is None else tuple((j.get("task", "?"), j.get("queue", "?")) for j in s.jobs),
+                worker=str(s.worker_id or ""),
             )
             for s in rows
         )
@@ -153,9 +156,21 @@ class HostSizing:
         runs = self.replay_runs() if runs is None else runs
         return [QueueReplay(c).result(runs, self.target_wait_seconds) for c in self.cluster_configs()]
 
+    @property
+    def core_samples(self) -> tuple[HostSampleRecord, ...]:
+        """The samples of workers that run standards: what the hints read. A
+        background worker samples the same machine, and would count each
+        minute twice."""
+        return tuple(s for s in self.samples if s.role == "core")
+
+    @property
+    def slot_time(self) -> SlotTime:
+        """Where each worker's job slots went over the period, by job type."""
+        return SlotTime.of(self.samples)
+
     def hints(self, replays: list[ReplayResult]) -> list[SizingHint]:
         return SizingAdvisor(
-            samples=self.samples, runs=self.runs, replays=tuple(replays),
+            samples=self.core_samples, runs=self.runs, replays=tuple(replays),
             plain_limit_mb=self.plain_limit_mb, target_wait_seconds=self.target_wait_seconds,
             capacity=self.capacity,
         ).hints()

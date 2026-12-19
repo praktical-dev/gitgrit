@@ -2693,6 +2693,9 @@ class Worker(models.Model):
     # What it runs with (``domain.runtimes.WorkerSettings``): queues, jobs at
     # once, runs per job, sandbox budget, run limits, runtime, vCPUs, memory.
     settings = models.JSONField(default=dict, blank=True)
+    # Its id in Procrastinate's worker table: the jobs it is running now
+    # carry it (``procrastinate_jobs.worker_id``).
+    job_worker_id = models.BigIntegerField(null=True, blank=True)
 
     class Meta:
         db_table = "workers"
@@ -2731,6 +2734,9 @@ class HostSample(models.Model):
     # sample the same host).
     worker = models.ForeignKey(Worker, null=True, blank=True, on_delete=models.SET_NULL, related_name="samples")
     machine = models.CharField(max_length=255, blank=True, default="")
+    # The jobs that worker was running at that minute, each {"task",
+    # "queue"}: its slot time by job type. None: not recorded.
+    jobs = models.JSONField(null=True, blank=True)
 
     class Meta:
         db_table = "host_samples"

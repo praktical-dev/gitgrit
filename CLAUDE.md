@@ -22,11 +22,15 @@ uv run python manage.py migrate
 # Mailpit); no admin approval.
 uv run python manage.py runserver
 
-# Background worker (second terminal) — required for the dependency graph and
-# for every standard run (Run / Run All, attach/save/activate, webhooks);
-# the web process only queues them
-# ('notifications' sends emails: to Mailpit, or printed here without EMAIL_HOST)
-uv run python manage.py procrastinate worker --queues=graph,standards,notifications
+# Workers (two more terminals); the web process only queues jobs.
+# Core: every standard run (Run / Run All, attach/save/activate, webhooks,
+# schedules) and notifications (emails go to Mailpit, or are printed here
+# without EMAIL_HOST)
+uv run python manage.py procrastinate worker --queues=standards,notifications --concurrency 2
+# Background: the dependency map, delivery syncs, usage snapshots, pruning,
+# recovering a dead worker's jobs
+uv run python manage.py procrastinate worker --queues=graph --concurrency 1
+# (one worker with --queues=graph,standards,notifications runs everything too)
 
 # Every email, with sample data, into Mailpit: check its "HTML Check" tab
 uv run python manage.py preview_emails

@@ -20,13 +20,23 @@ servers:
       volume:
         - /var/run/docker.sock:/var/run/docker.sock
         - /tmp/gitgrit-sandbox:/tmp/gitgrit-sandbox
-  # Background worker (Procrastinate). Same image + env as web, no proxy/traffic.
-  # Runs the LLM dependency-inference jobs ('graph' queue), every standard
-  # run ('standards' queue) — manual, coverage-change and webhook-triggered
-  # alike — and notification delivery ('notifications' queue); the web role
-  # only queues them. Standard runs start sandboxed
-  # containers, so this role needs the same Docker socket + sandbox scratch
-  # mounts as web.
+  # Two workers (Procrastinate), same image + env as web, no proxy/traffic;
+  # the web role only queues jobs. Split so that the core work, standard runs
+  # and notifications, never waits behind background work: on staging a
+  # 16-project burst waited up to 195 s with dependency guesses (51% of the
+  # slot time) and delivery syncs (21%) in the same slots as standard runs.
+  # Which task is on which queue: app/tasks.py (tests/application/test_task_queues.py
+  # holds every task to its queue). Periodic tasks are deferred once per tick
+  # whichever worker defers them, into their task's queue, so each runs on
+  # the worker that serves that queue.
+  #
+  # core ('worker'): every standard run ('standards': manual, coverage-change,
+  # webhook and scheduled alike, plus the stale-run sweep) and notification
+  # delivery ('notifications': inbox, email, team alerts; each outside call
+  # times out after 10 s and is tried again later, see
+  # app/application/notifications/dispatcher.py). Standard runs start
+  # sandboxed containers, so this role needs the same Docker socket +
+  # sandbox scratch mounts as web.
   #
   # Concurrency 2: two jobs at a time (a job is one project's runs), and each
   # runs up to SANDBOX_RUNS_PER_JOB of its standards at once. What bounds the
@@ -35,34 +45,58 @@ servers:
   # (default 1g) and waits until it fits (app/infrastructure/sandbox/
   # memory_gate.py). The budget is per machine: every worker process on it
   # holds memory through files under /tmp/gitgrit-sandbox (mounted below),
-  # so a second worker, or the old and new containers during a deploy,
+  # so a second core worker, or the old and new containers during a deploy,
   # share it rather than each taking 1g. Give workers on one machine the
-  # same SANDBOX_MEMORY_BUDGET.
+  # same SANDBOX_MEMORY_BUDGET. Four AI sandboxes at 512 MB at once took the
+  # 2 GB prod box down on 2026-10-26; with a 1g budget at most two run at
+  # once. Only standards that ask for the llm load the AI stack and get AI
+  # limits (app/domain/sandbox_runs/sandbox_input.py). Notifications have a
+  # higher priority, so they wait only for one of the two running jobs, not
+  # for the whole queue.
   #
-  # Each worker registers itself and its settings in the database when it
-  # starts and reports every minute (app/infrastructure/runtimes/
-  # worker_registry.py), so workers on other machines show up on the admin
-  # dashboard on their own. In a container the hostname is the container's:
-  # set GITGRIT_HOST_NAME to name the machine there. Four AI sandboxes at 512 MB at once took the 2 GB prod
-  # box down on 2026-10-26; with a 1g budget at most two run at once. Only
-  # standards that ask for the llm load the AI stack and get AI limits
-  # (app/domain/sandbox_runs/sandbox_input.py). Notifications have a higher
-  # priority, so they wait only for one of the two running jobs, not for the
-  # whole queue.
+  # Each worker registers itself, its queues and its settings in the
+  # database when it starts and reports every minute (app/infrastructure/
+  # runtimes/worker_registry.py), so workers on other machines show up on
+  # the admin dashboard on their own, grouped by machine, core and
+  # background side by side. In a container the hostname is the
+  # container's: set GITGRIT_HOST_NAME to name the machine there.
   #
-  # Liveness (CloudWatch worker-heartbeat-missing) is a thread inside this
-  # process, not a queued job, so a long standards run does not look like a
+  # Liveness (CloudWatch worker-heartbeat-missing) is a thread inside each
+  # worker process, not a queued job, so a long run does not look like a
   # dead worker. Do not raise concurrency to quiet that alarm. See
-  # app/worker_heartbeat.py. The worker also samples the host once a minute
+  # app/worker_heartbeat.py. Each worker also samples the host once a minute
   # (app/infrastructure/runtimes/host_sampler.py) for the admin runtime
-  # dashboard.
+  # dashboard, with the jobs in its slots.
   worker:
     hosts:
       - <SERVER_IP>
-    cmd: python manage.py procrastinate worker --queues=graph,standards,notifications --concurrency 2
+    cmd: python manage.py procrastinate worker --queues=standards,notifications --concurrency 2
     options:
       volume:
         - /var/run/docker.sock:/var/run/docker.sock
+        - /tmp/gitgrit-sandbox:/tmp/gitgrit-sandbox
+  # background: the 'graph' queue, one job at a time: guessing the dependency
+  # map (LLM calls, on the workspace's schedule), delivery syncs (each
+  # project hourly at its own minute), usage snapshots, history pruning, and
+  # the sweep that recovers jobs of a dead worker (either worker's: it reads
+  # every queue). It starts no sandbox, so no Docker socket; the sandbox
+  # scratch is mounted only so its host samples read the machine's sandbox
+  # budget like the core worker's do.
+  #
+  # Memory: capped at 384 MB so a runaway map guess cannot take memory from
+  # the core worker's sandboxes. A worker with LiteLLM loaded measures about
+  # 240 MB at rest; the rest is headroom for one repository snapshot and the
+  # model's answer (measured locally). On the 2 GB box (core about 250 MB on staging, about
+  # 300 MB free) the cap is a ceiling, not a reservation: watch the
+  # background row of the admin Host & sizing dashboard after the first
+  # deploy. If the kernel kills it, the job is recovered and run again.
+  background:
+    hosts:
+      - <SERVER_IP>
+    cmd: python manage.py procrastinate worker --queues=graph --concurrency 1
+    options:
+      memory: 384m
+      volume:
         - /tmp/gitgrit-sandbox:/tmp/gitgrit-sandbox
 
 proxy:
