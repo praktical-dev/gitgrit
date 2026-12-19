@@ -36,7 +36,9 @@ def run(project, *, standard="README Exists", ago_minutes=30, wait=4, seconds=2.
     return execution
 
 
-class WorkspaceRunTimesPageTests(TestCase):
+class WorkspaceRunTimesTests(TestCase):
+    """The Run times section of the workspace's settings: loaded over HTMX when opened."""
+
     def setUp(self):
         self.tenant = baker.make("app.Tenant", name="Northwind Labs", slug="northwind-labs")
         self.member = baker.make("app.User")
@@ -47,7 +49,7 @@ class WorkspaceRunTimesPageTests(TestCase):
     def test_a_member_sees_the_runs_first_then_the_groups(self):
         run(self.project, standard="README Exists")
         run(self.project, standard="Changelog Explains Changes", ai=True, seconds=30)
-        html = self.client.get(reverse("workspace_runtimes")).content.decode()
+        html = self.client.get(reverse("workspace_runtimes"), **HTMX).content.decode()
         assert html.index("README Exists") < html.index("By standard")
         assert "Changelog Explains Changes" in html
         assert "northwind/orders-api" in html
@@ -55,13 +57,13 @@ class WorkspaceRunTimesPageTests(TestCase):
     def test_another_workspaces_runs_never_show(self):
         other = baker.make("app.Project", tenant=baker.make("app.Tenant", slug="acme"), name="acme/ledger")
         run(other, standard="Secret Standard Of Acme")
-        html = self.client.get(reverse("workspace_runtimes")).content.decode()
+        html = self.client.get(reverse("workspace_runtimes"), **HTMX).content.decode()
         assert "Secret Standard Of Acme" not in html
         assert "acme/ledger" not in html
 
     def test_old_runs_say_not_recorded_rather_than_a_guess(self):
         run(self.project, recorded=False)
-        html = self.client.get(reverse("workspace_runtimes") + "?period=24h").content.decode()
+        html = self.client.get(reverse("workspace_runtimes") + "?period=24h", **HTMX).content.decode()
         assert "not recorded" in html.lower()
 
     def test_filters_swap_the_body_in_place(self):
@@ -76,7 +78,7 @@ class WorkspaceRunTimesPageTests(TestCase):
     def test_a_malformed_or_foreign_project_filter_shows_everything(self):
         run(self.project)
         for value in ("not-a-uuid", str(baker.make("app.Project").pk)):
-            assert self.client.get(reverse("workspace_runtimes") + f"?project={value}").status_code == 200
+            assert self.client.get(reverse("workspace_runtimes") + f"?project={value}", **HTMX).status_code == 200
 
     def test_ai_filter_and_groups(self):
         run(self.project, standard="README Exists")
@@ -88,9 +90,16 @@ class WorkspaceRunTimesPageTests(TestCase):
         assert [r.standard for r in only_ai.runs] == ["Changelog Explains Changes"]
         assert only_ai.runtime.median == 30
 
-    def test_the_navbar_links_to_it(self):
-        html = self.client.get(reverse("dashboard")).content.decode()
-        assert reverse("workspace_runtimes") in html
+    def test_it_lives_in_settings_not_the_workspace_menu(self):
+        settings_html = self.client.get(reverse("tenant_settings")).content.decode()
+        assert 'href="#section-runtimes" data-settings-link' in settings_html
+        assert f'hx-get="{reverse("workspace_runtimes")}" hx-trigger="intersect once"' in settings_html
+        dashboard = self.client.get(reverse("dashboard")).content.decode()
+        assert reverse("workspace_runtimes") not in dashboard
+
+    def test_its_old_address_opens_the_settings_section(self):
+        response = self.client.get(reverse("workspace_runtimes"))
+        assert response["Location"] == reverse("tenant_settings") + "#section-runtimes"
 
 
 class AdminSectionsTests(TestCase):

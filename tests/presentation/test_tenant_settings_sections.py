@@ -26,6 +26,7 @@ SECTIONS = [
     "section-llm",
     "section-scores",
     "section-usage",
+    "section-runtimes",
     "section-api-tokens",
     "section-danger",
 ]

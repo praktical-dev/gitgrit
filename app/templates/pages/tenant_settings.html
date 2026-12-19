@@ -18,6 +18,7 @@
         <li><a href="#section-llm" data-settings-link>LLM Providers</a></li>
         <li><a href="#section-scores" data-settings-link>Scores</a></li>
         <li><a href="#section-usage" data-settings-link>Usage</a></li>
+        <li><a href="#section-runtimes" data-settings-link>Run times</a></li>
         {% if is_admin %}<li><a href="#section-api-tokens" data-settings-link>API Tokens</a></li>{% endif %}
         {% if can_delete_workspace %}<li><a href="#section-danger" data-settings-link class="text-error">Danger Zone</a></li>{% endif %}
       </ul>
@@ -321,6 +322,24 @@
         <h2 class="collapse-title text-xl font-semibold">Usage</h2>
         <div class="collapse-content">
           {% include "partials/workspace_usage.html" %}
+        </div>
+      </section>
+
+      {% comment %}Run times: for looking into slow runs, not every day. Loaded only when the section is opened, so the settings page stays quick.{% endcomment %}
+      <section id="section-runtimes" class="collapse collapse-arrow bg-base-100 shadow-xl mb-6"
+               data-settings-section>
+        <input type="radio" name="settings-section" aria-label="Toggle Run times">
+        <h2 class="collapse-title text-xl font-semibold">Run times</h2>
+        <div class="collapse-content">
+          <p class="text-sm opacity-70 mb-4 max-w-3xl">
+            How long this workspace's standards take to run, and how long they wait in line first.
+            The runs come first, newest on top; below them, their run times by standard, by project, and AI or not.
+            A run is <b class="text-base-content">AI</b> when its standard's <code>evaluate</code> takes <code>llm</code>.
+            Runs from before these numbers were kept say <i>not recorded</i>.
+          </p>
+          <div hx-get="{% url 'workspace_runtimes' %}" hx-trigger="intersect once" hx-swap="outerHTML">
+            <span class="loading loading-dots loading-sm opacity-60" aria-label="Loading run times"></span>
+          </div>
         </div>
       </section>
 

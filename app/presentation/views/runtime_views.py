@@ -1,10 +1,11 @@
-"""The runtime dashboards: a workspace's Run times page (any member), and the
-admin dashboard's Run times and Host & sizing sections (superusers). The
-period, and on the workspace page the filters, swap the content in place
-over HTMX."""
+"""The runtime dashboards: the Run times section of a workspace's settings
+(any member), and the admin dashboard's Run times and Host & sizing sections
+(superusers). Each loads when opened; the period, and in the workspace the
+filters, swap the content in place over HTMX."""
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from app.application.runtimes.host_sizing import HostSizing
 from app.application.runtimes.queue_now import QueueNow
@@ -20,6 +21,10 @@ from app.presentation.runtimes.workspace_runtimes_page import WorkspaceRuntimesP
 def workspace_runtimes(request):
     if not request.tenant:
         return redirect("dashboard")
+    if not request.htmx:
+        # It lives in the workspace's settings: something to open when runs
+        # are slow, not a page of its own.
+        return redirect(reverse("tenant_settings") + "#section-runtimes")
     runtimes = WorkspaceRuntimes.for_workspace(
         request.tenant,
         RuntimePeriod.parse(request.GET.get("period")),
@@ -27,8 +32,7 @@ def workspace_runtimes(request):
         project=request.GET.get("project", ""),
         ai=request.GET.get("ai", ""),
     )
-    template = "partials/runtimes/workspace_body.html" if request.htmx else "pages/workspace_runtimes.html"
-    return render(request, template, {"page": WorkspaceRuntimesPage(runtimes), "r": runtimes})
+    return render(request, "partials/runtimes/workspace_body.html", {"page": WorkspaceRuntimesPage(runtimes), "r": runtimes})
 
 
 def _superuser(request):

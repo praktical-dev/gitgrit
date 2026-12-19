@@ -4,7 +4,7 @@ description: "See how long your GitGrit standards take to run and wait in line: 
 
 # Run times
 
-**Workspace menu → Run times** shows how long your standards take, and how long they waited in line before their sandbox started. Every member of the workspace can see it.
+**Workspace Settings → Run times** shows how long your standards take, and how long they waited in line before their sandbox started. Every member of the workspace can see it. Open it when runs feel slow.
 
 Pick the **last 24 hours**, **7 days** or **30 days**, and narrow it to one standard, one project, or AI runs only.
 

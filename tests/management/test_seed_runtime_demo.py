@@ -1,0 +1,28 @@
+"""seed_runtime_demo writes made-up history: it refuses to run without DEBUG,
+and with it leaves the dashboards something to show."""
+from io import StringIO
+
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
+
+from app.domain.models import HostSample, StandardExecution, Tenant
+
+
+class SeedRuntimeDemoTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_refuses_without_debug(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_runtime_demo")
+        assert not Tenant.objects.filter(slug__startswith="runtime-demo-").exists()
+
+    @override_settings(DEBUG=True)
+    def test_seeds_then_clears(self):
+        call_command("seed_runtime_demo", stdout=StringIO())
+        assert StandardExecution.objects.filter(started_at__isnull=True).exists()  # "not recorded"
+        assert StandardExecution.objects.filter(uses_llm=True).exists()
+        assert HostSample.objects.filter(cpu_steal_pct__gte=50).exists()
+        assert HostSample.objects.values("config__worker_concurrency").distinct().count() == 2
+
+        call_command("seed_runtime_demo", "--clear", stdout=StringIO())
+        assert not HostSample.objects.filter(host="runtime-demo").exists()
+        assert not Tenant.objects.filter(slug__startswith="runtime-demo-").exists()
