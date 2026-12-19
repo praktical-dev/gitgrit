@@ -27,7 +27,7 @@ Standards never name a provider. They use a **role**, and each role points at on
 
 | Role | Used for |
 |---|---|
-| **Reasoning** | judgement calls: reading docs, weighing evidence. Also builds the dependency map. |
+| **Reasoning** | judgement calls: reading docs, weighing evidence. Also builds the dependency map, unless you pick another model for it ([when the map is guessed](stacks.md#when-the-map-is-guessed-again)). |
 | **Code** | reading and reviewing source code |
 
 Swap the model behind a role and every standard that uses it follows, with no code change.

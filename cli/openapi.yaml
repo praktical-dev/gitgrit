@@ -321,6 +321,96 @@ paths:
                 items:
                   $ref: '#/components/schemas/Repository'
           description: ''
+  /api/v1/workspaces/{workspace_id}/dependency-map/:
+    get:
+      operationId: get_dependency_map_setting
+      description: An LLM guesses each project's dependencies on this schedule, and
+        only for projects whose default branch has a new commit since their last guess.
+      summary: When the dependency map is guessed again, with which model, and each
+        project's last guess
+      parameters:
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - dependency-map
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyMap'
+          description: ''
+    patch:
+      operationId: update_dependency_map_setting
+      description: |-
+        Scoped to the workspace named in the URL.
+
+        A user (OAuth or personal token) must be a member of it; a workspace token
+        reaches only its own workspace. Anything else is a 404, so workspace ids
+        cannot be probed. Service errors map onto HTTP: a tenant-scoped miss is
+        404, any other ``ValueError`` (e.g. standard code without ``evaluate``)
+        is 400.
+      summary: Turn guessing on or off, change its schedule, time zone or model (owners
+        and admins)
+      parameters:
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - dependency-map
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDependencyMapUpdateRequest'
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - write
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyMap'
+          description: ''
+  /api/v1/workspaces/{workspace_id}/dependency-map/guess-now/:
+    post:
+      operationId: guess_dependency_map_now
+      description: 'Queued: one LLM run per project. Refused while guessing is off.'
+      summary: Guess every project's dependencies again now, changed or not (owners
+        and admins)
+      parameters:
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - dependency-map
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - write
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuessNow'
+          description: ''
   /api/v1/workspaces/{workspace_id}/llm/providers/:
     get:
       operationId: list_llm_providers
@@ -2433,7 +2523,7 @@ components:
         standard_name:
           type: string
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/CheckResultStatusEnum'
         score:
           type: integer
           nullable: true
@@ -2461,6 +2551,20 @@ components:
       - standard_id
       - standard_name
       - status
+    CheckResultStatusEnum:
+      enum:
+      - running
+      - passed
+      - failed
+      - error
+      - skipped
+      type: string
+      description: |-
+        * `running` - running
+        * `passed` - passed
+        * `failed` - failed
+        * `error` - error
+        * `skipped` - skipped
     ChecksByWeek:
       type: object
       properties:
@@ -2674,6 +2778,43 @@ components:
       required:
       - access_token
       - platform
+    DependencyMap:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        schedule:
+          type: string
+          description: Five-field cron, read in `time_zone`.
+        time_zone:
+          type: string
+        model:
+          type: string
+          description: '`role:<name>` or `model:<provider id>:<model>`.'
+        model_label:
+          type: string
+        next_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectGuess'
+          description: Each project's last guess, newest first.
+      required:
+      - enabled
+      - last_run_at
+      - model
+      - model_label
+      - next_run_at
+      - projects
+      - schedule
+      - time_zone
     EventsEnum:
       enum:
       - push
@@ -2705,6 +2846,14 @@ components:
       - project
       - score
       - status
+    GuessNow:
+      type: object
+      properties:
+        queued:
+          type: integer
+          description: Projects asked to guess again.
+      required:
+      - queued
     HealthCounts:
       type: object
       properties:
@@ -3225,6 +3374,24 @@ components:
           nullable: true
         stop_at_limit:
           type: boolean
+    PatchedDependencyMapUpdateRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        schedule:
+          type: string
+          minLength: 1
+          description: 'A cron, a macro such as `@daily`, or a preset: `daily`, `weekly`,
+            `hourly`.'
+        time_zone:
+          type: string
+          minLength: 1
+          description: An IANA name, e.g. `Europe/Madrid`.
+        model:
+          type: string
+          minLength: 1
+          description: '`role:<name>` or `model:<provider id>:<model>`.'
     PatchedImportanceRequest:
       type: object
       description: PATCH body for an attached standard.
@@ -3591,6 +3758,51 @@ components:
       - tags
       - web_url
       - webhook
+    ProjectGuess:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProjectGuessStatusEnum'
+        guessed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the last successful guess finished.
+        commit:
+          type: string
+          description: The commit that guess read; empty when not recorded.
+        model:
+          type: string
+          description: The model that guessed; empty when not recorded.
+        error:
+          type: string
+          description: Why the last guess failed, when it did.
+      required:
+      - commit
+      - error
+      - guessed_at
+      - model
+      - project
+      - project_id
+      - status
+    ProjectGuessStatusEnum:
+      enum:
+      - none
+      - pending
+      - running
+      - ok
+      - failed
+      type: string
+      description: |-
+        * `none` - none
+        * `pending` - pending
+        * `running` - running
+        * `ok` - ok
+        * `failed` - failed
     ProjectHealth:
       type: object
       properties:
@@ -4491,20 +4703,6 @@ components:
       required:
       - expected
       - finished
-    StatusEnum:
-      enum:
-      - running
-      - passed
-      - failed
-      - error
-      - skipped
-      type: string
-      description: |-
-        * `running` - running
-        * `passed` - passed
-        * `failed` - failed
-        * `error` - error
-        * `skipped` - skipped
     TokenTypeEnum:
       enum:
       - oauth

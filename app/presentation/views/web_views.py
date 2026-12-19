@@ -10,10 +10,12 @@ from app.application.ai_usage import AIUsageReport
 from app.application.cockpit import Cockpit, HealthTrend
 from app.application.delivery import WorkspaceDelivery
 from app.domain.ai_usage import BudgetPeriod
+from app.domain.dependency_map import MapGuessingOff
 from app.application.dependency_agent import refresh_workspace_map
 from app.application.project_health_counts import ProjectHealthCounts
 from app.domain.models import PlatformConnection, Standard, Project, Stack
 from app.presentation.ai_usage_section import AIUsageSection
+from app.presentation.map_freshness import MapFreshness
 from app.presentation.budget_row import BudgetRow
 from app.presentation.delivery_chart import DeliveryChart
 from app.presentation.delivery_speed import DeliverySpeed
@@ -71,6 +73,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             )
             context["stack_map"] = StackMap(context["stack_health"], stack_dependencies(tenant, stacks))
             context["map_updated_at"] = map_status(Project.objects.filter(tenant=tenant))["updated_at"]
+            context["map_freshness"] = MapFreshness.of(tenant)
             delivery = WorkspaceDelivery.for_workspace(tenant)
             context["delivery"] = delivery
             context["speed"] = DeliverySpeed(delivery.totals, cockpit.checks_this_week, cockpit.checks_peak)
@@ -111,7 +114,11 @@ def refresh_map(request):
         messages.error(request, "No active workspace.")
         return redirect("dashboard")
 
-    queued = refresh_workspace_map(tenant)
+    try:
+        queued = refresh_workspace_map(tenant)
+    except MapGuessingOff as exc:
+        messages.error(request, str(exc))
+        return redirect("dashboard")
     if queued:
         messages.success(
             request,

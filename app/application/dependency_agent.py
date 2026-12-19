@@ -14,7 +14,13 @@ from app.domain.ai_usage import TokenCount, UsageCategory
 from app.application.architecture.refresh import InferenceSummary, RefreshProjectTopology
 from app.application.standard_engine import resolve_llm_roles
 from app.domain.models import Project
-from app.infrastructure.topology.llm_inference import ROLE, LLMTopologyInference
+from app.application.dependency_map import (
+    DependencyMapGuessing,
+    DependencyMapQueue,
+    DependencyMapSettings,
+    MapModel,
+)
+from app.infrastructure.topology.llm_inference import LLMTopologyInference
 from app.infrastructure.topology.snapshots import snapshot_for_project
 
 
@@ -28,42 +34,37 @@ class DependencyInferenceUnavailable(RuntimeError):
 
 
 def llm_inference_for(tenant) -> LLMTopologyInference:
-    """The workspace's configured reasoning model as a ``TopologyInference``."""
-    cfg = resolve_llm_roles(tenant).get(ROLE)
+    """The model the workspace picked for its dependency map
+    (``MapModel``; the reasoning role by default) as a ``TopologyInference``."""
+    cfg = MapModel.config_for(tenant)
     if not cfg:
+        label = MapModel.label(tenant, DependencyMapSettings.of(tenant).model_choice)
         raise DependencyInferenceUnavailable(
-            f"No '{ROLE}' LLM role configured for this workspace — set it under "
-            "Workspace Settings → LLM."
+            f"The dependency map's model, {label}, is not configured for this workspace — set it "
+            "under Workspace Settings → LLM Providers, or pick another under Dependency map."
         )
     return LLMTopologyInference(cfg)
 
 
-def _enqueue_refresh(project_id: str) -> None:
-    from app.application.subscribers import _enqueue_dependency_refresh
-
-    _enqueue_dependency_refresh(project_id)
-
-
 def refresh_workspace_map(tenant) -> int:
-    """Queue a dependency refresh for every project in the workspace. Each run
-    reads the project's default branch (see ``snapshot_for_project``), so this
-    rebuilds the whole map from the main branches. Projects with a refresh
-    already queued are coalesced. Returns how many projects were queued."""
-    return refresh_projects_map(Project.objects.filter(tenant=tenant))
+    """Guess every project in the workspace again now, from its default
+    branch ("Guess now"). Raises ``MapGuessingOff`` when guessing is off.
+    Returns how many projects were queued."""
+    return DependencyMapGuessing.guess_now(tenant)
 
 
 def refresh_stack_map(stack) -> int:
-    """Queue a dependency refresh for every project in the stack, from its
-    default branch. Returns how many projects were queued."""
-    return refresh_projects_map(stack.projects.all())
+    """Guess every project in the stack again now. Raises ``MapGuessingOff``
+    when guessing is off. Returns how many projects were queued."""
+    return DependencyMapGuessing.guess_now(stack.tenant, stack.projects.all())
 
 
 def refresh_projects_map(projects) -> int:
-    """Queue a dependency refresh for each project; already-queued ones are
-    coalesced. Returns how many projects were queued."""
+    """Queue a forced guess of each project, whatever the workspace setting
+    (operator tooling: ``refresh_project_deps``). Returns how many."""
     project_ids = list(projects.values_list("pk", flat=True))
     for project_id in project_ids:
-        _enqueue_refresh(str(project_id))
+        DependencyMapQueue.enqueue(project_id)
     return len(project_ids)
 
 
@@ -72,11 +73,14 @@ def infer_and_store(
     *,
     inference: TopologyInference | None = None,
     snapshot: RepositorySnapshot | None = None,
+    commit: str = "",
 ) -> InferenceSummary:
     """Analyze one project and replace its edges (and, for a whole-repository
     project, the projects suggested from inside its repository).
 
-    Sets the project's deps_status to OK on success; raises on failure (the
+    Reads ``commit`` when given (else the default branch) and, on success,
+    records it and the model that guessed (``deps_commit_sha``,
+    ``deps_model``). Sets the project's deps_status to OK on success; raises on failure (the
     caller/task records the failure and the previous map is kept). A missing
     reasoning role, or an AI budget that is missing or used up, raises
     ``DependencyInferenceUnavailable``.
@@ -91,10 +95,16 @@ def infer_and_store(
             raise DependencyInferenceUnavailable(refused)
     use_case = RefreshProjectTopology(
         inference=inference,
-        snapshot_factory=(lambda p: snapshot) if snapshot is not None else snapshot_for_project,
+        snapshot_factory=(
+            (lambda p: snapshot) if snapshot is not None else (lambda p: snapshot_for_project(p, ref=commit))
+        ),
     )
     try:
-        return use_case.run(project)
+        summary = use_case.run(project)
+        Project.objects.filter(pk=project.pk).update(
+            deps_commit_sha=commit, deps_model=getattr(inference, "model_name", "") or ""
+        )
+        return summary
     finally:
         if billed:
             usage = inference.usage or {}

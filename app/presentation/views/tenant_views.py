@@ -45,6 +45,7 @@ from app.domain.models import (
 )
 from app.infrastructure.platform_client import get_platform_client
 from app.presentation.htmx import toast
+from app.presentation.dependency_map_section import DependencyMapSection
 from app.presentation.usage_section import UsageSection
 from app.presentation.views.ai_budget_views import ai_budgets_context
 from app.workspace_access import (
@@ -326,6 +327,7 @@ class TenantSettingsView(LoginRequiredMixin, TemplateView):
             context.update(ai_budgets_context(tenant, context["is_admin"]))
             context["tenant"] = self.request.tenant
             context["score_displays"] = list(ScoreDisplay)
+            context["map_section"] = DependencyMapSection.of(tenant, context["is_admin"])
             context["usage"] = UsageSection(UsageReport.for_workspace(tenant), tenant.plan_limits)
             if context["is_admin"]:
                 context["workspace_tokens"] = APIToken.objects.filter(

@@ -25,6 +25,7 @@ SECTIONS = [
     "section-connections",
     "section-llm",
     "section-scores",
+    "section-dependency-map",
     "section-usage",
     "section-runtimes",
     "section-api-tokens",

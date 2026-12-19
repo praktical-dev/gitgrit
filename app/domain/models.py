@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.domain import importance as importance_domain
-from app.domain import schedules
+from app.domain import dependency_map, schedules
 from app.domain.delivery import (
     DeploymentEvent,
     LeadTimeStart,
@@ -520,6 +520,77 @@ class LLMRole(models.Model):
         return f"{self.name} → {self.provider.display_name}/{self.model}"
 
 
+class DependencyMapSetting(models.Model):
+    """When a workspace's dependency map is guessed again, and with which
+    model (``app.domain.dependency_map``). One per workspace, made with the
+    defaults the first time anything reads it: on, daily at 03:00, the
+    reasoning role."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.OneToOneField(
+        Tenant, on_delete=models.CASCADE, related_name="dependency_map_setting"
+    )
+    enabled = models.BooleanField(default=True, db_default=True)
+    schedule = models.CharField(max_length=100, default=dependency_map.DEFAULT_SCHEDULE)
+    time_zone = models.CharField(max_length=64, default="UTC", validators=[validate_time_zone])
+    # The model (``MapModelChoice``): a role, or one provider's model.
+    llm_role = models.CharField(max_length=20, blank=True, default="reasoning")
+    llm_provider = models.ForeignKey(
+        LLMProvider, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    llm_model = models.CharField(max_length=255, blank=True, default="")
+    # When the scheduler next looks at the workspace's projects; none while off.
+    next_run_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "dependency_map_settings"
+
+    def __str__(self):
+        return f"{self.tenant} dependency map: {'on' if self.enabled else 'off'}, {self.schedule}"
+
+    @property
+    def cron_schedule(self) -> schedules.CronSchedule:
+        return schedules.CronSchedule(self.schedule, self.time_zone or "UTC")
+
+    @property
+    def model_choice(self) -> dependency_map.MapModelChoice:
+        """The picked model; the default role when the picked provider is gone."""
+        if self.llm_role:
+            return dependency_map.MapModelChoice(role=self.llm_role)
+        if self.llm_provider_id and self.llm_model:
+            return dependency_map.MapModelChoice(provider_id=str(self.llm_provider_id), model=self.llm_model)
+        return dependency_map.MapModelChoice.default()
+
+    def apply(self, *, enabled: bool, schedule: schedules.CronSchedule, model, now) -> bool:
+        """Take the setting; next due at the schedule's first time after
+        ``now`` when the time changed or guessing was turned on, never while
+        off. ``model`` is a ``MapModelChoice``. Returns whether anything
+        changed; the caller saves."""
+        before = (self.enabled, self.schedule, self.time_zone, self.llm_role, self.llm_provider_id, self.llm_model)
+        self.enabled = enabled
+        self.schedule = schedule.expression
+        self.time_zone = schedule.time_zone
+        self.llm_role = model.role
+        self.llm_provider_id = model.provider_id or None
+        self.llm_model = model.model
+        if not enabled:
+            self.next_run_at = None
+        elif not before[0] or before[1:3] != (self.schedule, self.time_zone) or self.next_run_at is None:
+            self.next_run_at = schedule.next_run(now)
+        after = (self.enabled, self.schedule, self.time_zone, self.llm_role, self.llm_provider_id, self.llm_model)
+        return [str(v or "") for v in after] != [str(v or "") for v in before]
+
+    def advance(self, now) -> None:
+        """It ran (or was due) at ``now``: due next at its next time after."""
+        self.last_run_at = now
+        self.next_run_at = self.cron_schedule.next_run(now) if self.enabled else None
+
+
 class LLMUsage(models.Model):
     """Tokens one model spent on one piece of work: an LLM standard's run, or a
     project's dependency map. Input and output are kept apart (priced apart).
@@ -738,6 +809,11 @@ class Project(models.Model):
     )
     deps_analyzed_at = models.DateTimeField(null=True, blank=True)
     deps_error = models.TextField(blank=True, default="")
+    # The commit the last successful guess read, and the model that guessed
+    # (``app.domain.dependency_map``, rule 2): a scheduled guess runs again
+    # only when the default branch has moved on from it.
+    deps_commit_sha = models.CharField(max_length=64, blank=True, default="", db_default="")
+    deps_model = models.CharField(max_length=255, blank=True, default="", db_default="")
     # Repository files the model actually read to build this map (capped at
     # 50). Empty until an analysis completes; lets anyone see what a map is
     # grounded in.

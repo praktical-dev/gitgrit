@@ -1,14 +1,8 @@
 """Domain-event subscribers.
 
-Graph feature: wires workspace events to background dependency inference. A
-project's repo is the source of its dependencies, so the unit of work is
-per-project; deferring with a per-project ``queueing_lock`` coalesces rapid
-changes into one pending run, and ``lock`` serializes execution so two runs for
-the same project never overlap. The defer happens inside the publisher's
-transaction (Postgres queue), so it's atomic with the domain write.
-
-Membership *removals* and deletions need no LLM run — the read-time stack-edge
-derivation and FK cascade handle them.
+Dependency guessing is not started by events: pushes, new projects and
+stack changes leave the map to the workspace's schedule and "Guess now"
+(``app.application.dependency_map``), which re-guess only what changed.
 
 Coverage-change runs: when the set of runnable standards effectively applying
 to a project grows or changes — standards attached, a standard saved, a
@@ -24,54 +18,17 @@ from __future__ import annotations
 
 import logging
 
-from django.db import transaction
-from procrastinate.exceptions import AlreadyEnqueued
-
 import app.application.notifications.notification_policies as notification_policies
 from app.application.event_bus import subscribe
 from app.application.standard_runs import enqueue_manual_run, queue_summary_message
 from app.domain.events import (
-    ProjectAddedToStack,
-    ProjectCreated,
-    RepositoryPushed,
     StandardActivated,
     StandardsAttached,
     StandardSaved,
 )
 from app.application.usage import UsageSubscriber
-from app.tasks import infer_project_dependencies
 
 logger = logging.getLogger(__name__)
-
-
-def _enqueue_dependency_refresh(project_id: str) -> None:
-    from app.domain.models import Project
-
-    Project.objects.filter(pk=project_id).update(
-        deps_status=Project.DepsStatus.PENDING
-    )
-    try:
-        # Savepoint: a duplicate-job unique violation must not abort the
-        # publisher's outer transaction (it would poison every later write in
-        # that transaction with "current transaction is aborted").
-        with transaction.atomic():
-            infer_project_dependencies.configure(
-                lock=f"project:{project_id}",
-                queueing_lock=f"deps:{project_id}",
-            ).defer(project_id=str(project_id))
-    except AlreadyEnqueued:
-        # A refresh for this project is already queued — coalesced.
-        logger.debug("dependency refresh already queued for project %s", project_id)
-
-
-def _on_project_event(event) -> None:
-    from app.domain.models import Platform, Project
-
-    # An artifact project's files are a build, not source: there is no
-    # dependency map to infer from them.
-    if Project.objects.filter(pk=event.project_id, platform=Platform.ARTIFACT).exists():
-        return
-    _enqueue_dependency_refresh(event.project_id)
 
 
 def _queue_on_project(project, triggered_by) -> dict | None:
@@ -139,9 +96,6 @@ def _on_standard_changed(event: StandardSaved | StandardActivated) -> dict | Non
 
 def register() -> None:
     """Register subscribers. Called once from AppConfig.ready()."""
-    subscribe(ProjectCreated, _on_project_event)
-    subscribe(ProjectAddedToStack, _on_project_event)
-    subscribe(RepositoryPushed, _on_project_event)
     subscribe(StandardsAttached, _on_standards_attached)
     subscribe(StandardSaved, _on_standard_changed)
     subscribe(StandardActivated, _on_standard_changed)

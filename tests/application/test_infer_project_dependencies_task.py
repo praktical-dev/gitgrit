@@ -4,7 +4,7 @@ from model_bakery import baker
 from app import tasks
 from app.application.dependency_agent import DependencyInferenceUnavailable
 from app.domain.models import Project
-from tests.support import MonkeyPatchMixin
+from tests.support import MonkeyPatchMixin, head_commit_patch
 
 
 def _queue_job(queueing_lock: str) -> None:
@@ -18,6 +18,9 @@ def _queue_job(queueing_lock: str) -> None:
 class InferProjectDependenciesTaskTests(MonkeyPatchMixin, TestCase):
     def setUp(self):
         super().setUp()
+        head = head_commit_patch()  # the job asks the platform for the head: never in tests
+        head.start()
+        self.addCleanup(head.stop)
         self.sleeps: list[float] = []
         self.monkeypatch.setattr(tasks, "_sleep", self.sleeps.append)
 
@@ -31,7 +34,7 @@ class InferProjectDependenciesTaskTests(MonkeyPatchMixin, TestCase):
         exception instance to raise or anything else to return."""
         calls = []
 
-        def fake(project):
+        def fake(project, **_):
             calls.append(project.id)
             outcome = outcomes.pop(0)
             if isinstance(outcome, Exception):

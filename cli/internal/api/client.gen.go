@@ -43,19 +43,19 @@ func (e AuthMethodEnum) Valid() bool {
 
 // Defines values for BudgetLevelEnum.
 const (
-	Near    BudgetLevelEnum = "near"
-	Ok      BudgetLevelEnum = "ok"
-	Reached BudgetLevelEnum = "reached"
+	BudgetLevelEnumNear    BudgetLevelEnum = "near"
+	BudgetLevelEnumOk      BudgetLevelEnum = "ok"
+	BudgetLevelEnumReached BudgetLevelEnum = "reached"
 )
 
 // Valid indicates whether the value is a known member of the BudgetLevelEnum enum.
 func (e BudgetLevelEnum) Valid() bool {
 	switch e {
-	case Near:
+	case BudgetLevelEnumNear:
 		return true
-	case Ok:
+	case BudgetLevelEnumOk:
 		return true
-	case Reached:
+	case BudgetLevelEnumReached:
 		return true
 	default:
 		return false
@@ -77,6 +77,33 @@ func (e BudgetPeriodEnum) Valid() bool {
 	case BudgetPeriodEnumMonth:
 		return true
 	case BudgetPeriodEnumWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckResultStatusEnum.
+const (
+	CheckResultStatusEnumError   CheckResultStatusEnum = "error"
+	CheckResultStatusEnumFailed  CheckResultStatusEnum = "failed"
+	CheckResultStatusEnumPassed  CheckResultStatusEnum = "passed"
+	CheckResultStatusEnumRunning CheckResultStatusEnum = "running"
+	CheckResultStatusEnumSkipped CheckResultStatusEnum = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the CheckResultStatusEnum enum.
+func (e CheckResultStatusEnum) Valid() bool {
+	switch e {
+	case CheckResultStatusEnumError:
+		return true
+	case CheckResultStatusEnumFailed:
+		return true
+	case CheckResultStatusEnumPassed:
+		return true
+	case CheckResultStatusEnumRunning:
+		return true
+	case CheckResultStatusEnumSkipped:
 		return true
 	default:
 		return false
@@ -266,27 +293,27 @@ func (e PlatformEnum) Valid() bool {
 	}
 }
 
-// Defines values for StatusEnum.
+// Defines values for ProjectGuessStatusEnum.
 const (
-	StatusEnumError   StatusEnum = "error"
-	StatusEnumFailed  StatusEnum = "failed"
-	StatusEnumPassed  StatusEnum = "passed"
-	StatusEnumRunning StatusEnum = "running"
-	StatusEnumSkipped StatusEnum = "skipped"
+	ProjectGuessStatusEnumFailed  ProjectGuessStatusEnum = "failed"
+	ProjectGuessStatusEnumNone    ProjectGuessStatusEnum = "none"
+	ProjectGuessStatusEnumOk      ProjectGuessStatusEnum = "ok"
+	ProjectGuessStatusEnumPending ProjectGuessStatusEnum = "pending"
+	ProjectGuessStatusEnumRunning ProjectGuessStatusEnum = "running"
 )
 
-// Valid indicates whether the value is a known member of the StatusEnum enum.
-func (e StatusEnum) Valid() bool {
+// Valid indicates whether the value is a known member of the ProjectGuessStatusEnum enum.
+func (e ProjectGuessStatusEnum) Valid() bool {
 	switch e {
-	case StatusEnumError:
+	case ProjectGuessStatusEnumFailed:
 		return true
-	case StatusEnumFailed:
+	case ProjectGuessStatusEnumNone:
 		return true
-	case StatusEnumPassed:
+	case ProjectGuessStatusEnumOk:
 		return true
-	case StatusEnumRunning:
+	case ProjectGuessStatusEnumPending:
 		return true
-	case StatusEnumSkipped:
+	case ProjectGuessStatusEnumRunning:
 		return true
 	default:
 		return false
@@ -731,11 +758,18 @@ type CheckResult struct {
 	// * `failed` - failed
 	// * `error` - error
 	// * `skipped` - skipped
-	Status StatusEnum `json:"status"`
+	Status CheckResultStatusEnum `json:"status"`
 
 	// StillAttached Commit views only: whether the standard is still attached.
 	StillAttached *bool `json:"still_attached,omitempty"`
 }
+
+// CheckResultStatusEnum * `running` - running
+// * `passed` - passed
+// * `failed` - failed
+// * `error` - error
+// * `skipped` - skipped
+type CheckResultStatusEnum string
 
 // ChecksByWeek defines model for ChecksByWeek.
 type ChecksByWeek struct {
@@ -856,6 +890,24 @@ type ConnectionCreateRequest struct {
 	Platform PlatformEnum `json:"platform"`
 }
 
+// DependencyMap defines model for DependencyMap.
+type DependencyMap struct {
+	Enabled   bool       `json:"enabled"`
+	LastRunAt *time.Time `json:"last_run_at"`
+
+	// Model `role:<name>` or `model:<provider id>:<model>`.
+	Model      string     `json:"model"`
+	ModelLabel string     `json:"model_label"`
+	NextRunAt  *time.Time `json:"next_run_at"`
+
+	// Projects Each project's last guess, newest first.
+	Projects []ProjectGuess `json:"projects"`
+
+	// Schedule Five-field cron, read in `time_zone`.
+	Schedule string `json:"schedule"`
+	TimeZone string `json:"time_zone"`
+}
+
 // EventsEnum * `push` - push
 // * `pull_request` - pull_request
 // * `tag` - tag
@@ -868,6 +920,12 @@ type Execution struct {
 	Project   string    `json:"project"`
 	Score     *int      `json:"score"`
 	Status    string    `json:"status"`
+}
+
+// GuessNow defines model for GuessNow.
+type GuessNow struct {
+	// Queued Projects asked to guess again.
+	Queued int `json:"queued"`
 }
 
 // HealthCounts defines model for HealthCounts.
@@ -1167,6 +1225,20 @@ type PatchedBudgetUpdateRequest struct {
 	StopAtLimit *bool             `json:"stop_at_limit,omitempty"`
 }
 
+// PatchedDependencyMapUpdateRequest defines model for PatchedDependencyMapUpdateRequest.
+type PatchedDependencyMapUpdateRequest struct {
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Model `role:<name>` or `model:<provider id>:<model>`.
+	Model *string `json:"model,omitempty"`
+
+	// Schedule A cron, a macro such as `@daily`, or a preset: `daily`, `weekly`, `hourly`.
+	Schedule *string `json:"schedule,omitempty"`
+
+	// TimeZone An IANA name, e.g. `Europe/Madrid`.
+	TimeZone *string `json:"time_zone,omitempty"`
+}
+
 // PatchedImportanceRequest PATCH body for an attached standard.
 type PatchedImportanceRequest struct {
 	// Importance required: if it fails, the project fails; major: counts fully toward this project's score; minor: counts less toward this project's score.
@@ -1346,6 +1418,37 @@ type ProjectDetail struct {
 	// * `none` - none
 	Webhook WebhookEnum `json:"webhook"`
 }
+
+// ProjectGuess defines model for ProjectGuess.
+type ProjectGuess struct {
+	// Commit The commit that guess read; empty when not recorded.
+	Commit string `json:"commit"`
+
+	// Error Why the last guess failed, when it did.
+	Error string `json:"error"`
+
+	// GuessedAt When the last successful guess finished.
+	GuessedAt *time.Time `json:"guessed_at"`
+
+	// Model The model that guessed; empty when not recorded.
+	Model     string `json:"model"`
+	Project   string `json:"project"`
+	ProjectId string `json:"project_id"`
+
+	// Status * `none` - none
+	// * `pending` - pending
+	// * `running` - running
+	// * `ok` - ok
+	// * `failed` - failed
+	Status ProjectGuessStatusEnum `json:"status"`
+}
+
+// ProjectGuessStatusEnum * `none` - none
+// * `pending` - pending
+// * `running` - running
+// * `ok` - ok
+// * `failed` - failed
+type ProjectGuessStatusEnum string
 
 // ProjectHealth defines model for ProjectHealth.
 type ProjectHealth struct {
@@ -1788,13 +1891,6 @@ type StandardsProgress struct {
 	Finished int `json:"finished"`
 }
 
-// StatusEnum * `running` - running
-// * `passed` - passed
-// * `failed` - failed
-// * `error` - error
-// * `skipped` - skipped
-type StatusEnum string
-
 // TokenTypeEnum * `oauth` - oauth
 // * `personal_token` - personal_token
 // * `workspace_token` - workspace_token
@@ -2013,6 +2109,9 @@ type UpdateAiBudgetJSONRequestBody = PatchedBudgetUpdateRequest
 // CreateConnectionJSONRequestBody defines body for CreateConnection for application/json ContentType.
 type CreateConnectionJSONRequestBody = ConnectionCreateRequest
 
+// UpdateDependencyMapSettingJSONRequestBody defines body for UpdateDependencyMapSetting for application/json ContentType.
+type UpdateDependencyMapSettingJSONRequestBody = PatchedDependencyMapUpdateRequest
+
 // CreateLlmProviderJSONRequestBody defines body for CreateLlmProvider for application/json ContentType.
 type CreateLlmProviderJSONRequestBody = LLMProviderCreateRequest
 
@@ -2228,6 +2327,17 @@ type ClientInterface interface {
 
 	// ListRepositories request
 	ListRepositories(ctx context.Context, workspaceId openapi_types.UUID, connectionId openapi_types.UUID, params *ListRepositoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDependencyMapSetting request
+	GetDependencyMapSetting(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDependencyMapSettingWithBody request with any body
+	UpdateDependencyMapSettingWithBody(ctx context.Context, workspaceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateDependencyMapSetting(ctx context.Context, workspaceId openapi_types.UUID, body UpdateDependencyMapSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GuessDependencyMapNow request
+	GuessDependencyMapNow(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListLlmProviders request
 	ListLlmProviders(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2551,6 +2661,54 @@ func (c *Client) CreateConnection(ctx context.Context, workspaceId openapi_types
 
 func (c *Client) ListRepositories(ctx context.Context, workspaceId openapi_types.UUID, connectionId openapi_types.UUID, params *ListRepositoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListRepositoriesRequest(c.Server, workspaceId, connectionId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetDependencyMapSetting(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDependencyMapSettingRequest(c.Server, workspaceId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateDependencyMapSettingWithBody(ctx context.Context, workspaceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDependencyMapSettingRequestWithBody(c.Server, workspaceId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateDependencyMapSetting(ctx context.Context, workspaceId openapi_types.UUID, body UpdateDependencyMapSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDependencyMapSettingRequest(c.Server, workspaceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GuessDependencyMapNow(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGuessDependencyMapNowRequest(c.Server, workspaceId)
 	if err != nil {
 		return nil, err
 	}
@@ -3757,6 +3915,121 @@ func NewListRepositoriesRequest(server string, workspaceId openapi_types.UUID, c
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDependencyMapSettingRequest generates requests for GetDependencyMapSetting
+func NewGetDependencyMapSettingRequest(server string, workspaceId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace_id", workspaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/workspaces/%s/dependency-map/", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateDependencyMapSettingRequest calls the generic UpdateDependencyMapSetting builder with application/json body
+func NewUpdateDependencyMapSettingRequest(server string, workspaceId openapi_types.UUID, body UpdateDependencyMapSettingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateDependencyMapSettingRequestWithBody(server, workspaceId, "application/json", bodyReader)
+}
+
+// NewUpdateDependencyMapSettingRequestWithBody generates requests for UpdateDependencyMapSetting with any type of body
+func NewUpdateDependencyMapSettingRequestWithBody(server string, workspaceId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace_id", workspaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/workspaces/%s/dependency-map/", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGuessDependencyMapNowRequest generates requests for GuessDependencyMapNow
+func NewGuessDependencyMapNowRequest(server string, workspaceId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace_id", workspaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/workspaces/%s/dependency-map/guess-now/", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -6185,6 +6458,17 @@ type ClientWithResponsesInterface interface {
 	// ListRepositoriesWithResponse request
 	ListRepositoriesWithResponse(ctx context.Context, workspaceId openapi_types.UUID, connectionId openapi_types.UUID, params *ListRepositoriesParams, reqEditors ...RequestEditorFn) (*ListRepositoriesResponse, error)
 
+	// GetDependencyMapSettingWithResponse request
+	GetDependencyMapSettingWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetDependencyMapSettingResponse, error)
+
+	// UpdateDependencyMapSettingWithBodyWithResponse request with any body
+	UpdateDependencyMapSettingWithBodyWithResponse(ctx context.Context, workspaceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDependencyMapSettingResponse, error)
+
+	UpdateDependencyMapSettingWithResponse(ctx context.Context, workspaceId openapi_types.UUID, body UpdateDependencyMapSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDependencyMapSettingResponse, error)
+
+	// GuessDependencyMapNowWithResponse request
+	GuessDependencyMapNowWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GuessDependencyMapNowResponse, error)
+
 	// ListLlmProvidersWithResponse request
 	ListLlmProvidersWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListLlmProvidersResponse, error)
 
@@ -6654,6 +6938,96 @@ func (r ListRepositoriesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListRepositoriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDependencyMapSettingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DependencyMap
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDependencyMapSettingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDependencyMapSettingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDependencyMapSettingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateDependencyMapSettingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DependencyMap
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateDependencyMapSettingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateDependencyMapSettingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateDependencyMapSettingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GuessDependencyMapNowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON202      *GuessNow
+}
+
+// Status returns HTTPResponse.Status
+func (r GuessDependencyMapNowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GuessDependencyMapNowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GuessDependencyMapNowResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8240,6 +8614,41 @@ func (c *ClientWithResponses) ListRepositoriesWithResponse(ctx context.Context, 
 	return ParseListRepositoriesResponse(rsp)
 }
 
+// GetDependencyMapSettingWithResponse request returning *GetDependencyMapSettingResponse
+func (c *ClientWithResponses) GetDependencyMapSettingWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetDependencyMapSettingResponse, error) {
+	rsp, err := c.GetDependencyMapSetting(ctx, workspaceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDependencyMapSettingResponse(rsp)
+}
+
+// UpdateDependencyMapSettingWithBodyWithResponse request with arbitrary body returning *UpdateDependencyMapSettingResponse
+func (c *ClientWithResponses) UpdateDependencyMapSettingWithBodyWithResponse(ctx context.Context, workspaceId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDependencyMapSettingResponse, error) {
+	rsp, err := c.UpdateDependencyMapSettingWithBody(ctx, workspaceId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDependencyMapSettingResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateDependencyMapSettingWithResponse(ctx context.Context, workspaceId openapi_types.UUID, body UpdateDependencyMapSettingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDependencyMapSettingResponse, error) {
+	rsp, err := c.UpdateDependencyMapSetting(ctx, workspaceId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDependencyMapSettingResponse(rsp)
+}
+
+// GuessDependencyMapNowWithResponse request returning *GuessDependencyMapNowResponse
+func (c *ClientWithResponses) GuessDependencyMapNowWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GuessDependencyMapNowResponse, error) {
+	rsp, err := c.GuessDependencyMapNow(ctx, workspaceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGuessDependencyMapNowResponse(rsp)
+}
+
 // ListLlmProvidersWithResponse request returning *ListLlmProvidersResponse
 func (c *ClientWithResponses) ListLlmProvidersWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListLlmProvidersResponse, error) {
 	rsp, err := c.ListLlmProviders(ctx, workspaceId, reqEditors...)
@@ -9037,6 +9446,84 @@ func ParseListRepositoriesResponse(rsp *http.Response) (*ListRepositoriesRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDependencyMapSettingResponse parses an HTTP response from a GetDependencyMapSettingWithResponse call
+func ParseGetDependencyMapSettingResponse(rsp *http.Response) (*GetDependencyMapSettingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDependencyMapSettingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DependencyMap
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateDependencyMapSettingResponse parses an HTTP response from a UpdateDependencyMapSettingWithResponse call
+func ParseUpdateDependencyMapSettingResponse(rsp *http.Response) (*UpdateDependencyMapSettingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateDependencyMapSettingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DependencyMap
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGuessDependencyMapNowResponse parses an HTTP response from a GuessDependencyMapNowWithResponse call
+func ParseGuessDependencyMapNowResponse(rsp *http.Response) (*GuessDependencyMapNowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GuessDependencyMapNowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest GuessNow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	}
 

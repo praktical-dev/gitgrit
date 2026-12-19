@@ -17,6 +17,7 @@
         <li><a href="#section-connections" data-settings-link>Git Platform Connections</a></li>
         <li><a href="#section-llm" data-settings-link>LLM Providers</a></li>
         <li><a href="#section-scores" data-settings-link>Scores</a></li>
+        <li><a href="#section-dependency-map" data-settings-link>Dependency map</a></li>
         <li><a href="#section-usage" data-settings-link>Usage</a></li>
         <li><a href="#section-runtimes" data-settings-link>Run times</a></li>
         {% if is_admin %}<li><a href="#section-api-tokens" data-settings-link>API Tokens</a></li>{% endif %}
@@ -313,6 +314,15 @@
         <h2 class="collapse-title text-xl font-semibold">Scores</h2>
         <div class="collapse-content">
           {% include "partials/score_display_setting.html" %}
+        </div>
+      </section>
+
+      <section id="section-dependency-map" class="collapse collapse-arrow bg-base-100 shadow-xl mb-6"
+               data-settings-section>
+        <input type="radio" name="settings-section" aria-label="Toggle Dependency map">
+        <h2 class="collapse-title text-xl font-semibold">Dependency map</h2>
+        <div class="collapse-content">
+          {% include "partials/dependency_map_setting.html" %}
         </div>
       </section>
 

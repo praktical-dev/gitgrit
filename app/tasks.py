@@ -70,12 +70,19 @@ def fresh_db_connection(func):
 
 @app.task(queue="graph", name="infer_project_dependencies")
 @fresh_db_connection
-def infer_project_dependencies(project_id: str) -> None:
-    """Analyze one project's repo and (re)write its dependency edges.
+def infer_project_dependencies(project_id: str, only_if_changed: bool = False) -> None:
+    """Guess one project's dependencies from its repository and (re)write
+    its edges, reading the commit its default branch is at.
+
+    With ``only_if_changed`` (the schedule, ``DependencyMapScheduler``) it
+    first asks the platform for that commit and stops, at no LLM cost, when
+    the last guess read the same one or guessing was turned off meanwhile
+    (``app.domain.dependency_map``, rule 2). Without it ("Guess now", jobs
+    queued before the flag existed) it always guesses.
 
     Idempotent: re-running replaces the project's edges. Deferred with a
     per-project ``queueing_lock`` (coalesce) + ``lock`` (serialize) — see
-    ``app.application.subscribers``.
+    ``DependencyMapQueue``.
 
     Unexpected failures are retried here, in-process, up to
     ``INFERENCE_ATTEMPTS`` times. No Procrastinate retry strategy is declared
@@ -93,17 +100,33 @@ def infer_project_dependencies(project_id: str) -> None:
     """
     # Imported lazily so task registration doesn't pull in Django models at
     # import time (the worker imports this module early).
+    from app.application.commit_checks import resolve_head_commit
     from app.application.dependency_agent import (
         DependencyInferenceUnavailable,
         infer_and_store,
     )
+    from app.application.dependency_map import DependencyMapSettings
     from app.application.event_bus import publish
+    from app.domain.dependency_map import GuessNeed
     from app.domain.events import DependencyInferenceFailed
     from app.domain.models import Project
 
-    project = Project.objects.filter(pk=project_id).first()
+    project = Project.objects.select_related("tenant").filter(pk=project_id).first()
     if project is None:
         logger.warning("infer_project_dependencies: project %s no longer exists", project_id)
+        return
+    if only_if_changed and not DependencyMapSettings.of(project.tenant).enabled:
+        logger.info("dependency guess of project %s skipped: guessing is off", project_id)
+        return
+    head = resolve_head_commit(project, project.default_branch).get("sha", "")
+    need = GuessNeed.of(
+        head,
+        project.deps_commit_sha,
+        project.deps_status != Project.DepsStatus.FAILED,
+        forced=not only_if_changed,
+    )
+    if not need.guess:
+        logger.info("dependency guess of project %s skipped: %s", project_id, need.reason)
         return
 
     # Read before this run: only a successful refresh sets deps_analyzed_at.
@@ -129,7 +152,7 @@ def infer_project_dependencies(project_id: str) -> None:
 
     for attempt in range(1, INFERENCE_ATTEMPTS + 1):
         try:
-            infer_and_store(project)
+            infer_and_store(project, commit=head)
             return
         except DependencyInferenceUnavailable as exc:
             # Expected until someone configures a model or raises the budget.
@@ -353,6 +376,18 @@ def run_scheduled_standards(timestamp: int) -> int:
     from app.application.schedules import StandardScheduler
 
     return StandardScheduler().run_due()
+
+
+@app.periodic(cron="* * * * *")
+@app.task(queue="graph", name="guess_due_dependency_maps", pass_context=False)
+@fresh_db_connection
+def guess_due_dependency_maps(timestamp: int) -> int:
+    """Queue a check of every project of each workspace whose dependency-map
+    schedule is due (``DependencyMapScheduler``); each check guesses only
+    when the default branch moved. Every minute: a schedule's finest grain."""
+    from app.application.dependency_map import DependencyMapScheduler
+
+    return DependencyMapScheduler().run_due()
 
 
 @app.periodic(cron="17 * * * *")

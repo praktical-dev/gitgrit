@@ -10,6 +10,7 @@ from app.application.ai_usage import AIUsageReport, BudgetableModelsQuery, Budge
 from app.application.cockpit import Cockpit, HealthTrend
 from app.application import stack_service
 from app.application.dependency_agent import refresh_stack_map
+from app.domain.dependency_map import MapGuessingOff
 from app.application.project_health_counts import ProjectHealthCounts
 from app.application.stack_health import StackHealth
 from app.domain.ai_usage import BudgetPeriod, BudgetSummary
@@ -464,7 +465,10 @@ class StackRefreshView(WorkspaceAPIView):
     def post(self, request, workspace_id, stack_id):
         if self.actor is None or not self.actor.is_superuser:
             raise exceptions.PermissionDenied("Only superusers can refresh a map: it costs one LLM run per project.")
-        queued = refresh_stack_map(_stack(self.tenant, stack_id))
+        try:
+            queued = refresh_stack_map(_stack(self.tenant, stack_id))
+        except MapGuessingOff as exc:
+            raise exceptions.PermissionDenied(str(exc)) from None
         return Response({"queued": queued}, status=status.HTTP_202_ACCEPTED)
 
 

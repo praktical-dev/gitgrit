@@ -142,6 +142,7 @@ from app.presentation.views.notification_views import (
     open_notification,
 )
 from app.presentation.views.runtime_views import admin_host_sizing, admin_runtimes, workspace_runtimes
+from app.presentation.views.dependency_map_views import guess_dependency_map_now, set_dependency_map
 from app.presentation.views.web_views import DashboardView, HomeView, dashboard_ai_usage, refresh_map
 from app.presentation.views.workspace_switcher_views import (
     toggle_workspace_pin,
@@ -322,6 +323,8 @@ urlpatterns = [
     ),
     path("tenants/llm/roles/<str:role_name>/set/", set_llm_role, name="set_llm_role"),
     path("tenants/scores/display/", set_score_display, name="set_score_display"),
+    path("tenants/dependency-map/", set_dependency_map, name="set_dependency_map"),
+    path("tenants/dependency-map/guess-now/", guess_dependency_map_now, name="guess_dependency_map_now"),
     path("tenants/settings/usage/", workspace_usage, name="workspace_usage"),
     # Projects
     path("projects/", ProjectListView.as_view(), name="project_list"),
