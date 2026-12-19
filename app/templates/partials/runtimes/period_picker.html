@@ -1,0 +1,8 @@
+{% comment %}The period tabs of a runtime dashboard; each swaps `target` in place. Expects `periods`,
+`current` (a RuntimePeriod), `url`, `target`, and optionally `extra` (more query string).{% endcomment %}
+<div role="tablist" class="join" aria-label="Period">
+  {% for p in periods %}
+    <button type="button" role="tab" class="join-item btn btn-sm {% if p.key == current.key %}btn-primary{% endif %}" aria-selected="{% if p.key == current.key %}true{% else %}false{% endif %}"
+            hx-get="{{ url }}?period={{ p.key }}{{ extra|default:'' }}" hx-target="{{ target }}" hx-swap="outerHTML">{{ p.label }}</button>
+  {% endfor %}
+</div>

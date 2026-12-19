@@ -1,0 +1,66 @@
+{% comment %}Admin, Run times (runtime_views.admin_runtimes): the queue now, waits and throughput over
+the period, and run times across every workspace. Swapped in place by the period tabs.
+Expects `section` (AdminRuntimesSection) and `r` (SystemRuntimes).{% endcomment %}
+{% load runtime_tags %}
+<div id="admin-runtimes" class="space-y-6">
+  {% url 'admin_runtimes' as here %}
+  {% include "partials/runtimes/period_picker.html" with periods=section.periods current=r.period url=here target="#admin-runtimes" %}
+
+  <div>
+    <h3 class="font-semibold mb-2">The queue now</h3>
+    <div class="stats stats-vertical sm:stats-horizontal bg-base-200">
+      <div class="stat py-3"><div class="stat-title">Jobs waiting</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.jobs_waiting }}</div><div class="stat-desc">oldest queued {{ section.queue.oldest_job_waiting_seconds|secs }} ago</div></div>
+      <div class="stat py-3"><div class="stat-title">Runs waiting for a sandbox</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.runs_waiting }}</div><div class="stat-desc">oldest queued {{ section.queue.oldest_run_waiting_seconds|secs }} ago</div></div>
+      <div class="stat py-3"><div class="stat-title">Runs in a sandbox</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.runs_running }}</div></div>
+    </div>
+    {% if section.queue.jobs_running %}
+      <ul class="text-sm mt-2 space-y-1">
+        {% for workspace, project, seconds in section.queue.jobs_running %}
+          <li>Running: <b>{{ project }}</b> <span class="opacity-60">({{ workspace }})</span>, for {{ seconds|secs }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="text-sm opacity-60 mt-2">No job is running.</p>{% endif %}
+  </div>
+
+  <div>
+    <h3 class="font-semibold mb-2">Waiting in line</h3>
+    <div class="stats stats-vertical sm:stats-horizontal bg-base-200 mb-3">
+      <div class="stat py-3"><div class="stat-title">Median wait</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.median|secs }}</div></div>
+      <div class="stat py-3"><div class="stat-title">90th percentile</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.p90|secs }}</div></div>
+      <div class="stat py-3"><div class="stat-title">Longest</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.max|secs }}</div><div class="stat-desc">{{ r.wait.count }} runs recorded a wait, {{ r.not_recorded }} did not</div></div>
+    </div>
+    {% include "partials/runtimes/time_chart.html" with chart=section.wait_chart label="Median and longest wait of runs queued in each span" %}
+    <details class="mt-3">
+      <summary class="cursor-pointer text-sm">The {{ r.longest_waits|length }} longest waits</summary>
+      <table class="table table-sm mt-2">
+        <thead><tr><th>Queued</th><th>Workspace</th><th>Project</th><th>Standard</th><th>AI</th><th class="text-right">Wait</th><th class="text-right">Run time</th></tr></thead>
+        <tbody>
+          {% for run in r.longest_waits %}
+            <tr><td class="whitespace-nowrap">{{ run.queued_at|date:"M j, H:i" }}</td><td>{{ run.workspace }}</td><td>{{ run.project }}</td><td>{{ run.standard }}</td><td>{{ run.uses_llm|ai_word }}</td><td class="text-right tabular-nums">{{ run.wait_seconds|secs }}</td><td class="text-right tabular-nums">{{ run.runtime_seconds|secs }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </div>
+
+  <div>
+    <h3 class="font-semibold mb-2">Throughput</h3>
+    <div class="stats stats-vertical sm:stats-horizontal bg-base-200 mb-3">
+      <div class="stat py-3"><div class="stat-title">Runs finished</div><div class="stat-value text-2xl tabular-nums">{{ r.throughput.total }}</div></div>
+      <div class="stat py-3"><div class="stat-title">Per hour: quietest</div><div class="stat-value text-2xl tabular-nums">{{ r.throughput.min }}</div></div>
+      <div class="stat py-3"><div class="stat-title">Per hour: average</div><div class="stat-value text-2xl tabular-nums">{{ r.throughput.average|floatformat:1 }}</div></div>
+      <div class="stat py-3"><div class="stat-title">Per hour: busiest</div><div class="stat-value text-2xl tabular-nums">{{ r.throughput.max }}</div></div>
+    </div>
+    {% include "partials/runtimes/time_chart.html" with chart=section.throughput_chart label="Runs finished in each span" %}
+  </div>
+
+  <div>
+    <h3 class="font-semibold mb-2">Run times</h3>
+    <p class="text-sm opacity-70 mb-2">Median {{ r.runtime.median|secs }}, 90th percentile {{ r.runtime.p90|secs }}, longest {{ r.runtime.max|secs }} over {{ r.runtime.count }} runs.</p>
+    {% include "partials/runtimes/group_table.html" with groups=r.by_ai.groups heading="Runs" %}
+    <div class="grid gap-6 xl:grid-cols-2 mt-4">
+      <div><h4 class="font-medium mb-1">By standard</h4>{% include "partials/runtimes/group_table.html" with groups=section.by_standard heading="Standard" %}</div>
+      <div><h4 class="font-medium mb-1">By workspace</h4>{% include "partials/runtimes/group_table.html" with groups=section.by_workspace heading="Workspace" %}</div>
+    </div>
+  </div>
+</div>

@@ -141,6 +141,7 @@ from app.presentation.views.notification_views import (
     notification_panel,
     open_notification,
 )
+from app.presentation.views.runtime_views import admin_host_sizing, admin_runtimes, workspace_runtimes
 from app.presentation.views.web_views import DashboardView, HomeView, dashboard_ai_usage, refresh_map
 from app.presentation.views.workspace_switcher_views import (
     toggle_workspace_pin,
@@ -159,6 +160,9 @@ urlpatterns = [
     path("access/", access_request_status, name="access_request_status"),
     path("access/resend/", resend_confirmation, name="resend_confirmation"),
     path("staff/", admin_dashboard, name="admin_dashboard"),
+    path("staff/runtimes/", admin_runtimes, name="admin_runtimes"),
+    path("staff/host/", admin_host_sizing, name="admin_host_sizing"),
+    path("runtimes/", workspace_runtimes, name="workspace_runtimes"),
     path("staff/access-requests/", access_request_list, name="access_request_list"),
     path("staff/access-requests/tab/", access_request_tab, name="access_request_tab"),
     path("staff/superusers/grant/", grant_superuser, name="grant_superuser"),
