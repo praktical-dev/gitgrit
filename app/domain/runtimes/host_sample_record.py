@@ -21,6 +21,7 @@ class HostSampleRecord:
     queue_waiting: int
     config: dict
     host: str = ""
+    machine: str = ""
 
     @property
     def memory_used_mb(self) -> int | None:

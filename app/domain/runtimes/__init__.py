@@ -16,9 +16,16 @@ from app.domain.runtimes.sizing_hint import SizingHint
 from app.domain.runtimes.spread import Spread
 from app.domain.runtimes.wait_shares import QUICK_START_SECONDS, WaitShares
 from app.domain.runtimes.worker_settings import WorkerSettings
+from app.domain.runtimes.worker_record import WorkerRecord
+from app.domain.runtimes.machine_capacity import MachineCapacity
+from app.domain.runtimes.cluster_capacity import ClusterCapacity
+from app.domain.runtimes.cluster_config import ClusterConfig
+from app.domain.runtimes.worker_change import WorkerChange
+from app.domain.runtimes.worker_history import WorkerHistory
 
 __all__ = [
     "CpuTimes", "HostSampleRecord", "HourlyThroughput", "QueueConfig", "QueueReplay", "ReplayResult",
     "ReplayRun", "RunRecord", "RuntimePeriod", "RuntimeBreakdown", "RuntimeGroup", "SizingAdvisor", "SizingHint", "Spread",
-    "QUICK_START_SECONDS", "WaitShares", "WorkerSettings",
+    "QUICK_START_SECONDS", "WaitShares", "WorkerSettings", "WorkerRecord", "MachineCapacity",
+    "ClusterCapacity", "ClusterConfig", "WorkerChange", "WorkerHistory",
 ]

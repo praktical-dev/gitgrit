@@ -1779,6 +1779,11 @@ class StandardExecution(models.Model):
     memory_limit_mb = models.PositiveIntegerField(null=True, blank=True)
     peak_memory_kb = models.PositiveIntegerField(null=True, blank=True)
     cpu_ms = models.PositiveIntegerField(null=True, blank=True)
+    # The worker process that ran its sandbox (``Worker``). A bare id: no
+    # foreign key or index, so adding it to this large table is instant, and
+    # a worker pruned from the registry leaves the run as it was. Empty for
+    # runs from before it was recorded, and for runs nobody started.
+    worker_id = models.UUIDField(null=True, blank=True)
     triggered_by = models.CharField(max_length=255, blank=True, default="")
     triggered_by_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -2591,6 +2596,36 @@ class DeliveryLog(models.Model):
         return f"{self.notification_id} on {self.channel}: {self.status}"
 
 
+class Worker(models.Model):
+    """A worker process that runs jobs, as it reported itself
+    (``app.infrastructure.runtimes.WorkerRegistry``): registered when it
+    starts, seen again about every minute, marked stopped when it shuts down
+    cleanly. One row per process: a restart is a new row, so the rows of a
+    machine are the history of its settings. Offline when not seen for
+    ``WORKER_OFFLINE_AFTER_SECONDS``. Kept as long as host samples."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostname = models.CharField(max_length=255)
+    # The machine it runs on: its boot id, the same in every container on
+    # it (``/proc/sys/kernel/random/boot_id``), else the hostname.
+    machine = models.CharField(max_length=255, db_index=True)
+    pid = models.PositiveIntegerField(null=True, blank=True)
+    started_at = models.DateTimeField()
+    last_seen = models.DateTimeField(db_index=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    version = models.CharField(max_length=64, blank=True, default="")
+    # What it runs with (``domain.runtimes.WorkerSettings``): queues, jobs at
+    # once, runs per job, sandbox budget, run limits, runtime, vCPUs, memory.
+    settings = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "workers"
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"worker on {self.hostname} since {self.started_at:%Y-%m-%d %H:%M}"
+
+
 class HostSample(models.Model):
     """One minute of the worker host, sampled by the worker
     (``app.infrastructure.runtimes.HostSampler``): CPU (with steal), memory,
@@ -2616,6 +2651,10 @@ class HostSample(models.Model):
     # The configuration in force when sampled (worker concurrency, budget,
     # limits, vCPUs, host memory), so a change shows on the charts.
     config = models.JSONField(default=dict, blank=True)
+    # The worker that took it, and its machine (two workers on one machine
+    # sample the same host).
+    worker = models.ForeignKey(Worker, null=True, blank=True, on_delete=models.SET_NULL, related_name="samples")
+    machine = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         db_table = "host_samples"

@@ -123,18 +123,31 @@ def install_worker_heartbeat(argv: list[str] | None = None) -> bool:
     original = real.run_worker_async
 
     async def run_worker_async(**worker_kwargs: Any) -> Any:
+        from asgiref.sync import sync_to_async
+
         from app.infrastructure.runtimes.host_sampler import HostSampler
+        from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 
         heartbeat = WorkerHeartbeat(asyncio.get_running_loop())
         heartbeat.start()
-        # The minute samples behind the admin runtime dashboard; like the
-        # heartbeat, a thread that takes no job slot.
-        sampler = HostSampler(worker_kwargs.get("concurrency", 1))
+        concurrency = worker_kwargs.get("concurrency", 1)
+        # The worker reports itself and its settings to the web app, and
+        # samples its host each minute for the admin runtime dashboards; like
+        # the heartbeat, a thread that takes no job slot. A failure here is
+        # logged and the worker runs on.
+        registry = None
+        try:
+            registry = await sync_to_async(WorkerRegistry.register)(concurrency, worker_kwargs.get("queues") or ())
+        except Exception:
+            logger.exception("worker could not register")
+        sampler = HostSampler(concurrency, registry=registry)
         sampler.start()
         try:
             return await original(**worker_kwargs)
         finally:
             sampler.stop()
+            if registry is not None:
+                await sync_to_async(registry.stop)()
             heartbeat.stop()
 
     real.run_worker_async = run_worker_async  # type: ignore[method-assign]

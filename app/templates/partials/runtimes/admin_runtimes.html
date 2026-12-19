@@ -20,6 +20,16 @@ Expects `section` (AdminRuntimesSection) and `r` (SystemRuntimes).{% endcomment 
         {% endfor %}
       </ul>
     {% else %}<p class="text-sm opacity-60 mt-2">No job is running.</p>{% endif %}
+    {% if section.queue.sandboxes %}
+      <table class="table table-sm mt-2 w-auto">
+        <thead><tr><th>Worker</th><th>Standard</th><th>Project</th><th class="text-right">In its sandbox for</th></tr></thead>
+        <tbody>
+          {% for worker, standard, project, seconds in section.queue.sandboxes %}
+            <tr><td>{{ worker }}</td><td>{{ standard }}</td><td>{{ project }}</td><td class="text-right tabular-nums">{{ seconds|secs }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
   </div>
 
   <div>

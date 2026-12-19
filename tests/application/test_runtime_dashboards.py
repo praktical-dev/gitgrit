@@ -14,7 +14,7 @@ from model_bakery import baker
 from app.application.runtimes.host_sample_retention import HostSampleRetention
 from app.application.runtimes.queue_now import QueueNow
 from app.application.runtimes.workspace_runtimes import WorkspaceRuntimes
-from app.domain.models import HostSample, Membership, StandardExecution
+from app.domain.models import HostSample, Membership, StandardExecution, Worker
 from app.domain.runtimes import RuntimePeriod
 from app.infrastructure.runtimes.config_in_force import config_in_force, most_sandboxes
 from app.infrastructure.runtimes.host_readings import HostReadings
@@ -139,18 +139,30 @@ class AdminSectionsTests(TestCase):
         assert "nothing waiting" in html
         assert "not recorded ago" not in html
 
-    def test_host_sizing_shows_the_configuration_hints_and_an_estimate(self):
+    def test_host_sizing_shows_the_workers_the_cluster_and_an_estimate(self):
         self.client.force_login(self.root)
         run(self.project)
-        baker.make(HostSample, taken_at=timezone.now() - timedelta(minutes=5), host="worker", cpu_busy_pct=30,
-                   cpu_steal_pct=0, sandboxes_running=1, sandbox_memory_in_use_mb=128,
-                   sandbox_memory_budget_mb=1024, most_sandboxes=8, queue_waiting=0,
-                   config=config_in_force(2))
-        html = self.client.get(reverse("admin_host_sizing") + "?period=24h").content.decode()
-        assert "Configuration in force" in html
-        assert "estimate" in html
-        assert "Waits are within" in html
+        now = timezone.now()
+        settings_a = {"concurrency": 2, "runs_per_job": 4, "memory_budget_mb": 1024, "queues": ["standards"],
+                      "plain": {"memory_mb": 128, "cpus": 0.5, "timeout_seconds": 30},
+                      "ai": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240}, "vcpus": 2, "host_memory_mb": 1905}
+        online = Worker.objects.create(hostname="worker-a", machine="boot-a", started_at=now - timedelta(hours=2),
+                                       last_seen=now - timedelta(seconds=30), settings=settings_a)
+        Worker.objects.create(hostname="worker-b", machine="boot-b", started_at=now - timedelta(hours=3),
+                              last_seen=now - timedelta(hours=1), settings=settings_a)
+        baker.make(HostSample, taken_at=now - timedelta(minutes=5), host="worker-a", machine="boot-a", worker=online,
+                   cpu_busy_pct=30, cpu_steal_pct=0, sandboxes_running=1, sandbox_memory_in_use_mb=128,
+                   sandbox_memory_budget_mb=1024, most_sandboxes=8, queue_waiting=0, config=settings_a)
 
+        html = self.client.get(reverse("admin_host_sizing") + "?period=24h").content.decode()
+
+        assert "worker-a" in html and "worker-b" in html
+        assert ">online<" in html and ">offline<" in html
+        assert "Online now: 1 machine" in html
+        assert "One more machine like worker-a" in html
+        assert "estimate" in html
+        assert "worker went offline" in html  # worker-b, marked as a change
+        assert "Waits are within" in html
 
 PROC_STAT_1 = "cpu  100 0 100 700 0 0 0 0 0 0\n"
 PROC_STAT_2 = "cpu  160 0 140 760 0 0 0 40 0 0\n"  # 100 busy, 60 idle, 40 steal of 200
@@ -177,7 +189,7 @@ class HostSamplerTests(TestCase):
         assert (sample.memory_total_mb, sample.memory_available_mb) == (1953, 488)
         assert sample.queue_waiting == 1
         assert 85 <= sample.oldest_waiting_seconds <= 95
-        assert sample.config["worker_concurrency"] == 2
+        assert sample.config["concurrency"] == 2
 
     def test_without_proc_the_readings_are_not_recorded(self):
         sample = HostSampler(1, readings=HostReadings("/nonexistent-proc")).sample()
@@ -195,7 +207,7 @@ class ConfigInForceTests(TestCase):
 
     def test_it_names_every_setting_that_shapes_the_queue(self):
         config = config_in_force(2)
-        assert config["worker_concurrency"] == 2
+        assert config["concurrency"] == 2
         assert config["memory_budget_mb"] == 1024
         assert config["plain"] == {"memory_mb": 128, "cpus": 0.5, "timeout_seconds": 30}
         assert config["ai"]["memory_mb"] == 512
@@ -204,6 +216,13 @@ class ConfigInForceTests(TestCase):
 
 @override_settings(HOST_SAMPLE_RETENTION_DAYS=30)
 class RetentionTests(TestCase):
+    def test_workers_last_seen_before_the_retention_go(self):
+        Worker.objects.create(hostname="old", machine="m", started_at=timezone.now() - timedelta(days=40),
+                              last_seen=timezone.now() - timedelta(days=31))
+        kept = Worker.objects.create(hostname="new", machine="m", started_at=timezone.now(), last_seen=timezone.now())
+        HostSampleRetention.prune()
+        assert list(Worker.objects.values_list("pk", flat=True)) == [kept.pk]
+
     def test_samples_older_than_the_retention_go(self):
         old = baker.make(HostSample, taken_at=timezone.now() - timedelta(days=31), config={})
         new = baker.make(HostSample, taken_at=timezone.now() - timedelta(days=29), config={})
@@ -212,7 +231,57 @@ class RetentionTests(TestCase):
         assert not HostSample.objects.filter(pk=old.pk).exists()
 
 
+class WorkerRegistryTests(TestCase):
+    def test_a_worker_registers_beats_and_stops_and_its_runs_carry_its_id(self):
+        from app.infrastructure.runtimes.worker_registry import WorkerRegistry
+
+        proc = Path(tempfile.mkdtemp())
+        (proc / "meminfo").write_text(MEMINFO)
+        (proc / "sys/kernel/random").mkdir(parents=True)
+        (proc / "sys/kernel/random/boot_id").write_text("boot-1234\n")
+        registry = WorkerRegistry.register(2, ["standards", "notifications"], HostReadings(str(proc)))
+        try:
+            worker = Worker.objects.get(pk=registry.id)
+            assert worker.machine == "boot-1234"
+            assert worker.settings["concurrency"] == 2
+            assert worker.settings["queues"] == ["standards", "notifications"]
+            assert worker.settings["host_memory_mb"] == 1953
+            assert WorkerRegistry.current_id() == registry.id
+
+            Worker.objects.filter(pk=registry.id).update(last_seen=timezone.now() - timedelta(minutes=5))
+            registry.beat()
+            assert timezone.now() - Worker.objects.get(pk=registry.id).last_seen < timedelta(seconds=5)
+        finally:
+            registry.stop()
+        assert Worker.objects.get(pk=registry.id).stopped_at is not None
+        assert WorkerRegistry.current_id() is None
+
+    def test_the_sampler_says_which_worker_and_machine(self):
+        from app.infrastructure.runtimes.worker_registry import WorkerRegistry
+
+        proc = Path(tempfile.mkdtemp())
+        (proc / "sys/kernel/random").mkdir(parents=True)
+        (proc / "sys/kernel/random/boot_id").write_text("boot-9\n")
+        readings = HostReadings(str(proc))
+        registry = WorkerRegistry.register(1, (), readings)
+        try:
+            sample = HostSampler(1, readings=readings, registry=registry).sample()
+        finally:
+            registry.stop()
+        assert sample.worker_id == registry.id
+        assert sample.machine == "boot-9"
+
+
 class QueueNowTests(TestCase):
+    def test_which_worker_runs_what(self):
+        project = baker.make("app.Project", name="acme/ledger")
+        worker = Worker.objects.create(hostname="worker-a", machine="m", started_at=timezone.now(),
+                                       last_seen=timezone.now())
+        baker.make(StandardExecution, project=project, status=StandardExecution.Status.RUNNING,
+                   standard_name="README Exists", started_at=timezone.now(), worker_id=worker.pk)
+        [(name, standard, project_name, _)] = QueueNow.read().sandboxes
+        assert (name, standard, project_name) == ("worker-a", "README Exists", "acme/ledger")
+
     def test_runs_waiting_for_a_sandbox_and_running(self):
         project = baker.make("app.Project")
         baker.make(StandardExecution, project=project, status=StandardExecution.Status.RUNNING)

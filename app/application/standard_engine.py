@@ -20,6 +20,7 @@ from app.domain.models import (
 )
 from app.domain.standard_criteria import applies, bare_ref, literal_ref  # noqa: F401 (re-exported)
 from app.infrastructure import archives, upload_storage
+from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 from app.infrastructure.sandbox.runner import SANDBOX_TMP, SandboxRunner
 from app.application.ai_usage import BudgetWatch, UsageRecorder
 from app.application.event_bus import publish
@@ -249,6 +250,7 @@ class StandardEngine:
         execution.memory_limit_mb = limit.memory_mb
         with SandboxMemoryGate.shared().hold(limit.memory_mb):
             execution.started_at = timezone.now()
+            execution.worker_id = WorkerRegistry.current_id()
             started = time.monotonic()
             try:
                 return run()

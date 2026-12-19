@@ -33,7 +33,17 @@ servers:
   # host is the sandbox memory budget, not this number: every sandbox holds
   # its memory limit (128 MB plain, 512 MB AI) in SANDBOX_MEMORY_BUDGET
   # (default 1g) and waits until it fits (app/infrastructure/sandbox/
-  # memory_gate.py). Four AI sandboxes at 512 MB at once took the 2 GB prod
+  # memory_gate.py). The budget is per machine: every worker process on it
+  # holds memory through files under /tmp/gitgrit-sandbox (mounted below),
+  # so a second worker, or the old and new containers during a deploy,
+  # share it rather than each taking 1g. Give workers on one machine the
+  # same SANDBOX_MEMORY_BUDGET.
+  #
+  # Each worker registers itself and its settings in the database when it
+  # starts and reports every minute (app/infrastructure/runtimes/
+  # worker_registry.py), so workers on other machines show up on the admin
+  # dashboard on their own. In a container the hostname is the container's:
+  # set GITGRIT_HOST_NAME to name the machine there. Four AI sandboxes at 512 MB at once took the 2 GB prod
   # box down on 2026-10-26; with a 1g budget at most two run at once. Only
   # standards that ask for the llm load the AI stack and get AI limits
   # (app/domain/sandbox_runs/sandbox_input.py). Notifications have a higher

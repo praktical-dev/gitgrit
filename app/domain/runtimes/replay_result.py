@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.domain.runtimes.cluster_config import ClusterConfig
 from app.domain.runtimes.queue_config import QueueConfig
 from app.domain.runtimes.spread import Spread
 from app.domain.runtimes.wait_shares import WaitShares
@@ -11,7 +12,7 @@ from app.domain.runtimes.wait_shares import WaitShares
 class ReplayResult:
     """How long runs would have waited under one replayed configuration."""
 
-    config: QueueConfig
+    config: QueueConfig | ClusterConfig
     wait: Spread
     shares: WaitShares  # within the target, and within a few seconds
 

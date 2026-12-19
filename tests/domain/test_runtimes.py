@@ -202,3 +202,83 @@ class WorkerSettingsTests(SimpleTestCase):
         )
         assert after.slots == 8
         assert after.changes_from(after) == ()
+
+
+def worker(host, machine, *, started=0, seen=None, stopped=None, **settings):
+    from app.domain.runtimes import WorkerRecord, WorkerSettings
+
+    base = {"concurrency": 2, "runs_per_job": 4, "memory_budget_mb": 1024, "plain": {"memory_mb": 128},
+            "vcpus": 2, "host_memory_mb": 2000, "version": "v1"}
+    return WorkerRecord(
+        id=host + str(started), hostname=host, machine=machine, started_at=T0 + timedelta(minutes=started),
+        last_seen=T0 + timedelta(minutes=seen if seen is not None else 10_000),
+        stopped_at=None if stopped is None else T0 + timedelta(minutes=stopped),
+        settings=WorkerSettings.from_dict({**base, **settings}),
+    )
+
+
+class ClusterTests(SimpleTestCase):
+    OFFLINE = timedelta(minutes=3)
+
+    def test_status(self):
+        now = T0 + timedelta(minutes=100)
+        assert worker("a", "m", seen=99).status(now, self.OFFLINE) == "online"
+        assert worker("a", "m", seen=90).status(now, self.OFFLINE) == "offline"
+        assert worker("a", "m", seen=99, stopped=99).status(now, self.OFFLINE) == "stopped"
+
+    def test_capacity_adds_machines_but_workers_on_one_machine_share_its_budget(self):
+        from app.domain.runtimes import ClusterCapacity
+
+        capacity = ClusterCapacity.of([worker("a", "m1"), worker("b", "m2"), worker("c", "m2")], 128)
+        assert capacity.slots == 24
+        assert capacity.budget_mb == 2048  # m2's two workers share one budget
+        assert capacity.most_sandboxes == 8 + 8
+        assert capacity.vcpus == 4
+        assert [m.label for m in capacity.shared_machines] == ["b, c"]
+
+    def test_workers_that_do_not_take_standards_add_nothing(self):
+        from app.domain.runtimes import ClusterCapacity
+
+        assert ClusterCapacity.of([worker("a", "m", queues=["notifications"])], 128).slots == 0
+
+    def test_a_second_machine_halves_the_wait(self):
+        from app.domain.runtimes import ClusterConfig
+
+        runs = [ReplayRun(0, 10, 128)] * 4
+        one = QueueReplay(QueueConfig(2, 1024)).waits(runs)
+        two = QueueReplay(ClusterConfig((QueueConfig(2, 1024), QueueConfig(2, 1024)))).waits(runs)
+        assert (max(one), max(two)) == (10, 0)
+
+    def test_each_machine_holds_its_own_budget(self):
+        from app.domain.runtimes import ClusterConfig
+
+        runs = [ReplayRun(0, 10, 512)] * 4
+        config = ClusterConfig((QueueConfig(8, 512), QueueConfig(8, 512)), name="Two small")
+        assert QueueReplay(config).waits(runs) == [0, 0, 10, 10]
+        assert config.label == "Two small: 8 at once, 512 MB + 8 at once, 512 MB"
+
+
+class WorkerHistoryTests(SimpleTestCase):
+    OFFLINE = timedelta(minutes=3)
+
+    def changes(self, workers, now=10_000):
+        from app.domain.runtimes import WorkerHistory
+
+        return [(c.host, c.changes) for c in WorkerHistory(workers, self.OFFLINE)
+                .changes(T0, T0 + timedelta(minutes=now))]
+
+    def test_a_restart_with_other_settings_says_what_changed(self):
+        workers = [worker("a", "m", started=0, seen=100, stopped=100, concurrency=1, runs_per_job=1),
+                   worker("a", "m", started=101)]
+        assert self.changes(workers) == [
+            ("a", ("worker started (1 job × 1 runs, 1 GB budget)",)),
+            ("a", ("jobs at once 1 → 2", "runs per job 1 → 4")),
+        ]
+
+    def test_a_restart_with_the_same_settings_is_no_change(self):
+        workers = [worker("a", "m", started=0, seen=100, stopped=100), worker("a", "m", started=101)]
+        assert len(self.changes(workers)) == 1
+
+    def test_a_worker_that_went_quiet_is_offline(self):
+        workers = [worker("a", "m1"), worker("b", "m2", started=10, seen=50)]
+        assert self.changes(workers)[-1] == ("b", ("worker went offline (stopped reporting)",))

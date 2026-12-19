@@ -488,11 +488,19 @@ SANDBOX = {
     "MEMORY_BUDGET": os.environ.get("SANDBOX_MEMORY_BUDGET", "1g"),
     # How many of one job's standards run at once (a job is one project's
     # runs), within the memory budget. 1 runs them one after another.
+    # Where the machine's sandbox memory budget is held: a directory every
+    # worker process on the machine sees (under the shared sandbox scratch
+    # mount), so two of them share one budget. See
+    # app/infrastructure/sandbox/memory_gate.py.
+    "MEMORY_GATE_DIR": os.environ.get("SANDBOX_MEMORY_GATE_DIR", "/tmp/gitgrit-sandbox/memory-gate"),
     "RUNS_PER_JOB": int(os.environ.get("SANDBOX_RUNS_PER_JOB", "4")),
 }
 
 # How long the worker host's minute samples (``HostSample``) are kept.
 HOST_SAMPLE_RETENTION_DAYS = int(os.environ.get("HOST_SAMPLE_RETENTION_DAYS", "30"))
+# A worker that has not reported for this long is offline on the dashboards.
+# It reports about once a minute (WorkerRegistry.beat).
+WORKER_OFFLINE_AFTER_SECONDS = int(os.environ.get("WORKER_OFFLINE_AFTER_SECONDS", "180"))
 # The wait in line the runtime dashboards hold runs to: nine runs in ten should
 # start within it. Runs should start as soon as they can, so it is short.
 RUNTIME_TARGET_WAIT_SECONDS = int(os.environ.get("RUNTIME_TARGET_WAIT_SECONDS", "10"))

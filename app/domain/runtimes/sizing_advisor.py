@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.domain.runtimes.cluster_capacity import ClusterCapacity
 from app.domain.runtimes.host_sample_record import HostSampleRecord
 from app.domain.runtimes.queue_replay import ReplayResult
 from app.domain.runtimes.run_record import RunRecord
@@ -63,6 +64,7 @@ class SizingAdvisor:
     replays: tuple[ReplayResult, ...]
     plain_limit_mb: int
     target_wait_seconds: float
+    capacity: ClusterCapacity | None = None  # the online workers, machine by machine
 
     def hints(self) -> list[SizingHint]:
         found = [h for h in (
@@ -72,6 +74,7 @@ class SizingAdvisor:
             self._slots_bound(),
             self._limits_oversized(),
             self._waits(),
+            self._shared_machine(),
         ) if h is not None]
         return found
 
@@ -262,3 +265,35 @@ class SizingAdvisor:
                 "the host bigger than any tried."
             )
         return SizingHint(level="act", title=f"Waits are over {_seconds(target)}", detail=detail, evidence=tuple(evidence))
+
+    def _shared_machine(self) -> SizingHint | None:
+        """Several workers on one machine share its sandbox memory budget
+        (the gate is machine-wide): fine, as long as they agree on it."""
+        if self.capacity is None or not self.capacity.shared_machines:
+            return None
+        differ = [m for m in self.capacity.shared_machines if m.budgets_differ]
+        evidence = tuple(
+            (m.label, f"{m.workers} workers, {m.slots} runs at once, {m.budget_mb} MB budget between them"
+             + (" (their budgets differ)" if m.budgets_differ else ""))
+            for m in self.capacity.shared_machines
+        )
+        if differ:
+            return SizingHint(
+                level="act",
+                title="Workers on one machine disagree on its budget",
+                detail=(
+                    "Workers on the same machine share one sandbox memory budget, but were given "
+                    "different SANDBOX_MEMORY_BUDGET values, so each judges what fits by its own. "
+                    "Give them the same value."
+                ),
+                evidence=evidence,
+            )
+        return SizingHint(
+            level="watch",
+            title="Several workers share a machine",
+            detail=(
+                "They share its sandbox memory budget, so a second worker there adds job slots, "
+                "not memory. For more room, add the worker on its own machine."
+            ),
+            evidence=evidence,
+        )

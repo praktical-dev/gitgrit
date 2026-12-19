@@ -49,3 +49,6 @@ FIRST_RUN_SETUP_ENABLED = False
 # would use its own database connection and not see the test's transaction.
 # The parallel path has its own TransactionTestCase.
 SANDBOX = {**SANDBOX, "RUNS_PER_JOB": 1}  # noqa: F405
+# Tests hold sandbox memory in a gate of their own, never in a worker's on
+# the same machine (a developer's local worker).
+SANDBOX["MEMORY_GATE_DIR"] = tempfile.mkdtemp(prefix="gitgrit-test-gate-")

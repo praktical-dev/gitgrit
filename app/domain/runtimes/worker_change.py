@@ -5,9 +5,10 @@ from datetime import datetime
 
 
 @dataclass(frozen=True)
-class ConfigChange:
-    """A worker's settings changed at ``at`` on ``host``: what changed, as
-    "jobs at once 1 → 2"."""
+class WorkerChange:
+    """Something that changed what the cluster can run, at ``at`` on
+    ``host``: a worker started, restarted with other settings, stopped or
+    went quiet. ``changes`` says what, as "jobs at once 1 → 2"."""
 
     at: datetime
     host: str

@@ -1,7 +1,12 @@
 """A job's standards run several at once, each holding its memory limit in the
 worker's sandbox budget, and each run records when its sandbox started,
 whether it used AI, its limit and what it peaked at."""
+import os
+import subprocess
+import sys
+import tempfile
 import threading
+from pathlib import Path
 import time
 from unittest import mock
 
@@ -59,6 +64,16 @@ class RecordedPerRunTests(_Job, TestCase):
         assert (run.uses_llm, run.memory_limit_mb, run.peak_memory_kb, run.cpu_ms) == (False, 128, 14_000, 300)
         assert run.started_at is not None and run.started_at >= run.created_at
         assert run.duration_ms is not None
+
+    def test_a_run_records_the_worker_that_ran_it(self):
+        from app.infrastructure.runtimes.worker_registry import WorkerRegistry
+
+        run = self.execution()
+        with _mocked_runner(lambda code, config: result()), \
+                mock.patch.object(WorkerRegistry, "current_id", return_value="5f0c3c4e-0000-4000-8000-000000000001"):
+            self.run_job([run])
+        run.refresh_from_db()
+        assert str(run.worker_id) == "5f0c3c4e-0000-4000-8000-000000000001"
 
     def test_an_ai_run_gets_the_roles_and_the_ai_limit(self):
         run = self.execution(code=AI)
@@ -122,21 +137,73 @@ class ParallelJobTests(_Job, TransactionTestCase):
 
 
 class MemoryGateTests(TestCase):
+    """The gate is per machine: every process on it holds through the same
+    directory, and a process that dies frees what it held."""
+
+    def setUp(self):
+        self.directory = tempfile.mkdtemp()
+
+    def gate(self, budget):
+        return SandboxMemoryGate(budget, self.directory)
+
     def test_runs_wait_until_their_limit_fits(self):
-        gate = SandboxMemoryGate(256)
+        gate = self.gate(256)
         order = []
+
+        def third():
+            with gate.hold(128):
+                order.append("third")
+
         with gate.hold(128), gate.hold(128):
-            waiting = threading.Thread(target=lambda: (gate.hold(128).__enter__(), order.append("third")))
+            waiting = threading.Thread(target=third)
             waiting.start()
-            time.sleep(0.1)
+            time.sleep(0.2)
             assert order == []
             assert gate.reading().in_use_mb == 256
-        waiting.join(timeout=2)
+        waiting.join(timeout=3)
         assert order == ["third"]
 
     def test_reading(self):
-        gate = SandboxMemoryGate(1024)
+        gate = self.gate(1024)
         with gate.hold(512):
             reading = gate.reading()
         assert (reading.running, reading.in_use_mb, reading.budget_mb) == (1, 512, 1024)
         assert gate.reading().running == 0
+
+    def test_two_processes_on_one_machine_share_the_budget(self):
+        """Another worker process (or the old container during a deploy) on
+        the same machine: what it holds counts against this one's budget."""
+        script = (
+            "import sys, time; sys.path.insert(0, %r)\n"
+            "from app.infrastructure.sandbox.memory_gate import SandboxMemoryGate\n"
+            "with SandboxMemoryGate(1024, %r).hold(768):\n"
+            "    print('held', flush=True); time.sleep(30)\n"
+        ) % (str(Path(__file__).resolve().parents[2]), self.directory)
+        other = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True,
+                                 env={**os.environ, "DJANGO_SETTINGS_MODULE": "gitgrit.settings_test"})
+        try:
+            assert other.stdout.readline().strip() == "held"
+            gate = self.gate(1024)
+            assert (gate.reading().running, gate.reading().in_use_mb) == (1, 768)
+            started, held = [], []
+
+            def start():
+                hold = gate.hold(512)
+                hold.__enter__()
+                held.append(hold)  # keep it held until the test lets go
+                started.append(True)
+
+            waiting = threading.Thread(target=start)
+            waiting.start()
+            time.sleep(0.3)
+            assert started == []  # 768 + 512 is over the 1 GB budget
+
+            other.kill()  # dies holding: the kernel drops its lock
+            other.wait()
+            waiting.join(timeout=3)
+            assert started == [True]
+            assert gate.reading().in_use_mb == 512
+            held[0].__exit__(None, None, None)
+            assert gate.reading().in_use_mb == 0
+        finally:
+            other.kill()

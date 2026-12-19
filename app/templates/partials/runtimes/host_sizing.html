@@ -1,5 +1,5 @@
-{% comment %}Admin, Host & sizing (runtime_views.admin_host_sizing): the configuration in force, the
-worker host's minute samples, the what-if replay of the period's runs, and what they say about the
+{% comment %}Admin, Host & sizing (runtime_views.admin_host_sizing): the workers and the cluster's capacity, the
+machines' minute samples, the what-if replay of the period's runs, and what they say about the
 host's size. Swapped in place by the period tabs. Expects `section` (HostSizingSection) and `s`
 (HostSizing).{% endcomment %}
 {% load runtime_tags %}
@@ -8,25 +8,45 @@ host's size. Swapped in place by the period tabs. Expects `section` (HostSizingS
   {% include "partials/runtimes/period_picker.html" with periods=section.periods current=s.period url=here target="#admin-host-sizing" %}
 
   <div>
-    <h3 class="font-semibold mb-2">Configuration in force</h3>
-    {% with c=s.config %}
-    <div class="overflow-x-auto"><table class="table table-sm w-auto">
+    <h3 class="font-semibold mb-1">Workers</h3>
+    <p class="text-sm opacity-70 mb-3">Each worker process reports its settings when it starts and about once a minute after. Offline: not heard from for {{ s.offline_after.total_seconds|secs }}. A restart is a new row.</p>
+    {% if section.workers %}
+    <table class="table table-sm w-full">
+      <thead><tr><th>Worker</th><th class="text-right">Jobs × runs</th><th class="text-right">Budget</th><th>Run limits</th></tr></thead>
       <tbody>
-        <tr><th class="font-normal opacity-70">Worker jobs at once</th><td class="tabular-nums">{{ c.worker_concurrency|default_if_none:"not recorded" }}</td></tr>
-        <tr><th class="font-normal opacity-70">Runs at once per job</th><td class="tabular-nums">{{ c.runs_per_job }}</td></tr>
-        <tr><th class="font-normal opacity-70">Sandbox memory budget</th><td class="tabular-nums">{{ c.memory_budget_mb|mb }}</td></tr>
-        <tr><th class="font-normal opacity-70">Most plain sandboxes at once</th><td class="tabular-nums">{{ c.most_sandboxes|default_if_none:"not recorded" }}</td></tr>
-        <tr><th class="font-normal opacity-70">Plain run limits</th><td class="tabular-nums">{{ c.plain.memory_mb }} MB, {{ c.plain.cpus }} CPU, {{ c.plain.timeout_seconds }} s</td></tr>
-        <tr><th class="font-normal opacity-70">AI run limits</th><td class="tabular-nums">{{ c.ai.memory_mb }} MB, {{ c.ai.cpus }} CPU, {{ c.ai.timeout_seconds }} s</td></tr>
-        <tr><th class="font-normal opacity-70">Sandbox runtime</th><td>{{ c.runtime }}</td></tr>
-        <tr><th class="font-normal opacity-70">Host</th><td class="tabular-nums">{{ c.vcpus|default_if_none:"?" }} vCPUs, {{ c.host_memory_mb|mb }}</td></tr>
+        {% for w, status in section.workers %}
+          <tr class="{% if status != 'online' %}opacity-60{% endif %}">
+            <td class="align-top">
+              <div class="flex flex-wrap items-center gap-x-2"><span class="badge badge-xs {% if status == 'online' %}badge-success{% elif status == 'offline' %}badge-error{% else %}badge-ghost{% endif %}">{{ status }}</span><b>{{ w.hostname }}</b>{% if w.settings.version %}<span class="text-xs opacity-70">{{ w.settings.version }}</span>{% endif %}</div>
+              <div class="text-xs opacity-70">since {{ w.started_at|date:"M j, H:i" }} · last seen {{ w.last_seen|date:"M j, H:i" }}</div>
+              <div class="text-xs opacity-70">queues {{ w.settings.queues|join:", "|default:"all" }} · {{ w.settings.vcpus|default_if_none:"?" }} vCPUs, {{ w.settings.host_memory_mb|mb }} · {{ w.settings.runtime }} · machine {{ w.machine|slice:":8" }}</div>
+            </td>
+            <td class="align-top text-right tabular-nums whitespace-nowrap">{{ w.settings.concurrency|default_if_none:"?" }} × {{ w.settings.runs_per_job|default_if_none:"?" }}<div class="text-xs opacity-70">{{ w.settings.slots|default_if_none:"?" }} at once</div></td>
+            <td class="align-top text-right tabular-nums whitespace-nowrap">{{ w.settings.memory_budget_mb|mb }}</td>
+            <td class="align-top text-xs tabular-nums">
+              <div>plain {{ w.settings.plain.memory_mb }} MB, {{ w.settings.plain.cpus }} CPU, {{ w.settings.plain.timeout_seconds }} s</div>
+              <div>AI {{ w.settings.ai.memory_mb }} MB, {{ w.settings.ai.cpus }} CPU, {{ w.settings.ai.timeout_seconds }} s</div>
+            </td>
+          </tr>
+        {% endfor %}
       </tbody>
-    </table></div>
-    {% endwith %}
-    {% if section.s.config_changes %}
-      <details class="mt-2"><summary class="cursor-pointer text-sm">{{ section.s.config_changes|length }} change{{ section.s.config_changes|length|pluralize }} in this period, marked on the charts</summary>
-        <ol class="text-sm mt-2 space-y-1 list-decimal pl-5">
-          {% for change in section.s.config_changes %}<li><span class="tabular-nums">{{ change.at|date:"M j, H:i" }}</span>: {{ change.text }}</li>{% endfor %}
+      {% with c=section.capacity %}
+      <tfoot><tr>
+        <th>Online now: {{ c.machines|length }} machine{{ c.machines|length|pluralize }}<div class="font-normal text-xs">{{ c.vcpus|default_if_none:"?" }} vCPUs, {{ c.memory_mb|mb }} in all</div></th>
+        <th class="text-right tabular-nums">{{ c.slots }} at once</th>
+        <th class="text-right tabular-nums">{{ c.budget_mb|mb }}</th>
+        <th class="font-normal text-xs">at most {{ c.most_sandboxes }} plain sandboxes at once</th>
+      </tr></tfoot>
+      {% endwith %}
+    </table>
+    {% if section.capacity.shared_machines %}<p class="text-sm text-warning mt-2">{% for m in section.capacity.shared_machines %}{{ m.workers }} workers share {{ m.label }}: they share its {{ m.budget_mb|mb }} sandbox budget{% if m.budgets_differ %}, but were given different budgets{% endif %}. {% endfor %}</p>{% endif %}
+    {% else %}
+      <p class="text-sm opacity-60">No worker has reported in this period.</p>
+    {% endif %}
+    {% if section.changes %}
+      <details class="mt-2"><summary class="cursor-pointer text-sm">{{ section.changes|length }} change{{ section.changes|length|pluralize }} in this period, marked on the charts</summary>
+        <ol class="text-sm mt-2 space-y-1">
+          {% for change in section.changes %}<li><span class="badge badge-info badge-xs tabular-nums">{{ forloop.counter }}</span> <span class="tabular-nums">{{ change.at|date:"M j, H:i" }}</span>: {{ change.text }}</li>{% endfor %}
         </ol>
       </details>
     {% endif %}
@@ -52,10 +72,31 @@ host's size. Swapped in place by the period tabs. Expects `section` (HostSizingS
     <h3 class="font-semibold mb-1">What if: the period's runs replayed <span class="badge badge-sm badge-ghost">estimate</span></h3>
     <p class="text-sm opacity-70 mb-3">
       The {{ section.replayed_runs }} runs with a recorded run time, queued when they were and running as long as they did,
-      through a queue with each number of runs at once and memory budget (each run holds its memory limit, as the worker's gate counts it).
+      through the online workers' machines as they are, with one more machine like one of them, and through one machine with each number of runs at once and memory budget
+      (each run holds its memory limit, as the gate counts it; each machine has its own budget).
       It assumes runs take as long as they did: on a host short of CPU, more at once would run each slower.
       Each cell shows the 90th percentile wait, with the median and longest under it; green meets the target.
     </p>
+    {% if section.cluster_replays %}
+      <h4 class="text-sm font-medium mb-1">The cluster</h4>
+      <table class="table table-sm w-full mb-4">
+        <thead><tr><th>Configuration</th><th class="text-right">At once</th><th class="text-right">Wait, 90th pct</th></tr></thead>
+        <tbody>
+          {% for result, meets in section.cluster_replays %}
+            <tr class="{% if meets %}bg-success/20{% else %}bg-warning/10{% endif %}">
+              <td>{{ result.config.name }}<div class="text-xs opacity-70">{% for m in result.config.machines %}{% if not forloop.first %} + {% endif %}{{ m.label }}{% endfor %}</div></td>
+              <td class="text-right tabular-nums">{{ result.config.slots }}</td>
+              <td class="text-right tabular-nums">
+                <b>{{ result.wait.p90|secs }}</b>{% if meets %} <span class="text-success text-xs">meets the target</span>{% endif %}
+                <div class="text-xs opacity-70">median {{ result.wait.median|secs }} · longest {{ result.wait.max|secs }}</div>
+                <div class="text-xs opacity-70">{{ result.shares.within_target|share }} within {{ result.shares.target_seconds|secs }} · {{ result.shares.within_quick|share }} within {{ result.shares.quick_seconds|secs }}</div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <h4 class="text-sm font-medium mb-1">One machine, sized several ways</h4>
+    {% endif %}
     <div class="overflow-x-auto"><table class="table table-sm">
       <thead><tr><th>Memory budget</th>{% for slots in section.replay_slots %}<th class="text-center">{{ slots }} at once</th>{% endfor %}</tr></thead>
       <tbody>
@@ -75,18 +116,20 @@ host's size. Swapped in place by the period tabs. Expects `section` (HostSizingS
   </div>
 
   <div>
-    <h3 class="font-semibold mb-1">The host over time</h3>
-    <p class="text-sm opacity-70 mb-3">{{ section.sample_count }} minute samples from the worker. Steal is CPU time the cloud gave to someone else: on a burstable instance out of CPU credits, it is the throttling.</p>
-    {% if section.cpu_chart.markers %}
+    <h3 class="font-semibold mb-1">The machines over time</h3>
+    <p class="text-sm opacity-70 mb-3">{{ section.sample_count }} minute samples from the workers, stacked by machine where they add up. Steal is CPU time the cloud gave to someone else: on a burstable instance out of CPU credits, it is the throttling.</p>
+    {% if section.changes %}
       <ol class="text-xs mb-4 space-y-0.5">
-        {% for marker in section.cpu_chart.markers %}<li><span class="badge badge-info badge-xs tabular-nums">{{ marker.number }}</span> {{ marker.at|date:"M j, H:i" }}: {{ marker.text }}</li>{% endfor %}
+        {% for change in section.changes %}<li><span class="badge badge-info badge-xs tabular-nums">{{ forloop.counter }}</span> {{ change.at|date:"M j, H:i" }}: {{ change.text }}</li>{% endfor %}
       </ol>
     {% endif %}
     <div class="grid gap-6 xl:grid-cols-2">
-      <div><h4 class="text-sm font-medium mb-6">CPU (average per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.cpu_chart label="CPU busy and steal" marker_notes_above=True %}</div>
-      <div><h4 class="text-sm font-medium mb-6">Host memory used vs total (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.memory_chart label="Host memory" marker_notes_above=True %}</div>
-      <div><h4 class="text-sm font-medium mb-6">Sandbox memory in use vs budget</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandbox_memory_chart label="Sandbox memory and budget" marker_notes_above=True %}</div>
-      <div><h4 class="text-sm font-medium mb-6">Sandboxes running vs allowed at once</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandboxes_chart label="Sandboxes running" marker_notes_above=True %}</div>
+      {% for name, chart in section.cpu_charts %}
+        <div><h4 class="text-sm font-medium mb-6">CPU of {{ name }} (average per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=chart label="CPU busy and steal" marker_notes_above=True %}</div>
+      {% endfor %}
+      <div><h4 class="text-sm font-medium mb-6">Memory used vs total (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.memory_chart label="Memory used by machine" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Sandbox memory in use vs budget</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandbox_memory_chart label="Sandbox memory by machine and budget" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Sandboxes running vs allowed at once</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandboxes_chart label="Sandboxes running by machine" marker_notes_above=True %}</div>
       <div><h4 class="text-sm font-medium mb-6">Runs waiting (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.queue_chart label="Queue length" marker_notes_above=True %}</div>
     </div>
   </div>
