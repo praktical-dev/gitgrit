@@ -157,7 +157,7 @@ Project commands act on the repository you're in (in a monorepo, the project who
 | `gitgrit ai budget set <model> --per … --input … --output …` | Set or change a budget (owners and admins); `--low-at 20` warns at 20% left, `--stop-at-limit` holds runs |
 | `gitgrit ai budget remove <model> --per …` | Remove a budget (owners and admins) |
 | `gitgrit llm provider list` | LLM providers and how many models each key can use |
-| `gitgrit llm provider add --type … --key-stdin` | Add a provider; finds the models its key can use (owners and admins) |
+| `gitgrit llm provider add --type … --key-stdin` | Add a provider; waits while GitGrit finds the models its key can use (owners and admins) |
 | `gitgrit llm provider edit` / `remove` / `test` / `refresh <provider>` | Change, remove, check a key, or find its models again |
 | `gitgrit llm role list` | Which provider and model does which work, and whether it has a budget |
 | `gitgrit llm role set <role> <model>` / `clear <role>` | Point a role at a model, or clear it (owners and admins) |

@@ -107,9 +107,9 @@ Paths below are relative to `/api/v1/workspaces/{workspace_id}/`.
 | Method | Path | What it does |
 |---|---|---|
 | `GET` `POST` | `llm/providers/` | LLM providers; add one |
-| `PATCH` `DELETE` | `llm/providers/{provider_id}/` | Edit or remove a provider |
+| `GET` `PATCH` `DELETE` | `llm/providers/{provider_id}/` | One provider (`models_status` says whether its models are still being found); edit or remove it |
 | `POST` | `llm/providers/{provider_id}/test/` | Check the provider's key works |
-| `POST` | `llm/providers/{provider_id}/models/refresh/` | Re-read the models the key can use |
+| `POST` | `llm/providers/{provider_id}/models/refresh/` | Find the models the key can use again, in the background: `202` with a `status_url`; GET it until `models_status` is `ready` |
 | `GET` | `llm/roles/` | Which model each role (`reasoning`, `code`) uses |
 | `PUT` `DELETE` | `llm/roles/{role}/` | Point a role at a model; clear it |
 | `GET` | `ai/usage/` | Tokens spent, per provider, model, category and standard |

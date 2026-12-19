@@ -453,7 +453,13 @@ class LLMProviderType(models.TextChoices):
 class LLMProvider(models.Model):
     """A workspace's LLM credential + endpoint. Mirrors PlatformConnection:
     a tenant can have many, including several of the same type with different
-    keys. ``available_models`` is populated by discovery or manual entry."""
+    keys. ``available_models`` is populated by discovery or manual entry.
+    Discovery runs on the background worker, which loads the LLM client
+    (``LLMModelDiscovery``); ``models_status`` says whether it is under way."""
+
+    class ModelsStatus(models.TextChoices):
+        READY = "ready", "Ready"
+        FINDING = "finding", "Finding models"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(
@@ -470,6 +476,12 @@ class LLMProvider(models.Model):
     available_models = models.JSONField(default=list, blank=True)
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    models_status = models.CharField(
+        max_length=10, choices=ModelsStatus.choices, default=ModelsStatus.READY, db_default=ModelsStatus.READY
+    )
+    # Why the last discovery found no model, in the provider's own words.
+    models_note = models.CharField(max_length=300, blank=True, default="", db_default="")
+    models_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "llm_providers"

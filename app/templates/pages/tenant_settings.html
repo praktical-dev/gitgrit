@@ -221,18 +221,7 @@
                       <td><span class="badge badge-neutral">{{ provider.get_provider_type_display }}</span></td>
                       <td class="text-sm opacity-70">{{ provider.base_url|default:"(default)" }}</td>
                       <td>
-                        <span id="llm-models-{{ provider.id }}">
-                          {% if is_admin %}
-                            <button class="btn btn-ghost btn-xs"
-                                    hx-post="{% url 'fetch_llm_models' provider.id %}"
-                                    hx-target="#llm-models-{{ provider.id }}"
-                                    hx-swap="innerHTML">
-                              {{ provider.available_models|length }} — fetch
-                            </button>
-                          {% else %}
-                            {{ provider.available_models|length }}
-                          {% endif %}
-                        </span>
+                        {% include "partials/llm_models_cell.html" %}
                       </td>
                       <td>
                         <span id="llm-status-{{ provider.id }}">

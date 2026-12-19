@@ -177,6 +177,17 @@ def infer_project_dependencies(project_id: str, only_if_changed: bool = False) -
             _sleep(INFERENCE_RETRY_DELAY_SECONDS * attempt)
 
 
+@app.task(queue="graph", name="find_llm_models")
+@fresh_db_connection
+def find_llm_models(provider_id: str) -> None:
+    """Find the models an LLM provider's key can use (``LLMModelDiscovery``).
+    On the background worker: it probes each model through the LLM client,
+    which web and the core worker never load."""
+    from app.application.llm_providers.llm_model_discovery import LLMModelDiscovery
+
+    LLMModelDiscovery.run(provider_id)
+
+
 @app.task(queue="standards", name="run_standards")
 @fresh_db_connection
 def run_standards(project_id: str, execution_ids: list[str]) -> None:

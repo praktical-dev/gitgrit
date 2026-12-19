@@ -31,6 +31,7 @@ EXPECTED = {
     "send_email": "notifications",
     "post_team_alert": "notifications",
     "infer_project_dependencies": "graph",
+    "find_llm_models": "graph",
     "guess_due_dependency_maps": "graph",
     "sync_delivery": "graph",
     "sync_due_deliveries": "graph",

@@ -152,6 +152,39 @@ func (e ImportanceEnum) Valid() bool {
 	}
 }
 
+// Defines values for LLMModelsRefreshModelsStatusEnum.
+const (
+	LLMModelsRefreshModelsStatusEnumFinding LLMModelsRefreshModelsStatusEnum = "finding"
+)
+
+// Valid indicates whether the value is a known member of the LLMModelsRefreshModelsStatusEnum enum.
+func (e LLMModelsRefreshModelsStatusEnum) Valid() bool {
+	switch e {
+	case LLMModelsRefreshModelsStatusEnumFinding:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LLMProviderModelsStatusEnum.
+const (
+	LLMProviderModelsStatusEnumFinding LLMProviderModelsStatusEnum = "finding"
+	LLMProviderModelsStatusEnumReady   LLMProviderModelsStatusEnum = "ready"
+)
+
+// Valid indicates whether the value is a known member of the LLMProviderModelsStatusEnum enum.
+func (e LLMProviderModelsStatusEnum) Valid() bool {
+	switch e {
+	case LLMProviderModelsStatusEnumFinding:
+		return true
+	case LLMProviderModelsStatusEnumReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LLMProviderTypeEnum.
 const (
 	Anthropic    LLMProviderTypeEnum = "anthropic"
@@ -960,12 +993,15 @@ type InstalledStandard struct {
 
 // LLMModelsRefresh defines model for LLMModelsRefresh.
 type LLMModelsRefresh struct {
-	// Models Models found; the list is kept when none are.
-	Models []string `json:"models"`
+	// ModelsStatus * `finding` - finding
+	ModelsStatus LLMModelsRefreshModelsStatusEnum `json:"models_status"`
 
-	// Note Why none were found, when none were.
-	Note string `json:"note"`
+	// StatusUrl GET it until `models_status` is ready; `models` then holds what was found.
+	StatusUrl string `json:"status_url"`
 }
+
+// LLMModelsRefreshModelsStatusEnum * `finding` - finding
+type LLMModelsRefreshModelsStatusEnum string
 
 // LLMProvider defines model for LLMProvider.
 type LLMProvider struct {
@@ -978,34 +1014,17 @@ type LLMProvider struct {
 	// Models Models this key can use.
 	Models []string `json:"models"`
 
-	// ProviderType * `anthropic` - anthropic
-	// * `openai` - openai
-	// * `azure` - azure
-	// * `bedrock` - bedrock
-	// * `vertex_ai` - vertex_ai
-	// * `gemini` - gemini
-	// * `mistral` - mistral
-	// * `ollama` - ollama
-	// * `litellm_proxy` - litellm_proxy
-	ProviderType LLMProviderTypeEnum `json:"provider_type"`
+	// ModelsCheckedAt When the models were last looked for.
+	ModelsCheckedAt *time.Time `json:"models_checked_at"`
 
-	// Roles Roles that use it.
-	Roles []LLMRoleEnum `json:"roles"`
-}
+	// ModelsNote Why the last look found no model, in the provider's words.
+	ModelsNote string `json:"models_note"`
 
-// LLMProviderAdded defines model for LLMProviderAdded.
-type LLMProviderAdded struct {
-	// BaseUrl Empty for the provider's own endpoint.
-	BaseUrl     string             `json:"base_url"`
-	CreatedAt   time.Time          `json:"created_at"`
-	DisplayName string             `json:"display_name"`
-	Id          openapi_types.UUID `json:"id"`
-
-	// Models Models this key can use.
-	Models []string `json:"models"`
-
-	// Note Why no models were found (the provider's own words), when none were; else empty.
-	Note string `json:"note"`
+	// ModelsStatus finding: the models the key can use are being looked for; `models` fills in when it is ready.
+	//
+	// * `ready` - ready
+	// * `finding` - finding
+	ModelsStatus LLMProviderModelsStatusEnum `json:"models_status"`
 
 	// ProviderType * `anthropic` - anthropic
 	// * `openai` - openai
@@ -1044,6 +1063,10 @@ type LLMProviderCreateRequest struct {
 	// * `litellm_proxy` - litellm_proxy
 	ProviderType LLMProviderTypeEnum `json:"provider_type"`
 }
+
+// LLMProviderModelsStatusEnum * `ready` - ready
+// * `finding` - finding
+type LLMProviderModelsStatusEnum string
 
 // LLMProviderTest defines model for LLMProviderTest.
 type LLMProviderTest struct {
@@ -2350,6 +2373,9 @@ type ClientInterface interface {
 	// DeleteLlmProvider request
 	DeleteLlmProvider(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLlmProvider request
+	GetLlmProvider(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateLlmProviderWithBody request with any body
 	UpdateLlmProviderWithBody(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -2757,6 +2783,18 @@ func (c *Client) CreateLlmProvider(ctx context.Context, workspaceId openapi_type
 
 func (c *Client) DeleteLlmProvider(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteLlmProviderRequest(c.Server, workspaceId, providerId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetLlmProvider(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLlmProviderRequest(c.Server, workspaceId, providerId)
 	if err != nil {
 		return nil, err
 	}
@@ -4152,6 +4190,47 @@ func NewDeleteLlmProviderRequest(server string, workspaceId openapi_types.UUID, 
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLlmProviderRequest generates requests for GetLlmProvider
+func NewGetLlmProviderRequest(server string, workspaceId openapi_types.UUID, providerId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace_id", workspaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/workspaces/%s/llm/providers/%s/", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -6480,6 +6559,9 @@ type ClientWithResponsesInterface interface {
 	// DeleteLlmProviderWithResponse request
 	DeleteLlmProviderWithResponse(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteLlmProviderResponse, error)
 
+	// GetLlmProviderWithResponse request
+	GetLlmProviderWithResponse(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetLlmProviderResponse, error)
+
 	// UpdateLlmProviderWithBodyWithResponse request with any body
 	UpdateLlmProviderWithBodyWithResponse(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLlmProviderResponse, error)
 
@@ -7067,7 +7149,7 @@ func (r ListLlmProvidersResponse) ContentType() string {
 type CreateLlmProviderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *LLMProviderAdded
+	JSON201      *LLMProvider
 }
 
 // Status returns HTTPResponse.Status
@@ -7123,6 +7205,36 @@ func (r DeleteLlmProviderResponse) ContentType() string {
 	return ""
 }
 
+type GetLlmProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *LLMProvider
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLlmProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLlmProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLlmProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdateLlmProviderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7156,7 +7268,7 @@ func (r UpdateLlmProviderResponse) ContentType() string {
 type RefreshLlmModelsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *LLMModelsRefresh
+	JSON202      *LLMModelsRefresh
 }
 
 // Status returns HTTPResponse.Status
@@ -8684,6 +8796,15 @@ func (c *ClientWithResponses) DeleteLlmProviderWithResponse(ctx context.Context,
 	return ParseDeleteLlmProviderResponse(rsp)
 }
 
+// GetLlmProviderWithResponse request returning *GetLlmProviderResponse
+func (c *ClientWithResponses) GetLlmProviderWithResponse(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetLlmProviderResponse, error) {
+	rsp, err := c.GetLlmProvider(ctx, workspaceId, providerId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLlmProviderResponse(rsp)
+}
+
 // UpdateLlmProviderWithBodyWithResponse request with arbitrary body returning *UpdateLlmProviderResponse
 func (c *ClientWithResponses) UpdateLlmProviderWithBodyWithResponse(ctx context.Context, workspaceId openapi_types.UUID, providerId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLlmProviderResponse, error) {
 	rsp, err := c.UpdateLlmProviderWithBody(ctx, workspaceId, providerId, contentType, body, reqEditors...)
@@ -9571,7 +9692,7 @@ func ParseCreateLlmProviderResponse(rsp *http.Response) (*CreateLlmProviderRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest LLMProviderAdded
+		var dest LLMProvider
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -9593,6 +9714,32 @@ func ParseDeleteLlmProviderResponse(rsp *http.Response) (*DeleteLlmProviderRespo
 	response := &DeleteLlmProviderResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetLlmProviderResponse parses an HTTP response from a GetLlmProviderWithResponse call
+func ParseGetLlmProviderResponse(rsp *http.Response) (*GetLlmProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLlmProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LLMProvider
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -9638,12 +9785,12 @@ func ParseRefreshLlmModelsResponse(rsp *http.Response) (*RefreshLlmModelsRespons
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
 		var dest LLMModelsRefresh
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON200 = &dest
+		response.JSON202 = &dest
 
 	}
 

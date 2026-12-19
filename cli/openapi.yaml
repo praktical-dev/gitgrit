@@ -447,8 +447,10 @@ paths:
           description: ''
     post:
       operationId: create_llm_provider
-      description: Finds the models the key can use. A model runs only once it has
-        an AI budget (`POST ai/budgets/`) and a role points at it.
+      description: 'Adds the provider and starts finding the models the key can use,
+        in the background: it comes back with `models_status: finding` and no models.
+        GET the provider until `models_status` is `ready`. A model runs only once
+        it has an AI budget (`POST ai/budgets/`) and a role points at it.'
       summary: Add a provider (owners and admins)
       parameters:
       - in: path
@@ -474,9 +476,46 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LLMProviderAdded'
+                $ref: '#/components/schemas/LLMProvider'
           description: ''
   /api/v1/workspaces/{workspace_id}/llm/providers/{provider_id}/:
+    get:
+      operationId: get_llm_provider
+      description: |-
+        Scoped to the workspace named in the URL.
+
+        A user (OAuth or personal token) must be a member of it; a workspace token
+        reaches only its own workspace. Anything else is a 404, so workspace ids
+        cannot be probed. Service errors map onto HTTP: a tenant-scoped miss is
+        404, any other ``ValueError`` (e.g. standard code without ``evaluate``)
+        is 400.
+      summary: One provider, with whether its models are still being found
+      parameters:
+      - in: path
+        name: provider_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - llm
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMProvider'
+          description: ''
     patch:
       operationId: update_llm_provider
       description: |-
@@ -548,14 +587,9 @@ paths:
   /api/v1/workspaces/{workspace_id}/llm/providers/{provider_id}/models/refresh/:
     post:
       operationId: refresh_llm_models
-      description: |-
-        Scoped to the workspace named in the URL.
-
-        A user (OAuth or personal token) must be a member of it; a workspace token
-        reaches only its own workspace. Anything else is a 404, so workspace ids
-        cannot be probed. Service errors map onto HTTP: a tenant-scoped miss is
-        404, any other ``ValueError`` (e.g. standard code without ``evaluate``)
-        is 400.
+      description: 'Runs in the background: each model gets one tiny call, up to 20
+        s in all. GET `status_url` until `models_status` is `ready`; the list is kept
+        when none are found.'
       summary: Find the models the key can use again (owners and admins)
       parameters:
       - in: path
@@ -577,7 +611,7 @@ paths:
       - oauth2:
         - write
       responses:
-        '200':
+        '202':
           content:
             application/json:
               schema:
@@ -2908,17 +2942,20 @@ components:
     LLMModelsRefresh:
       type: object
       properties:
-        models:
-          type: array
-          items:
-            type: string
-          description: Models found; the list is kept when none are.
-        note:
+        models_status:
+          $ref: '#/components/schemas/LLMModelsRefreshModelsStatusEnum'
+        status_url:
           type: string
-          description: Why none were found, when none were.
+          description: GET it until `models_status` is ready; `models` then holds
+            what was found.
       required:
-      - models
-      - note
+      - models_status
+      - status_url
+    LLMModelsRefreshModelsStatusEnum:
+      enum:
+      - finding
+      type: string
+      description: '* `finding` - finding'
     LLMProvider:
       type: object
       properties:
@@ -2945,51 +2982,31 @@ components:
         created_at:
           type: string
           format: date-time
-      required:
-      - base_url
-      - created_at
-      - display_name
-      - id
-      - models
-      - provider_type
-      - roles
-    LLMProviderAdded:
-      type: object
-      properties:
-        id:
+        models_status:
+          allOf:
+          - $ref: '#/components/schemas/LLMProviderModelsStatusEnum'
+          description: |-
+            finding: the models the key can use are being looked for; `models` fills in when it is ready.
+
+            * `ready` - ready
+            * `finding` - finding
+        models_note:
           type: string
-          format: uuid
-        provider_type:
-          $ref: '#/components/schemas/LLMProviderTypeEnum'
-        display_name:
-          type: string
-        base_url:
-          type: string
-          description: Empty for the provider's own endpoint.
-        models:
-          type: array
-          items:
-            type: string
-          description: Models this key can use.
-        roles:
-          type: array
-          items:
-            $ref: '#/components/schemas/LLMRoleEnum'
-          description: Roles that use it.
-        created_at:
+          description: Why the last look found no model, in the provider's words.
+        models_checked_at:
           type: string
           format: date-time
-        note:
-          type: string
-          description: Why no models were found (the provider's own words), when none
-            were; else empty.
+          nullable: true
+          description: When the models were last looked for.
       required:
       - base_url
       - created_at
       - display_name
       - id
       - models
-      - note
+      - models_checked_at
+      - models_note
+      - models_status
       - provider_type
       - roles
     LLMProviderCreateRequest:
@@ -3010,6 +3027,14 @@ components:
       required:
       - api_key
       - provider_type
+    LLMProviderModelsStatusEnum:
+      enum:
+      - ready
+      - finding
+      type: string
+      description: |-
+        * `ready` - ready
+        * `finding` - finding
     LLMProviderTest:
       type: object
       properties:

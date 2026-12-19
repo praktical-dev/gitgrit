@@ -5,7 +5,8 @@ import re
 from app.application.errors import NotFoundError
 from app.application.llm_providers.llm_provider_error import LLMProviderError
 from app.domain.models import LLMProvider, LLMProviderType, LLMRole
-from app.infrastructure.llm_models import discover, test_provider
+from app.application.llm_providers.llm_model_discovery import LLMModelDiscovery
+from app.infrastructure.llm_models import test_provider
 
 
 class LLMProviderService:
@@ -15,10 +16,10 @@ class LLMProviderService:
 
     @classmethod
     def add(cls, tenant, *, provider_type: str, api_key: str, display_name: str = "",
-            base_url: str = "") -> tuple[LLMProvider, str]:
-        """Add a provider with the models its key can use (discovered).
-        Returns it and, when no model was found, the provider's own reason
-        ("" when it gave none)."""
+            base_url: str = "") -> LLMProvider:
+        """Add a provider and start finding the models its key can use, on
+        the background worker (``LLMModelDiscovery``): it comes back
+        ``FINDING``, with no models yet."""
         if provider_type not in LLMProviderType.values:
             raise LLMProviderError(
                 f"Unknown provider type {provider_type!r}; one of: {', '.join(LLMProviderType.values)}."
@@ -27,16 +28,15 @@ class LLMProviderService:
         if not api_key:
             raise LLMProviderError("API key is required.")
         base_url = (base_url or "").strip()
-        found = discover(provider_type, base_url, api_key)
         provider = LLMProvider.objects.create(
             tenant=tenant,
             provider_type=provider_type,
             display_name=(display_name or "").strip() or cls.auto_name(tenant, provider_type),
             base_url=base_url,
             api_key=api_key,
-            available_models=found.models,
         )
-        return provider, ("" if found.models else found.reason or "")
+        LLMModelDiscovery.request(provider)
+        return provider
 
     @staticmethod
     def edit(provider: LLMProvider, *, display_name=None, base_url=None, api_key=None, models=None) -> LLMProvider:
@@ -63,18 +63,16 @@ class LLMProviderService:
 
     @staticmethod
     def test(provider: LLMProvider) -> bool:
-        """True when the provider accepts the key."""
+        """True when the provider accepts the key: one read of its model
+        list over HTTP, in the request (10 s at most). It needs no LLM
+        client, so it stays out of the job queue."""
         return test_provider(provider.provider_type, provider.base_url, provider.api_key)
 
     @staticmethod
-    def refresh_models(provider: LLMProvider) -> tuple[list, str]:
-        """Discover the models the key can use again. Keeps the list when
-        none are found; returns the models found and, if none, why."""
-        found = discover(provider.provider_type, provider.base_url, provider.api_key)
-        if found.models:
-            provider.available_models = found.models
-            provider.save(update_fields=["available_models"])
-        return found.models, ("" if found.models else found.reason or "")
+    def refresh_models(provider: LLMProvider) -> None:
+        """Find the models the key can use again, on the background worker.
+        The list is kept when none are found."""
+        LLMModelDiscovery.request(provider)
 
     @staticmethod
     def set_role(tenant, role: str, *, provider_id=None, model: str = "") -> LLMRole | None:

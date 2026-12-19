@@ -9,7 +9,6 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.html import escape
 from django.views.decorators.http import require_POST
 from django.views.generic import FormView, TemplateView
 from django_htmx.http import HttpResponseClientRedirect, HttpResponseClientRefresh
@@ -608,7 +607,7 @@ def add_llm_provider(request):
     if deny:
         return deny
     try:
-        provider, reason = LLMProviderService.add(
+        provider = LLMProviderService.add(
             tenant,
             provider_type=request.POST.get("provider_type", ""),
             display_name=request.POST.get("display_name", ""),
@@ -619,20 +618,11 @@ def add_llm_provider(request):
         messages.error(request, str(exc))
         return redirect("tenant_settings")
 
-    models = provider.available_models
-    if models:
-        messages.success(
-            request,
-            f'Provider "{provider.display_name}" added — {len(models)} models '
-            f"this key can use.",
-        )
-    else:
-        why = f" The provider said: {reason}." if reason else ""
-        messages.warning(
-            request,
-            f'Provider "{provider.display_name}" added, but no models this key can '
-            f"use were found.{why} Add them manually via Edit.",
-        )
+    messages.success(
+        request,
+        f'Provider "{provider.display_name}" added. Finding the models its key can use: '
+        "they show in its row in a few seconds.",
+    )
     return redirect("tenant_settings")
 
 
@@ -696,14 +686,22 @@ def fetch_llm_models(request, provider_id):
         return HttpResponse('<span class="badge badge-error">Forbidden</span>')
 
     provider = get_object_or_404(LLMProvider, id=provider_id, tenant=tenant)
-    models, reason = LLMProviderService.refresh_models(provider)
-    if models:
-        return HttpResponse(
-            f'<span class="badge badge-success">{len(models)} usable models — '
-            f"reload to use</span>"
-        )
-    title = f' title="{escape(reason)}"' if reason else ""
-    return HttpResponse(f'<span class="badge badge-warning"{title}>none found</span>')
+    LLMProviderService.refresh_models(provider)
+    return render(request, "partials/llm_models_cell.html", {"provider": provider, "is_admin": True})
+
+
+@login_required
+def llm_models_status(request, provider_id):
+    """The provider's models cell, polled while the background worker finds
+    them (``LLMModelDiscovery``)."""
+    from django.http import HttpResponse
+
+    tenant = request.tenant
+    if not tenant:
+        return HttpResponse('<span class="badge badge-error">No workspace</span>')
+    provider = get_object_or_404(LLMProvider, id=provider_id, tenant=tenant)
+    return render(request, "partials/llm_models_cell.html",
+                  {"provider": provider, "is_admin": is_workspace_admin(request)})
 
 
 @login_required
