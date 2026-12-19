@@ -1,18 +1,23 @@
 """Synthetic history for the runtime dashboards, for local demos only.
 
-Thirty days of standard runs in three made-up workspaces, and the worker
-host's minute samples to go with them:
+Thirty days of standard runs in three made-up workspaces, two made-up
+workers on two machines, and each machine's minute samples to go with them:
 
 - days 30–25: runs from before run times were recorded ("not recorded");
-- days 25–10: the old configuration: one job at a time, one run at a time,
-  every run loading the AI stack (about 14 s each) under a 512 MB limit;
-- from day 10: the new one: two jobs × four runs at once in a 1 GB budget,
-  plain runs about 2.5 s under 128 MB;
-- four days ago, a burst of pushes in the afternoon while the host ran out of
-  CPU credits: steal climbs, runs slow down and the queue grows.
+- days 30–10: demo-worker-a with the old settings: one job at a time, one
+  run at a time, every run loading the AI stack (about 14 s each) under a
+  512 MB limit;
+- day 10: demo-worker-a restarts with the new ones (a settings change): two
+  jobs × four runs at once in a 1 GB budget, plain runs about 2.5 s under
+  128 MB;
+- day 8: demo-worker-b joins on a second machine with the same settings;
+- day 3: demo-worker-b stops reporting (offline);
+- four days ago, a burst of pushes in the afternoon while both machines ran
+  out of CPU credits: steal climbs, runs slow down and the queue grows.
 
-Waits are what a first-in-first-out queue with each period's configuration
-gives those arrivals (``domain.runtimes.QueueReplay``). Everything it makes is
+Waits, and which worker ran each run, are what a first-in-first-out queue
+through each period's machines gives those arrivals
+(``domain.runtimes.QueueReplay``). Everything it makes is
 replaced on the next run. Refuses to run unless DEBUG is on.
 
     uv run python manage.py seed_runtime_demo
@@ -44,11 +49,12 @@ from app.domain.models import (
     Standard,
     StandardExecution,
     Tenant,
+    Worker,
 )
-from app.domain.runtimes import QueueConfig, QueueReplay, ReplayRun
+from app.domain.runtimes import ClusterConfig, QueueConfig, QueueReplay, ReplayRun
 
 SLUG_PREFIX = "runtime-demo-"
-HOST = "runtime-demo"
+HOST = "runtime-demo"  # the single host of earlier demo seeds
 DEMO_USER = "runtime-demo"
 DEMO_EMAIL = "runtime-demo@example.test"
 
@@ -63,14 +69,19 @@ AI_STANDARDS = ["Changelog Explains Changes", "Pull Request Describes Its Risk"]
 PLAIN_CODE = "def evaluate(project):\n    return {'passed': True, 'score': 100, 'message': 'ok'}\n"
 AI_CODE = "def evaluate(project, llm):\n    return {'passed': True, 'score': 100, 'message': 'ok'}\n"
 
-OLD_CONFIG = {"worker_concurrency": 1, "runs_per_job": 1, "memory_budget_mb": 1024, "most_sandboxes": 1,
-              "plain": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240},
-              "ai": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240},
-              "runtime": "runsc", "vcpus": 2, "host_memory_mb": 1905}
-NEW_CONFIG = {"worker_concurrency": 2, "runs_per_job": 4, "memory_budget_mb": 1024, "most_sandboxes": 8,
-              "plain": {"memory_mb": 128, "cpus": 0.5, "timeout_seconds": 30},
-              "ai": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240},
-              "runtime": "runsc", "vcpus": 2, "host_memory_mb": 1905}
+QUEUES = ["graph", "standards", "notifications"]
+OLD_SETTINGS = {"concurrency": 1, "runs_per_job": 1, "memory_budget_mb": 1024,
+                "plain": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240},
+                "ai": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240},
+                "runtime": "runsc", "queues": QUEUES, "vcpus": 2, "host_memory_mb": 1905, "version": "v0.26.0"}
+NEW_SETTINGS = {**OLD_SETTINGS, "concurrency": 2, "runs_per_job": 4,
+                "plain": {"memory_mb": 128, "cpus": 0.5, "timeout_seconds": 30}, "version": "v0.27.0"}
+WORKER_PREFIX = "demo-worker-"
+
+
+def most_sandboxes(settings: dict) -> int:
+    return min(settings["concurrency"] * settings["runs_per_job"],
+               max(1, settings["memory_budget_mb"] // settings["plain"]["memory_mb"]))
 
 
 class Command(BaseCommand):
@@ -92,11 +103,12 @@ class Command(BaseCommand):
         now = timezone.now().replace(second=0, microsecond=0)
         user = self.demo_user()
         projects = self.workspaces(user)
+        self.segments = self.workers(now)
         runs = self.runs(rng, now, projects)
         samples = self.samples(rng, now, runs)
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {len(runs)} runs in {len(projects)} projects of {len(WORKSPACES)} workspaces, "
-            f"and {samples} host samples. Demo user: {DEMO_USER} (superuser, no password)."
+            f"two workers, and {samples} host samples. Demo user: {DEMO_USER} (superuser, no password)."
         ))
         if session:
             self.stdout.write(f"sessionid={self.session_for(user)}")
@@ -116,12 +128,16 @@ class Command(BaseCommand):
     def clear(self):
         Tenant.objects.filter(slug__startswith=SLUG_PREFIX).delete()
         HostSample.objects.filter(host=HOST).delete()
+        HostSample.objects.filter(host__startswith=WORKER_PREFIX).delete()
+        Worker.objects.filter(hostname__startswith=WORKER_PREFIX).delete()
 
     def demo_user(self):
         User = get_user_model()
-        user, _ = User.objects.get_or_create(username=DEMO_USER, defaults={"email": DEMO_EMAIL})
+        user, created = User.objects.get_or_create(username=DEMO_USER, defaults={"email": DEMO_EMAIL})
         user.is_superuser = user.is_staff = True
-        user.set_unusable_password()
+        if created:
+            # Only once: a new unusable password would sign out its sessions.
+            user.set_unusable_password()
         user.save()
         return user
 
@@ -146,6 +162,32 @@ class Command(BaseCommand):
                 project.standards.add(*standards)
                 projects.append((project, standards))
         return projects
+
+    def workers(self, now):
+        """The demo workers, and the stretches of the period with the
+        machines (worker, replay config) that took runs in each."""
+        new_from, b_from, b_until = (now - timedelta(days=d) for d in (10, 8, 3))
+
+        def worker(name, machine, started, last_seen, settings, stopped=None):
+            return Worker.objects.create(
+                hostname=WORKER_PREFIX + name, machine=f"demo-machine-{name}", pid=7,
+                started_at=started, last_seen=last_seen, stopped_at=stopped, version=settings["version"],
+                settings=settings,
+            )
+
+        a_old = worker("a", "a", now - timedelta(days=31), new_from, OLD_SETTINGS, stopped=new_from)
+        a_new = worker("a", "a", new_from + timedelta(minutes=1), now, NEW_SETTINGS)
+        b = worker("b", "b", b_from, b_until, NEW_SETTINGS)
+
+        def machine(w):
+            return (w, QueueConfig(w.settings["concurrency"] * w.settings["runs_per_job"], w.settings["memory_budget_mb"]))
+
+        return [
+            (now - timedelta(days=31), new_from, [machine(a_old)]),
+            (new_from, b_from, [machine(a_new)]),
+            (b_from, b_until, [machine(a_new), machine(b)]),
+            (b_until, now + timedelta(days=1), [machine(a_new)]),
+        ]
 
     def runs(self, rng, now, projects):
         start = now - timedelta(days=30)
@@ -188,17 +230,20 @@ class Command(BaseCommand):
                 rows.append({"when": when, "project": project, "standard": standard, "ai": is_ai,
                              "seconds": seconds, "limit": limit, "peak": peak, "new": new})
 
-        # Waits: each period's runs through a FIFO queue with its configuration.
-        for is_new, config in ((False, QueueConfig(1, 1024)), (True, QueueConfig(8, 1024))):
-            batch = [r for r in rows if r["new"] == is_new]
+        # Waits, and the worker that ran each: each stretch's runs through a
+        # FIFO queue over its machines.
+        for seg_start, seg_end, machines in self.segments:
+            batch = [r for r in rows if seg_start <= r["when"] < seg_end]
             if not batch:
                 continue
             origin = batch[0]["when"]
             replay = [ReplayRun((r["when"] - origin).total_seconds(), r["seconds"], r["limit"]) for r in batch]
             order = sorted(range(len(batch)), key=lambda i: replay[i].arrival)
-            waits = QueueReplay(config).waits([replay[i] for i in order])
-            for index, wait in zip(order, waits):
+            config = ClusterConfig(tuple(c for _, c in machines))
+            placed = QueueReplay(config).schedule([replay[i] for i in order])
+            for index, (wait, machine) in zip(order, placed):
                 batch[index]["wait"] = wait
+                batch[index]["worker"] = machines[machine][0]
 
         checks = {}
         executions = []
@@ -226,25 +271,27 @@ class Command(BaseCommand):
                     memory_limit_mb=row["limit"] if recorded else None,
                     peak_memory_kb=row["peak"] if recorded else None,
                     cpu_ms=round(row["seconds"] * 1000 * rng.uniform(0.3, 0.5)) if recorded else None,
+                    worker_id=row["worker"].pk if recorded else None,
                 ))
             StandardExecution.objects.bulk_create(executions, batch_size=2000)
         finally:
             created_at.auto_now_add = check_created.auto_now_add = True
         self._rows = rows
         self._burst = (burst, burst_end)
-        self._new_from = new_from
         self._recorded_from = recorded_from
         return executions
 
     def samples(self, rng, now, executions):
         start = now - timedelta(days=30)
         minutes = int((now - start).total_seconds() // 60)
-        # Sandboxes, memory and the queue as seen at the start of each minute;
-        # CPU from the run-seconds spent within it.
-        running = [0] * minutes
-        in_use = [0] * minutes
+        workers = {w.pk: w for _, _, machines in self.segments for w, _ in machines}
+        machines = sorted({w.machine for w in workers.values()})
+        # Per machine: sandboxes and their memory at the start of each minute,
+        # and the run-seconds spent in it; the queue is everyone's.
+        running = {m: [0] * minutes for m in machines}
+        in_use = {m: [0] * minutes for m in machines}
+        run_seconds = {m: [0.0] * minutes for m in machines}
         waiting = [0] * minutes
-        run_seconds = [0.0] * minutes
 
         def offset(moment: datetime) -> float:
             return (moment - start).total_seconds() / 60
@@ -253,40 +300,46 @@ class Command(BaseCommand):
             return range(max(0, math.ceil(begin)), min(minutes, math.ceil(finish)))
 
         for row in self._rows:
+            machine = row["worker"].machine
             queued = offset(row["when"])
             started = queued + row.get("wait", 0) / 60
             ended = started + row["seconds"] / 60
             for m in minutes_covering(queued, started):
                 waiting[m] += 1
             for m in minutes_covering(started, ended):
-                running[m] += 1
-                in_use[m] += row["limit"]
+                running[machine][m] += 1
+                in_use[machine][m] += row["limit"]
             for m in range(max(0, math.floor(started)), min(minutes, math.floor(ended) + 1)):
-                run_seconds[m] += 60 * (min(ended, m + 1) - max(started, m))
+                run_seconds[machine][m] += 60 * (min(ended, m + 1) - max(started, m))
 
         burst, burst_end = self._burst
         samples = []
         for m in range(minutes):
             at = start + timedelta(minutes=m)
-            config = NEW_CONFIG if at >= self._new_from else OLD_CONFIG
-            in_burst = burst <= at < burst_end
-            # Each sandbox may use half a CPU of the two: a minute of run time is 25%.
-            busy = min(97.0, 4 + run_seconds[m] * 25 / 60 + rng.uniform(-2, 3))
-            steal = 0.0
-            if in_burst:
-                progress = (at - burst).total_seconds() / (burst_end - burst).total_seconds()
-                steal = min(70.0, 15 + 60 * progress + rng.uniform(-5, 5))
-                busy = min(busy, 100 - steal)
-            elif rng.random() < 0.02:
-                steal = rng.uniform(0, 4)
-            used = round(880 + 0.35 * in_use[m] + rng.uniform(-30, 30))
-            samples.append(HostSample(
-                taken_at=at, host=HOST, cpu_busy_pct=round(max(0.0, busy), 1), cpu_steal_pct=round(steal, 1),
-                memory_total_mb=1905, memory_available_mb=max(60, 1905 - used),
-                sandboxes_running=running[m], sandbox_memory_in_use_mb=in_use[m],
-                sandbox_memory_budget_mb=config["memory_budget_mb"], most_sandboxes=config["most_sandboxes"],
-                queue_waiting=waiting[m], oldest_waiting_seconds=None, config=config,
-            ))
+            for worker in workers.values():
+                end = worker.stopped_at or worker.last_seen
+                if not (worker.started_at <= at <= end):
+                    continue
+                machine, config = worker.machine, worker.settings
+                # Each sandbox may use half a CPU of the two: a minute of run time is 25%.
+                busy = min(97.0, 4 + run_seconds[machine][m] * 25 / 60 + rng.uniform(-2, 3))
+                steal = 0.0
+                if burst <= at < burst_end:
+                    progress = (at - burst).total_seconds() / (burst_end - burst).total_seconds()
+                    steal = min(70.0, 15 + 60 * progress + rng.uniform(-5, 5))
+                    busy = min(busy, 100 - steal)
+                elif rng.random() < 0.02:
+                    steal = rng.uniform(0, 4)
+                used = round((880 if machine.endswith("a") else 760) + 0.35 * in_use[machine][m] + rng.uniform(-30, 30))
+                samples.append(HostSample(
+                    taken_at=at, host=worker.hostname, machine=machine, worker=worker,
+                    cpu_busy_pct=round(max(0.0, busy), 1), cpu_steal_pct=round(steal, 1),
+                    memory_total_mb=1905, memory_available_mb=max(60, 1905 - used),
+                    sandboxes_running=running[machine][m], sandbox_memory_in_use_mb=in_use[machine][m],
+                    sandbox_memory_budget_mb=config["memory_budget_mb"], most_sandboxes=most_sandboxes(config),
+                    queue_waiting=waiting[m], oldest_waiting_seconds=None,
+                    config={**config, "most_sandboxes": most_sandboxes(config)},
+                ))
         HostSample.objects.bulk_create(samples, batch_size=5000)
         return len(samples)
 

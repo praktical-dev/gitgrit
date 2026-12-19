@@ -5,7 +5,7 @@ from io import StringIO
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 
-from app.domain.models import HostSample, StandardExecution, Tenant
+from app.domain.models import HostSample, StandardExecution, Tenant, Worker
 
 
 class SeedRuntimeDemoTests(TestCase):
@@ -21,8 +21,12 @@ class SeedRuntimeDemoTests(TestCase):
         assert StandardExecution.objects.filter(started_at__isnull=True).exists()  # "not recorded"
         assert StandardExecution.objects.filter(uses_llm=True).exists()
         assert HostSample.objects.filter(cpu_steal_pct__gte=50).exists()
-        assert HostSample.objects.values("config__worker_concurrency").distinct().count() == 2
+        assert HostSample.objects.values("config__concurrency").distinct().count() == 2  # a settings change
+        assert set(Worker.objects.values_list("hostname", flat=True)) == {"demo-worker-a", "demo-worker-b"}
+        assert HostSample.objects.values("machine").distinct().count() == 2
+        assert StandardExecution.objects.exclude(worker_id=None).values("worker_id").distinct().count() == 3
 
         call_command("seed_runtime_demo", "--clear", stdout=StringIO())
-        assert not HostSample.objects.filter(host="runtime-demo").exists()
+        assert not HostSample.objects.filter(host__startswith="demo-worker-").exists()
+        assert not Worker.objects.exists()
         assert not Tenant.objects.filter(slug__startswith="runtime-demo-").exists()
