@@ -59,7 +59,10 @@
           </div>
         </div>
 
-        <a href="#tab-delivery" class="link link-hover text-[10px] self-end" style="color: var(--gg-text-dim)">Delivery details &rarr;</a>
+        <div class="flex w-full flex-wrap items-center justify-between gap-2 text-[10px]">
+          {% if delivery_freshness %}{% include "partials/delivery_freshness.html" with freshness=delivery_freshness %}{% else %}<span></span>{% endif %}
+          <a href="#tab-delivery" class="link link-hover" style="color: var(--gg-text-dim)">Delivery details &rarr;</a>
+        </div>
       </div>
       {% endwith %}
 

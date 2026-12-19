@@ -18,6 +18,7 @@ from app.presentation.ai_usage_section import AIUsageSection
 from app.presentation.map_freshness import MapFreshness
 from app.presentation.budget_row import BudgetRow
 from app.presentation.delivery_chart import DeliveryChart
+from app.presentation.delivery_freshness import DeliveryFreshness
 from app.presentation.delivery_speed import DeliverySpeed
 from app.presentation.fuel_gauge import FuelGauge
 from app.presentation.architecture import map_status, stack_dependencies
@@ -76,6 +77,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             context["map_freshness"] = MapFreshness.of(tenant)
             delivery = WorkspaceDelivery.for_workspace(tenant)
             context["delivery"] = delivery
+            context["delivery_freshness"] = DeliveryFreshness.of_projects(list(delivery.synced_at))
             context["speed"] = DeliverySpeed(delivery.totals, cockpit.checks_this_week, cockpit.checks_peak)
             context["delivery_deploys"] = DeliveryChart(
                 delivery.totals.starts,

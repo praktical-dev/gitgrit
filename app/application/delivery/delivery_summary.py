@@ -29,6 +29,8 @@ class DeliverySummary:
     pull_requests: PullRequestFlow
     lead_time: LeadTime
     synced: bool = False
+    # When the last sync finished; None until the first.
+    synced_at: datetime | None = None
 
     @classmethod
     def for_projects(cls, projects: Iterable[Project], now: datetime | None = None) -> dict:
@@ -51,6 +53,7 @@ class DeliverySummary:
                 pull_requests=PullRequestFlow.of(pulls[pk], now.date(), tz=now.tzinfo, now=now),
                 lead_time=lead_times.get(pk) or LeadTime.of([], [], now.date(), LeadTimeStart.COMMIT, tz=now.tzinfo),
                 synced=pk in settings and settings[pk].refreshed_at is not None,
+                synced_at=settings[pk].refreshed_at if pk in settings else None,
             )
             for pk in ids
         }

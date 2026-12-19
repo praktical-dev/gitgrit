@@ -5,7 +5,7 @@ from typing import Callable
 
 from app.application.delivery.delivery_sync_request import DeliverySyncRequest
 from app.application.delivery.pull_request_refresh import PullRequestRefresh
-from app.domain.delivery import PullRequestFacts
+from app.domain.delivery import DeploymentStrategy, PullRequestFacts
 from app.domain.events import DomainEvent
 from app.models import Project
 
@@ -19,12 +19,14 @@ DEPLOY_EVENTS = {"release", "deployment", "deployment_status", "workflow_run"}
 
 
 class DeliveryWebhook:
-    """Webhook events that change a project's delivery data ask for a sync
-    straight away, so the Delivery tab is current within seconds instead of
-    at the next scheduled sync: a release, a deployment's status, a finished
-    workflow run, or a push to the default branch or the deploy branch
-    (commits waiting to ship, and deploys for the branch strategies). A pull
-    request event is recorded from its payload alone, with no API call."""
+    """Webhook events that mean a deployment ask for a sync straight away,
+    so the Delivery tab shows it within seconds instead of at the project's
+    next scheduled slot: a release, a deployment's status, a finished
+    workflow run, or a push to the deploy branch of a project that counts
+    those pushes as its deployments. Other pushes, the default branch's
+    included, wait for the schedule: syncing on every push spent the
+    platform's rate limit and the worker's time. A pull request event is
+    recorded from its payload alone, with no API call."""
 
     @classmethod
     def receive(cls, event: DomainEvent, projects, read_pull_request: PullRequestReader | None = None) -> int:
@@ -46,7 +48,7 @@ class DeliveryWebhook:
             return True
         if event.event_type != "push" or event.deleted or not event.ref:
             return False
-        branch = event.ref.removeprefix("refs/heads/")
         delivery = getattr(project, "delivery", None)
-        deploy_branch = delivery.deploy_branch if delivery else ""
-        return branch in {project.default_branch, deploy_branch}
+        if delivery is None or delivery.strategy != DeploymentStrategy.DEPLOY_BRANCH or not delivery.deploy_branch:
+            return False
+        return event.ref.removeprefix("refs/heads/") == delivery.deploy_branch

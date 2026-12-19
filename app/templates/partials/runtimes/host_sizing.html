@@ -133,4 +133,15 @@ host's size. Swapped in place by the period tabs. Expects `section` (HostSizingS
       <div><h4 class="text-sm font-medium mb-6">Runs waiting (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.queue_chart label="Queue length" marker_notes_above=True %}</div>
     </div>
   </div>
+
+  <div data-delivery-sync-spread>
+    <h3 class="font-semibold mb-1">Delivery syncs across the {% if section.sync_spread.minutes == 60 %}hour{% else %}{{ section.sync_spread.minutes }} minutes{% endif %}</h3>
+    <p class="text-sm opacity-70 mb-3">Each Git project syncs its delivery data once every {{ section.sync_spread.minutes }} minutes, at its own minute. {{ section.sync_spread.projects }} project{{ section.sync_spread.projects|pluralize }}: at most {{ section.sync_spread.busiest }} at one minute, {{ section.sync_spread.even|floatformat:1 }} if perfectly even.</p>
+    <div class="flex items-end gap-px h-16" role="img" aria-label="Projects syncing at each minute">
+      {% for minute, n, height in section.sync_spread_bars %}
+        <div class="flex-1 bg-primary/70 min-h-px" style="height: {{ height }}%" title=":{{ minute|stringformat:'02d' }}: {{ n }} project{{ n|pluralize }}"></div>
+      {% endfor %}
+    </div>
+    <div class="flex justify-between text-[10px] opacity-60 tabular-nums mt-1"><span>:00</span><span>:{{ section.sync_spread.minutes|add:"-1"|stringformat:"02d" }}</span></div>
+  </div>
 </div>

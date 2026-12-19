@@ -329,15 +329,18 @@ class DeliverySyncScheduleTests(TestCase):
 
         self.assertEqual(self.due(), {fresh, opened})
 
-    def test_a_project_is_due_once_its_interval_has_passed(self):
-        stale = self.project(refreshed_at=NOW - timedelta(minutes=15))
-        self.project(refreshed_at=NOW - timedelta(minutes=14))
+    def test_a_project_is_due_once_its_slot_comes_round(self):
+        policy = DeliverySyncSchedule.policy()
+        slot = policy.slot_moment
+        due = self.project(refreshed_at=NOW - timedelta(hours=2))
+        fresh = self.project()
+        DeliverySettings.objects.create(project=fresh, refreshed_at=slot(fresh.pk, NOW) + timedelta(seconds=5))
 
-        self.assertEqual(self.due(), {stale})
+        self.assertEqual(self.due(), {due})
 
     def test_a_sync_under_way_is_left_alone_unless_it_was_asked_for_long_ago(self):
-        self.project(refreshed_at=NOW - timedelta(hours=1), refresh_requested_at=NOW - timedelta(minutes=1))
-        lost = self.project(refreshed_at=NOW - timedelta(hours=1), refresh_requested_at=NOW - timedelta(minutes=30))
+        self.project(refreshed_at=NOW - timedelta(hours=3), refresh_requested_at=NOW - timedelta(minutes=1))
+        lost = self.project(refreshed_at=NOW - timedelta(hours=3), refresh_requested_at=NOW - timedelta(minutes=90))
 
         self.assertEqual(self.due(), {lost})
 
@@ -346,9 +349,10 @@ class DeliverySyncScheduleTests(TestCase):
 
         self.assertEqual(self.due(), set())
 
-    def test_the_interval_comes_from_the_setting(self):
-        with self.settings(GITGRIT_DELIVERY_SYNC_MINUTES=60):
-            self.assertEqual(DeliverySyncSchedule.policy().interval, timedelta(hours=1))
+    def test_the_interval_comes_from_the_setting_an_hour_by_default(self):
+        self.assertEqual(DeliverySyncSchedule.policy().interval, timedelta(hours=1))
+        with self.settings(GITGRIT_DELIVERY_SYNC_MINUTES=15):
+            self.assertEqual(DeliverySyncSchedule.policy().interval, timedelta(minutes=15))
 
 
 class DeliveryWebhookTests(TestCase):
@@ -370,9 +374,16 @@ class DeliveryWebhookTests(TestCase):
         self.assertEqual(self.receive("release"), 1)
         self.assertEqual(self.receive("deployment_status"), 1)
 
-    def test_a_push_to_the_default_or_deploy_branch_asks_for_a_sync(self):
-        self.assertEqual(self.receive("push", ref="refs/heads/main"), 1)
+    def test_a_push_to_the_default_branch_waits_for_the_schedule(self):
+        self.assertEqual(self.receive("push", ref="refs/heads/main"), 0)
+        self.assertEqual(self.receive("push", ref="refs/heads/production"), 0)
+        self.send.assert_not_called()
+
+    def test_a_push_to_the_deploy_branch_asks_for_a_sync_when_those_pushes_are_the_deployments(self):
+        DeliverySettings.objects.filter(project=self.project).update(strategy=DeploymentStrategy.DEPLOY_BRANCH)
+
         self.assertEqual(self.receive("push", ref="refs/heads/production"), 1)
+        self.assertEqual(self.receive("push", ref="refs/heads/main"), 0)
 
     def test_a_pull_request_event_is_recorded_from_its_payload(self):
         from app.application.delivery import DeliveryWebhook

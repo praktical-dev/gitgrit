@@ -94,7 +94,7 @@ On the **Projects** list, the **Delivery** and **Lead time** columns show each p
 
 ## Keeping it current
 
-GitGrit syncs each project's delivery from GitHub **every 15 minutes**, and pages always show what the last sync stored. GitHub also tells GitGrit when something changes (a pull request, a push to the default or deploy branch, a release, and through the GitHub App a deployment or a finished workflow run), so most changes show up within seconds.
+GitGrit syncs each project's delivery from GitHub **once an hour**, each project at its own minute of the hour, so a workspace's projects don't all call GitHub at once. The Delivery tab says which minute ("syncs hourly at :17"), and pages always show what the last sync stored, with its time: the dashboard says "as of 14:07, 23 min ago" for its oldest project, and marks data older than two hours **possibly stale**. A pull request is recorded the moment GitHub tells GitGrit about it. A release, a deployment or a finished workflow run (through the GitHub App), or a push to the deploy branch of a project that counts those pushes, syncs the project within seconds. Other pushes, the default branch's included, wait for the hourly sync.
 
 **Refresh** on the Delivery tab syncs the project now. It works again 5 minutes after the last sync, so a busy button can't spend your GitHub rate limit. GitGrit also caches what GitHub sends and slows down before the limit runs out.
 

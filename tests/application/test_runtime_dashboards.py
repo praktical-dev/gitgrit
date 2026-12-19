@@ -163,6 +163,8 @@ class AdminSectionsTests(TestCase):
         assert "estimate" in html
         assert "worker went offline" in html  # worker-b, marked as a change
         assert "Waits are within" in html
+        assert "Delivery syncs across the hour" in html
+        assert "data-delivery-sync-spread" in html
 
 PROC_STAT_1 = "cpu  100 0 100 700 0 0 0 0 0 0\n"
 PROC_STAT_2 = "cpu  160 0 140 760 0 0 0 40 0 0\n"  # 100 busy, 60 idle, 40 steal of 200

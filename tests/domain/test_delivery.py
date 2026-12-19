@@ -1,5 +1,7 @@
 """The delivery domain: deployment strategies, production environments and
 deployment frequency with its DORA tier."""
+import hashlib
+import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
 from django.test import SimpleTestCase
@@ -153,13 +155,64 @@ class DeploymentFrequencyTests(SimpleTestCase):
 
 
 class SyncPolicyTests(SimpleTestCase):
-    def test_a_sync_is_due_after_the_interval(self):
-        policy = SyncPolicy(interval=timedelta(minutes=15))
+    def test_a_projects_slot_is_a_stable_minute_of_the_interval(self):
+        policy = SyncPolicy(interval=timedelta(minutes=60))
+        project = "6f1c2d3e-0000-4000-8000-000000000001"
+        expected = int(hashlib.sha256(project.encode()).hexdigest(), 16) % 60
+
+        self.assertEqual(policy.slot(project), expected)
+        self.assertEqual(SyncPolicy().slot(project), expected)
+        self.assertEqual(policy.slot(uuid.UUID(project)), expected)
+
+    def test_projects_spread_over_the_hour(self):
+        counts = SyncPolicy().spread(uuid.UUID(int=n) for n in range(600))
+
+        self.assertEqual(len(counts), 60)
+        self.assertEqual(sum(counts), 600)
+        self.assertLess(max(counts), 30)
+        self.assertGreater(min(counts), 0)
+
+    def test_due_at_the_slot_after_the_last_sync(self):
+        policy = SyncPolicy(interval=timedelta(minutes=60))
+        project = _project_with_slot(policy, 20)
+        slot = datetime(2026, 11, 24, 12, 20, tzinfo=timezone.utc)
+
+        self.assertEqual(policy.slot_moment(project, slot + timedelta(minutes=5)), slot)
+        self.assertEqual(policy.slot_moment(project, slot - timedelta(minutes=1)), slot - timedelta(hours=1))
+        self.assertEqual(policy.next_slot(project, slot), slot + timedelta(hours=1))
+        self.assertTrue(policy.is_due(project, None, slot))
+        # Synced at the last slot: due at this one, not a minute before.
+        self.assertTrue(policy.is_due(project, slot - timedelta(hours=1), slot))
+        self.assertFalse(policy.is_due(project, slot - timedelta(hours=1), slot - timedelta(minutes=1)))
+        self.assertFalse(policy.is_due(project, slot + timedelta(seconds=3), slot + timedelta(minutes=30)))
+
+    def test_a_sync_by_an_event_does_not_move_the_slot(self):
+        policy = SyncPolicy(interval=timedelta(minutes=60))
+        project = _project_with_slot(policy, 20)
+        slot = datetime(2026, 11, 24, 12, 20, tzinfo=timezone.utc)
+
+        # A deployment synced it 40 minutes before its slot: still due at the slot.
+        self.assertTrue(policy.is_due(project, slot - timedelta(minutes=40), slot))
+        # Moments before its slot (within half an interval): that slot is skipped.
+        self.assertFalse(policy.is_due(project, slot - timedelta(minutes=10), slot))
+        self.assertFalse(policy.is_due(project, slot - timedelta(minutes=10), slot + timedelta(minutes=59)))
+        # And it is due at the next slot, the slot unchanged.
+        self.assertTrue(policy.is_due(project, slot - timedelta(minutes=10), slot + timedelta(hours=1)))
+
+    def test_data_older_than_twice_the_interval_may_be_stale(self):
+        policy = SyncPolicy(interval=timedelta(minutes=60))
         now = datetime(2026, 11, 24, 12, tzinfo=timezone.utc)
 
-        self.assertTrue(policy.is_due(None, now))
-        self.assertFalse(policy.is_due(now - timedelta(minutes=14), now))
-        self.assertTrue(policy.is_due(now - timedelta(minutes=15), now))
+        self.assertFalse(policy.is_stale(None, now))
+        self.assertFalse(policy.is_stale(now - timedelta(minutes=120), now))
+        self.assertTrue(policy.is_stale(now - timedelta(minutes=121), now))
+
+    def test_a_shorter_interval_has_slots_in_each_of_its_spans(self):
+        policy = SyncPolicy(interval=timedelta(minutes=15))
+        project = _project_with_slot(policy, 7)
+        now = datetime(2026, 11, 24, 12, 40, tzinfo=timezone.utc)
+
+        self.assertEqual(policy.slot_moment(project, now), datetime(2026, 11, 24, 12, 37, tzinfo=timezone.utc))
 
     def test_refreshing_by_hand_waits_out_the_cooldown(self):
         policy = SyncPolicy(cooldown=timedelta(minutes=5))
@@ -169,9 +222,16 @@ class SyncPolicyTests(SimpleTestCase):
         self.assertTrue(policy.may_refresh(synced, synced + timedelta(minutes=5)))
         self.assertEqual(policy.next_refresh(synced), synced + timedelta(minutes=5))
 
-    def test_the_interval_must_be_positive(self):
+    def test_the_interval_must_be_at_least_a_minute(self):
         with self.assertRaises(ValueError):
             SyncPolicy(interval=timedelta(0))
+        with self.assertRaises(ValueError):
+            SyncPolicy(interval=timedelta(seconds=30))
+
+
+def _project_with_slot(policy, minute):
+    """A project id whose slot is ``minute``."""
+    return next(p for p in (uuid.UUID(int=n) for n in range(10_000)) if policy.slot(p) == minute)
 
 
 class RateLimitTests(SimpleTestCase):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.application.delivery import DeliverySyncSpread
 from app.application.runtimes.host_sizing import REPLAY_BUDGETS_MB, REPLAY_SLOTS, HostSizing
 from app.domain.runtimes import RuntimePeriod, Spread
 from app.presentation.runtimes.chart_tip import span_text
@@ -40,6 +41,13 @@ class HostSizingSection:
         self.markers = [(c.at, c.text) for c in self.changes]
         self.machines = sizing.machines
         self.colours = {key: HOST_COLOURS[i % len(HOST_COLOURS)] for i, (key, _) in enumerate(self.machines)}
+        self.sync_spread = DeliverySyncSpread.now()
+
+    @property
+    def sync_spread_bars(self) -> list[tuple[int, int, int]]:
+        """(minute, projects, height %) per minute of the sync interval."""
+        top = self.sync_spread.busiest or 1
+        return [(minute, n, round(100 * n / top)) for minute, n in enumerate(self.sync_spread.counts)]
 
     # --- Workers --------------------------------------------------------------
 
