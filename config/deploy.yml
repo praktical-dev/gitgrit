@@ -31,7 +31,8 @@ servers:
   # the worker that serves that queue.
   #
   # core ('worker'): every standard run ('standards': manual, coverage-change,
-  # webhook and scheduled alike, plus the stale-run sweep) and notification
+  # webhook and scheduled alike, plus the stale-run sweep and the sweep that
+  # recovers a dead worker's jobs, either worker's) and notification
   # delivery ('notifications': inbox, email, team alerts; each outside call
   # times out after 10 s and is tried again later, see
   # app/application/notifications/dispatcher.py). Standard runs start
@@ -77,9 +78,8 @@ servers:
         - /tmp/gitgrit-sandbox:/tmp/gitgrit-sandbox
   # background: the 'graph' queue, one job at a time: guessing the dependency
   # map (LLM calls, on the workspace's schedule), delivery syncs (each
-  # project hourly at its own minute), usage snapshots, history pruning, and
-  # the sweep that recovers jobs of a dead worker (either worker's: it reads
-  # every queue). It starts no sandbox, so no Docker socket; the sandbox
+  # project hourly at its own minute), usage snapshots and history pruning.
+  # It starts no sandbox, so no Docker socket; the sandbox
   # scratch is mounted only so its host samples read the machine's sandbox
   # budget like the core worker's do.
   #
@@ -89,7 +89,8 @@ servers:
   # model's answer (measured locally). On the 2 GB box (core about 250 MB on staging, about
   # 300 MB free) the cap is a ceiling, not a reservation: watch the
   # background row of the admin Host & sizing dashboard after the first
-  # deploy. If the kernel kills it, the job is recovered and run again.
+  # deploy. If the kernel kills it, the core worker's sweep recovers the job
+  # and it runs again.
   background:
     hosts:
       - <SERVER_IP>

@@ -340,6 +340,8 @@ def send_email(template: str, to: list[str], context: dict, attempt: int = 1) ->
     try:
         send_templated(template, to, context)
     except Exception:
+        # Accepted: a timeout after the mail service took the message means
+        # the retry sends it a second time. Rare, and better than losing it.
         DeliveryRetries.after_failure(send_email, attempt, template=template, to=to, context=context)
         raise
 
@@ -469,7 +471,10 @@ def sync_due_deliveries(timestamp: int) -> int:
 
 
 @app.periodic(cron="*/2 * * * *")
-@app.task(queue="graph", name="recover_stalled_jobs", pass_context=False)
+# On the core worker's queue: the sweep that rescues a dead worker's jobs
+# should run where standard runs do, not depend on the background worker.
+# It reads every queue, so it recovers the background worker's jobs too.
+@app.task(queue="standards", name="recover_stalled_jobs", pass_context=False)
 async def recover_stalled_jobs(timestamp: int) -> int:
     """Clean up jobs orphaned by a crashed worker; returns how many were handled.
 

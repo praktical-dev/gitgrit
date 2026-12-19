@@ -36,7 +36,7 @@ EXPECTED = {
     "sync_due_deliveries": "graph",
     "snapshot_workspace_usage": "graph",
     "prune_plan_history": "graph",
-    "recover_stalled_jobs": "graph",
+    "recover_stalled_jobs": "standards",
 }
 
 
@@ -81,7 +81,7 @@ class TaskQueueTests(SimpleTestCase):
             "snapshot_workspace_usage": "graph",
             "prune_plan_history": "graph",
             "sync_due_deliveries": "graph",
-            "recover_stalled_jobs": "graph",
+            "recover_stalled_jobs": "standards",
         })
 
     def test_the_background_worker_runs_one_job_at_a_time_with_a_memory_cap(self):
@@ -93,8 +93,8 @@ class TaskQueueTests(SimpleTestCase):
 
 
 class RecoveryCoversBothWorkersTests(CleanProcrastinateTables, TransactionTestCase):
-    """``recover_stalled_jobs`` runs on the background worker but recovers a
-    dead worker's jobs on every queue, the core worker's included."""
+    """``recover_stalled_jobs`` runs on the core worker but recovers a dead
+    worker's jobs on every queue, the background worker's included."""
 
     def test_a_dead_workers_jobs_on_every_queue_are_requeued(self):
         ids = {}

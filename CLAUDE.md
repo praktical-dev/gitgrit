@@ -24,11 +24,10 @@ uv run python manage.py runserver
 
 # Workers (two more terminals); the web process only queues jobs.
 # Core: every standard run (Run / Run All, attach/save/activate, webhooks,
-# schedules) and notifications (emails go to Mailpit, or are printed here
-# without EMAIL_HOST)
+# schedules), notifications (emails go to Mailpit, or are printed here
+# without EMAIL_HOST) and recovering a dead worker's jobs
 uv run python manage.py procrastinate worker --queues=standards,notifications --concurrency 2
-# Background: the dependency map, delivery syncs, usage snapshots, pruning,
-# recovering a dead worker's jobs
+# Background: the dependency map, delivery syncs, usage snapshots, pruning
 uv run python manage.py procrastinate worker --queues=graph --concurrency 1
 # (one worker with --queues=graph,standards,notifications runs everything too)
 
