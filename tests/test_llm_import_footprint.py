@@ -9,7 +9,9 @@ provider's models, loads it (at startup, on purpose).
 Each check runs in a fresh interpreter, so what other tests imported
 cannot hide or fake a leak. It imports what the process loads at startup,
 then every module a request handler or a core task imports inside its
-body, and asserts ``litellm`` is still not loaded.
+body, and asserts ``litellm`` is still not loaded. The core worker loads
+the URL conf too: a notification's link is ``reverse()``d there, which is
+how it came to carry litellm (through a stack view).
 """
 from __future__ import annotations
 
@@ -70,6 +72,10 @@ CORE = PRELUDE + textwrap.dedent('''
         module = sys.modules[name]
         if name.startswith("app.") and getattr(module, "__file__", None):
             load(body_imports(open(module.__file__).read()))
+    # A notification's link is reverse()d in the worker, which loads the
+    # URL conf: every view module comes with it.
+    from django.urls import get_resolver
+    get_resolver().url_patterns
     print("LEAK" if leak() else "CLEAN")
 ''')
 
