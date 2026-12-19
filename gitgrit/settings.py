@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
+from botocore.config import Config as BotoConfig
 from django.core.exceptions import ImproperlyConfigured
 
 from gitgrit.feature_flags import github_app_enabled, missing_github_app_settings
@@ -317,6 +318,8 @@ EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
+# An email gives up after 10 s, over SMTP or SES (AWS_SES_CONFIG below), and
+# is tried again later as a new job (app.domain.notifications.delivery_retry).
 EMAIL_TIMEOUT = 10
 EMAIL_BACKENDS = {
     "ses": "django_ses.SESBackend",
@@ -332,6 +335,9 @@ EMAIL_BACKEND = EMAIL_BACKENDS[_email_backend]
 AWS_SES_REGION_NAME = os.environ.get("AWS_SES_REGION") or "eu-north-1"
 AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
 USE_SES_V2 = True
+# One try, 10 s to read: botocore's default is five tries with back-off,
+# which could hold a core worker slot for a minute or more.
+AWS_SES_CONFIG = BotoConfig(connect_timeout=5, read_timeout=EMAIL_TIMEOUT, retries={"total_max_attempts": 1})
 # django-ses otherwise asks SES for the account's send rate (ses:GetAccount)
 # before every send, to pace itself. The app's role may only send, and we send
 # a handful at a time, one job each, far under SES's per-second limit.

@@ -294,26 +294,31 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     _publish_finished()
 
 
-# The one worker serves every queue and takes jobs by priority, then age, so
-# without this a notification waits behind every standard run queued before it.
+# The core worker serves standards and notifications and takes jobs by
+# priority, then age, so without this a notification waits behind every
+# standard run queued before it.
 NOTIFICATION_PRIORITY = 10
 
 
 @app.task(
     queue="notifications", name="deliver_notification", priority=NOTIFICATION_PRIORITY
 )
-def deliver_notification(notification_id: str) -> None:
+def deliver_notification(notification_id: str, attempt: int = 1) -> None:
     """Deliver one stored notification on its channels. Runs ahead of queued
-    standard runs and graph jobs (see ``NOTIFICATION_PRIORITY``).
+    standard runs (see ``NOTIFICATION_PRIORITY``).
 
     No Procrastinate retry: a channel that fails gets a FAILED ``DeliveryLog``
-    row, which is the record; nothing re-sends it. ``dispatch`` skips channels
-    that already have a SENT row, so a re-run after a crashed worker
-    (``recover_stalled_jobs``) never double-posts.
+    row, which is the record, and a new job is deferred to try the failed
+    channels again later (``app.domain.notifications.delivery_retry``).
+    ``dispatch`` skips channels that already have a SENT row, so a re-run
+    after a crashed worker (``recover_stalled_jobs``) or a retry never
+    double-posts.
     """
+    from app.application.notifications.delivery_retries import DeliveryRetries
     from app.application.notifications.dispatcher import dispatch
 
-    dispatch(notification_id)
+    if dispatch(notification_id):
+        DeliveryRetries.after_failure(deliver_notification, attempt, notification_id=notification_id)
 
 
 @app.task(
@@ -321,15 +326,22 @@ def deliver_notification(notification_id: str) -> None:
     name="send_email",
     priority=NOTIFICATION_PRIORITY,
 )
-def send_email(template: str, to: list[str], context: dict) -> None:
+def send_email(template: str, to: list[str], context: dict, attempt: int = 1) -> None:
     """Render and send one templated email (see ``app.infrastructure.mailer``).
     Off the request so a slow or failing mail server never holds up the page
-    that triggered it. No Procrastinate retry (see the note on
+    that triggered it; the call gives up after 10 s (``EMAIL_TIMEOUT``,
+    ``AWS_SES_CONFIG``). No Procrastinate retry (see the note on
     ``INFERENCE_ATTEMPTS``): a failed send leaves a failed job, which is the
-    record."""
+    record, and a new job tries again later
+    (``app.domain.notifications.delivery_retry``)."""
+    from app.application.notifications.delivery_retries import DeliveryRetries
     from app.infrastructure.mailer import send_templated
 
-    send_templated(template, to, context)
+    try:
+        send_templated(template, to, context)
+    except Exception:
+        DeliveryRetries.after_failure(send_email, attempt, template=template, to=to, context=context)
+        raise
 
 
 @app.task(
@@ -337,12 +349,18 @@ def send_email(template: str, to: list[str], context: dict) -> None:
     name="post_team_alert",
     priority=NOTIFICATION_PRIORITY,
 )
-def post_team_alert(subject: str, message: str) -> None:
+def post_team_alert(subject: str, message: str, attempt: int = 1) -> None:
     """One line in the team's Basecamp chat (``app.infrastructure.team_alerts``),
-    off the request like ``send_email``."""
+    off the request like ``send_email``, with the same timeout and the same
+    retries later."""
+    from app.application.notifications.delivery_retries import DeliveryRetries
     from app.infrastructure.team_alerts import publish
 
-    publish(subject, message)
+    try:
+        publish(subject, message)
+    except Exception:
+        DeliveryRetries.after_failure(post_team_alert, attempt, subject=subject, message=message)
+        raise
 
 
 @app.periodic(cron="*/5 * * * *")

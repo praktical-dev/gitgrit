@@ -30,8 +30,15 @@ def publish(subject: str, message: str) -> bool:
     # The Lambda drops the message into HTML as it is, so escape it here.
     clean_subject = html.escape(_ascii_line(subject))[:SUBJECT_MAX]
     clean_message = html.escape(message[:MESSAGE_MAX])
+    from botocore.config import Config
+
+    from app.domain.notifications.delivery_retry import CALL_TIMEOUT_SECONDS
+
     region = topic_arn.split(":")[3]
-    boto3.client("sns", region_name=region).publish(
+    # One try, at most CALL_TIMEOUT_SECONDS to read: a failure is tried again
+    # later as a new job (post_team_alert), not here in a core worker slot.
+    config = Config(connect_timeout=5, read_timeout=CALL_TIMEOUT_SECONDS, retries={"total_max_attempts": 1})
+    boto3.client("sns", region_name=region, config=config).publish(
         TopicArn=topic_arn, Subject=clean_subject, Message=clean_message
     )
     return True

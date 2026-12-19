@@ -9,7 +9,9 @@ from anywhere. Alongside it:
 * ``notification_routing`` — who hears each kind, and on which channels;
 * ``channels`` — the ``Channel`` port and the inbox adapter;
 * ``inbox`` — the Inbox aggregate: one person's notifications and the
-  reading rules.
+  reading rules;
+* ``delivery_retry`` — how long an outside call may take, and when a
+  failed delivery is tried again.
 
 The ``Notification``, ``InboxItem`` and ``DeliveryLog`` models live in
 ``app.domain.models`` with the other models.
