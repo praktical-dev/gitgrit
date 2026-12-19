@@ -9,8 +9,8 @@ Expects `section` (AdminRuntimesSection) and `r` (SystemRuntimes).{% endcomment 
   <div>
     <h3 class="font-semibold mb-2">The queue now</h3>
     <div class="stats stats-vertical sm:stats-horizontal bg-base-200">
-      <div class="stat py-3"><div class="stat-title">Jobs waiting</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.jobs_waiting }}</div><div class="stat-desc">oldest queued {{ section.queue.oldest_job_waiting_seconds|secs }} ago</div></div>
-      <div class="stat py-3"><div class="stat-title">Runs waiting for a sandbox</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.runs_waiting }}</div><div class="stat-desc">oldest queued {{ section.queue.oldest_run_waiting_seconds|secs }} ago</div></div>
+      <div class="stat py-3"><div class="stat-title">Jobs waiting</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.jobs_waiting }}</div><div class="stat-desc">{% if section.queue.jobs_waiting %}oldest queued {{ section.queue.oldest_job_waiting_seconds|secs }} ago{% else %}nothing waiting{% endif %}</div></div>
+      <div class="stat py-3"><div class="stat-title">Runs waiting for a sandbox</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.runs_waiting }}</div><div class="stat-desc">{% if section.queue.runs_waiting %}oldest queued {{ section.queue.oldest_run_waiting_seconds|secs }} ago{% else %}nothing waiting{% endif %}</div></div>
       <div class="stat py-3"><div class="stat-title">Runs in a sandbox</div><div class="stat-value text-2xl tabular-nums">{{ section.queue.runs_running }}</div></div>
     </div>
     {% if section.queue.jobs_running %}

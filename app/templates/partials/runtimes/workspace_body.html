@@ -38,24 +38,28 @@ place when the period or a filter changes. Expects `page` (WorkspaceRuntimesPage
     <div class="card-body">
       <h2 class="card-title text-lg">Runs <span class="badge badge-ghost">{{ r.runs|length }}</span></h2>
       <p class="text-sm opacity-70">The newest {{ r.recent|length }} of {{ r.runs|length }}, as recorded. Wait is from being queued to its sandbox starting.</p>
-      <div class="overflow-x-auto max-h-[28rem]">
-        <table class="table table-sm table-pin-rows">
-          <thead><tr><th>Queued</th><th>Standard</th><th>Project</th><th>Commit</th><th>AI</th><th>Status</th><th class="text-right">Wait</th><th class="text-right">Run time</th><th class="text-right">Peak memory</th></tr></thead>
+      {# Fits the Settings column: the run's standard, project, commit, AI and status share one cell; peak memory shows from md up. #}
+      <div class="max-h-[28rem] overflow-y-auto">
+        <table class="table table-sm table-pin-rows w-full">
+          <thead><tr><th>Queued</th><th>Run</th><th class="text-right">Wait</th><th class="text-right">Run time</th><th class="text-right hidden md:table-cell">Peak memory</th></tr></thead>
           <tbody>
             {% for run in r.recent %}
               <tr>
-                <td class="whitespace-nowrap tabular-nums">{{ run.queued_at|date:"M j, H:i:s" }}</td>
-                <td class="max-w-[14rem] truncate" title="{{ run.standard }}">{{ run.standard }}</td>
-                <td class="max-w-[14rem] truncate" title="{{ run.project }}">{{ run.project }}</td>
-                <td class="font-mono text-xs">{{ run.commit|slice:":7"|default:"—" }}</td>
-                <td>{{ run.uses_llm|ai_word }}</td>
-                <td>{{ run.status }}</td>
-                <td class="text-right tabular-nums">{{ run.wait_seconds|secs }}</td>
-                <td class="text-right tabular-nums">{{ run.runtime_seconds|secs }}</td>
-                <td class="text-right tabular-nums">{{ run.peak_memory_mb|mb }}</td>
+                <td class="whitespace-nowrap tabular-nums align-top">{{ run.queued_at|date:"M j" }}<div class="text-xs opacity-60">{{ run.queued_at|date:"H:i:s" }}</div></td>
+                <td class="min-w-0 align-top">
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span class="font-medium break-words">{{ run.standard }}</span>
+                    {% if run.uses_llm %}<span class="badge badge-secondary badge-xs">AI</span>{% elif run.uses_llm is None %}<span class="badge badge-ghost badge-xs" title="Recorded before AI was">AI not recorded</span>{% endif %}
+                    {% if run.status and run.status != "passed" %}<span class="badge badge-xs {% if run.status == 'failed' %}badge-error{% else %}badge-warning{% endif %}">{{ run.status }}</span>{% endif %}
+                  </div>
+                  <div class="text-xs opacity-60 break-all">{{ run.project }}{% if run.commit %} · <span class="font-mono">{{ run.commit|slice:":7" }}</span>{% endif %}<span class="md:hidden"> · peak {{ run.peak_memory_mb|mb }}</span></div>
+                </td>
+                <td class="text-right tabular-nums align-top whitespace-nowrap">{{ run.wait_seconds|secs }}</td>
+                <td class="text-right tabular-nums align-top whitespace-nowrap">{{ run.runtime_seconds|secs }}</td>
+                <td class="text-right tabular-nums align-top whitespace-nowrap hidden md:table-cell">{{ run.peak_memory_mb|mb }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="9" class="opacity-60">No runs match.</td></tr>
+              <tr><td colspan="5" class="opacity-60">No runs match.</td></tr>
             {% endfor %}
           </tbody>
         </table>

@@ -187,3 +187,18 @@ class SizingAdvisorTests(SimpleTestCase):
         hint = next(h for h in hints if h.title == "Waits are over 60 s")
         assert "4 at once, 1 GB" in hint.detail
         assert "estimate" in hint.detail.lower()
+
+
+class WorkerSettingsTests(SimpleTestCase):
+    def test_changes_are_described_setting_by_setting(self):
+        from app.domain.runtimes import WorkerSettings
+
+        before = WorkerSettings.from_dict({"worker_concurrency": 1, "runs_per_job": 1, "memory_budget_mb": 1024,
+                                           "plain": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240}})
+        after = WorkerSettings.from_dict({"concurrency": 2, "runs_per_job": 4, "memory_budget_mb": 1024,
+                                          "plain": {"memory_mb": 128, "cpus": 0.5, "timeout_seconds": 30}})
+        assert after.changes_from(before) == (
+            "jobs at once 1 → 2", "runs per job 1 → 4", "plain runs 512 MB, 0.5 CPU, 240 s → 128 MB, 0.5 CPU, 30 s",
+        )
+        assert after.slots == 8
+        assert after.changes_from(after) == ()

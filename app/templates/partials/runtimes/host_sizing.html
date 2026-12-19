@@ -23,13 +23,11 @@ host's size. Swapped in place by the period tabs. Expects `section` (HostSizingS
       </tbody>
     </table></div>
     {% endwith %}
-    {% if section.s.config_changes|length > 1 %}
-      <details class="mt-2"><summary class="cursor-pointer text-sm">{{ section.s.config_changes|length }} configurations in this period</summary>
-        <ul class="text-sm mt-2 space-y-1">
-          {% for change in section.s.config_changes %}
-            <li><span class="tabular-nums">{{ change.at|date:"M j, H:i" }}</span>: {{ change.config.worker_concurrency }} jobs × {{ change.config.runs_per_job }} runs, budget {{ change.config.memory_budget_mb|mb }}, plain {{ change.config.plain.memory_mb }} MB, {{ change.config.vcpus }} vCPUs / {{ change.config.host_memory_mb|mb }}</li>
-          {% endfor %}
-        </ul>
+    {% if section.s.config_changes %}
+      <details class="mt-2"><summary class="cursor-pointer text-sm">{{ section.s.config_changes|length }} change{{ section.s.config_changes|length|pluralize }} in this period, marked on the charts</summary>
+        <ol class="text-sm mt-2 space-y-1 list-decimal pl-5">
+          {% for change in section.s.config_changes %}<li><span class="tabular-nums">{{ change.at|date:"M j, H:i" }}</span>: {{ change.text }}</li>{% endfor %}
+        </ol>
       </details>
     {% endif %}
   </div>
@@ -79,12 +77,17 @@ host's size. Swapped in place by the period tabs. Expects `section` (HostSizingS
   <div>
     <h3 class="font-semibold mb-1">The host over time</h3>
     <p class="text-sm opacity-70 mb-3">{{ section.sample_count }} minute samples from the worker. Steal is CPU time the cloud gave to someone else: on a burstable instance out of CPU credits, it is the throttling.</p>
+    {% if section.cpu_chart.markers %}
+      <ol class="text-xs mb-4 space-y-0.5">
+        {% for marker in section.cpu_chart.markers %}<li><span class="badge badge-info badge-xs tabular-nums">{{ marker.number }}</span> {{ marker.at|date:"M j, H:i" }}: {{ marker.text }}</li>{% endfor %}
+      </ol>
+    {% endif %}
     <div class="grid gap-6 xl:grid-cols-2">
-      <div><h4 class="text-sm font-medium mb-6">CPU (average per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.cpu_chart label="CPU busy and steal" %}</div>
-      <div><h4 class="text-sm font-medium mb-6">Host memory used vs total (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.memory_chart label="Host memory" %}</div>
-      <div><h4 class="text-sm font-medium mb-6">Sandbox memory in use vs budget</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandbox_memory_chart label="Sandbox memory and budget" %}</div>
-      <div><h4 class="text-sm font-medium mb-6">Sandboxes running vs allowed at once</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandboxes_chart label="Sandboxes running" %}</div>
-      <div><h4 class="text-sm font-medium mb-6">Runs waiting (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.queue_chart label="Queue length" %}</div>
+      <div><h4 class="text-sm font-medium mb-6">CPU (average per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.cpu_chart label="CPU busy and steal" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Host memory used vs total (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.memory_chart label="Host memory" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Sandbox memory in use vs budget</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandbox_memory_chart label="Sandbox memory and budget" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Sandboxes running vs allowed at once</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandboxes_chart label="Sandboxes running" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Runs waiting (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.queue_chart label="Queue length" marker_notes_above=True %}</div>
     </div>
   </div>
 </div>

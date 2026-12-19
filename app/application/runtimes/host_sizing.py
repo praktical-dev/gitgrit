@@ -16,6 +16,7 @@ from app.domain.runtimes import (
     RuntimePeriod,
     SizingAdvisor,
     SizingHint,
+    WorkerSettings,
 )
 from app.application.runtimes.config_change import ConfigChange
 from app.infrastructure.runtimes.config_in_force import config_in_force
@@ -50,7 +51,7 @@ class HostSizing:
                 memory_total_mb=s.memory_total_mb, memory_available_mb=s.memory_available_mb,
                 sandboxes_running=s.sandboxes_running, sandbox_memory_in_use_mb=s.sandbox_memory_in_use_mb,
                 sandbox_memory_budget_mb=s.sandbox_memory_budget_mb, most_sandboxes=s.most_sandboxes,
-                queue_waiting=s.queue_waiting, config=s.config or {},
+                queue_waiting=s.queue_waiting, config=s.config or {}, host=s.host,
             )
             for s in rows
         )
@@ -67,11 +68,17 @@ class HostSizing:
 
     @property
     def config_changes(self) -> list[ConfigChange]:
-        changes, last = [], None
+        """When a host's settings changed during the period, and how."""
+        changes, last = [], {}
         for sample in self.samples:
-            if sample.config and sample.config != last:
-                changes.append(ConfigChange(at=sample.taken_at, config=sample.config))
-                last = sample.config
+            if not sample.config:
+                continue
+            settings_now = WorkerSettings.from_dict(sample.config)
+            before = last.get(sample.host)
+            if before is not None and settings_now != before:
+                changes.append(ConfigChange(at=sample.taken_at, host=sample.host,
+                                            changes=settings_now.changes_from(before)))
+            last[sample.host] = settings_now
         return changes
 
     def buckets(self) -> list[tuple[datetime, list[HostSampleRecord]]]:

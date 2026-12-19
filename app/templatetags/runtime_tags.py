@@ -3,6 +3,7 @@
 from django import template
 
 from app.presentation.runtimes.durations import seconds_text
+from app.presentation.runtimes.sizes import megabytes_text
 
 register = template.Library()
 
@@ -15,9 +16,7 @@ def secs(value):
 
 @register.filter
 def mb(value):
-    if value is None:
-        return "not recorded"
-    return f"{value / 1024:.1f} GB" if value >= 1024 else f"{round(value)} MB"
+    return megabytes_text(value)
 
 
 @register.filter

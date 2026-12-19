@@ -15,9 +15,10 @@ from app.domain.runtimes.sizing_advisor import SizingAdvisor
 from app.domain.runtimes.sizing_hint import SizingHint
 from app.domain.runtimes.spread import Spread
 from app.domain.runtimes.wait_shares import QUICK_START_SECONDS, WaitShares
+from app.domain.runtimes.worker_settings import WorkerSettings
 
 __all__ = [
     "CpuTimes", "HostSampleRecord", "HourlyThroughput", "QueueConfig", "QueueReplay", "ReplayResult",
     "ReplayRun", "RunRecord", "RuntimePeriod", "RuntimeBreakdown", "RuntimeGroup", "SizingAdvisor", "SizingHint", "Spread",
-    "QUICK_START_SECONDS", "WaitShares",
+    "QUICK_START_SECONDS", "WaitShares", "WorkerSettings",
 ]

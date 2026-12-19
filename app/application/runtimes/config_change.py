@@ -6,7 +6,14 @@ from datetime import datetime
 
 @dataclass(frozen=True)
 class ConfigChange:
-    """The configuration the worker reported from ``at`` on."""
+    """A worker's settings changed at ``at`` on ``host``: what changed, as
+    "jobs at once 1 → 2"."""
 
     at: datetime
-    config: dict
+    host: str
+    changes: tuple[str, ...]
+
+    @property
+    def text(self) -> str:
+        where = f"{self.host}: " if self.host else ""
+        return where + "; ".join(self.changes)

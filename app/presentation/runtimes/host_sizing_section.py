@@ -4,6 +4,7 @@ from app.application.runtimes.host_sizing import REPLAY_BUDGETS_MB, REPLAY_SLOTS
 from app.domain.runtimes import RuntimePeriod, Spread
 from app.presentation.runtimes.chart_tip import span_text
 from app.presentation.runtimes.durations import seconds_text
+from app.presentation.runtimes.sizes import megabytes_text
 from app.presentation.runtimes.time_chart import TimeChart
 
 
@@ -27,6 +28,7 @@ class HostSizingSection:
         self.replays = sizing.replays()
         self.hints = sizing.hints(self.replays)
         self._buckets = sizing.buckets()
+        self.markers = [(c.at, c.text) for c in sizing.config_changes]
 
     @property
     def sample_count(self) -> int:
@@ -52,6 +54,8 @@ class HostSizingSection:
                   for s, busy, steal in rows],
             legend=("Busy", "Steal"),
             scale_max=100,
+            unit=lambda v: f"{v:.0f}%",
+            markers=self.markers,
         )
 
     @property
@@ -67,6 +71,8 @@ class HostSizingSection:
                   for s, used, total in rows],
             legend=("Host memory used",),
             line_legend="Host memory",
+            unit=megabytes_text,
+            markers=self.markers,
         )
 
     @property
@@ -82,6 +88,8 @@ class HostSizingSection:
                   for s, used, budget in rows],
             legend=("Sandbox memory in use",),
             line_legend="Budget",
+            unit=megabytes_text,
+            markers=self.markers,
         )
 
     @property
@@ -97,6 +105,8 @@ class HostSizingSection:
                   for s, running, most in rows],
             legend=("Sandboxes running",),
             line_legend="Allowed at once",
+            unit=lambda v: f"{v:.0f}" if v >= 10 or v == int(v) else f"{v:.1f}",
+            markers=self.markers,
         )
 
     @property
@@ -107,6 +117,8 @@ class HostSizingSection:
             stacks=[(waiting,) for _, waiting in rows],
             colours=("bg-warning",),
             tips=[self._tip(s, f"{waiting} runs waiting (highest)" if waiting is not None else "no samples") for s, waiting in rows],
+            unit=lambda v: f"{v:.0f} runs" if v >= 10 or v == int(v) else f"{v:.1f}",
+            markers=self.markers,
         )
 
     @property

@@ -37,6 +37,7 @@ class AdminRuntimesSection:
             stacks=[(count,) for _, count in buckets],
             colours=("bg-primary",),
             tips=[f"{span_text(start, width)}: {count} runs finished" for start, count in buckets],
+            unit=lambda v: f"{v:.0f} runs",
         )
 
     @property
@@ -55,4 +56,5 @@ class AdminRuntimesSection:
             ],
             legend=("Median wait",),
             line_legend="Longest wait",
+            unit=seconds_text,
         )

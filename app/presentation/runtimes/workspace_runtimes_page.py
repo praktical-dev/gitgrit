@@ -28,4 +28,5 @@ class WorkspaceRuntimesPage:
                 for start, ai, other in buckets
             ],
             legend=("Not AI", "AI"),
+            unit=seconds_text,
         )

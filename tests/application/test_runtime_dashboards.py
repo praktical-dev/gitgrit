@@ -90,6 +90,13 @@ class WorkspaceRunTimesTests(TestCase):
         assert [r.standard for r in only_ai.runs] == ["Changelog Explains Changes"]
         assert only_ai.runtime.median == 30
 
+    def test_the_runs_table_fits_the_settings_column(self):
+        run(self.project)
+        html = self.client.get(reverse("workspace_runtimes"), **HTMX).content.decode()
+        table = html.split("<table", 1)[1].split("</table>", 1)[0]
+        assert "overflow-x-auto" not in html.split("<table", 1)[0].rsplit("<section", 1)[1]
+        assert table.count("<th>") + table.count("<th ") == 5  # queued, run, wait, run time, peak memory
+
     def test_it_lives_in_settings_not_the_workspace_menu(self):
         settings_html = self.client.get(reverse("tenant_settings")).content.decode()
         assert 'href="#section-runtimes" data-settings-link' in settings_html
@@ -125,6 +132,12 @@ class AdminSectionsTests(TestCase):
         html = self.client.get(reverse("admin_runtimes") + "?period=24h").content.decode()
         assert "Pull Request Describes Its Risk" in html
         assert "Acme Payments" in html
+
+    def test_an_empty_queue_says_nothing_waiting(self):
+        self.client.force_login(self.root)
+        html = self.client.get(reverse("admin_runtimes")).content.decode()
+        assert "nothing waiting" in html
+        assert "not recorded ago" not in html
 
     def test_host_sizing_shows_the_configuration_hints_and_an_estimate(self):
         self.client.force_login(self.root)

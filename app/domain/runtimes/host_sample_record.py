@@ -20,6 +20,7 @@ class HostSampleRecord:
     most_sandboxes: int | None
     queue_waiting: int
     config: dict
+    host: str = ""
 
     @property
     def memory_used_mb(self) -> int | None:
