@@ -70,12 +70,19 @@ def fresh_db_connection(func):
 
 @app.task(queue="graph", name="infer_project_dependencies")
 @fresh_db_connection
-def infer_project_dependencies(project_id: str) -> None:
-    """Analyze one project's repo and (re)write its dependency edges.
+def infer_project_dependencies(project_id: str, only_if_changed: bool = False) -> None:
+    """Guess one project's dependencies from its repository and (re)write
+    its edges, reading the commit its default branch is at.
+
+    With ``only_if_changed`` (the schedule, ``DependencyMapScheduler``) it
+    first asks the platform for that commit and stops, at no LLM cost, when
+    the last guess read the same one or guessing was turned off meanwhile
+    (``app.domain.dependency_map``, rule 2). Without it ("Guess now", jobs
+    queued before the flag existed) it always guesses.
 
     Idempotent: re-running replaces the project's edges. Deferred with a
     per-project ``queueing_lock`` (coalesce) + ``lock`` (serialize) — see
-    ``app.application.subscribers``.
+    ``DependencyMapQueue``.
 
     Unexpected failures are retried here, in-process, up to
     ``INFERENCE_ATTEMPTS`` times. No Procrastinate retry strategy is declared
@@ -93,17 +100,33 @@ def infer_project_dependencies(project_id: str) -> None:
     """
     # Imported lazily so task registration doesn't pull in Django models at
     # import time (the worker imports this module early).
+    from app.application.commit_checks import resolve_head_commit
     from app.application.dependency_agent import (
         DependencyInferenceUnavailable,
         infer_and_store,
     )
+    from app.application.dependency_map import DependencyMapSettings
     from app.application.event_bus import publish
+    from app.domain.dependency_map import GuessNeed
     from app.domain.events import DependencyInferenceFailed
     from app.domain.models import Project
 
-    project = Project.objects.filter(pk=project_id).first()
+    project = Project.objects.select_related("tenant").filter(pk=project_id).first()
     if project is None:
         logger.warning("infer_project_dependencies: project %s no longer exists", project_id)
+        return
+    if only_if_changed and not DependencyMapSettings.of(project.tenant).enabled:
+        logger.info("dependency guess of project %s skipped: guessing is off", project_id)
+        return
+    head = resolve_head_commit(project, project.default_branch).get("sha", "")
+    need = GuessNeed.of(
+        head,
+        project.deps_commit_sha,
+        project.deps_status != Project.DepsStatus.FAILED,
+        forced=not only_if_changed,
+    )
+    if not need.guess:
+        logger.info("dependency guess of project %s skipped: %s", project_id, need.reason)
         return
 
     # Read before this run: only a successful refresh sets deps_analyzed_at.
@@ -129,7 +152,7 @@ def infer_project_dependencies(project_id: str) -> None:
 
     for attempt in range(1, INFERENCE_ATTEMPTS + 1):
         try:
-            infer_and_store(project)
+            infer_and_store(project, commit=head)
             return
         except DependencyInferenceUnavailable as exc:
             # Expected until someone configures a model or raises the budget.
@@ -154,6 +177,17 @@ def infer_project_dependencies(project_id: str) -> None:
             _sleep(INFERENCE_RETRY_DELAY_SECONDS * attempt)
 
 
+@app.task(queue="graph", name="find_llm_models")
+@fresh_db_connection
+def find_llm_models(provider_id: str) -> None:
+    """Find the models an LLM provider's key can use (``LLMModelDiscovery``).
+    On the background worker: it probes each model through the LLM client,
+    which web and the core worker never load."""
+    from app.application.llm_providers.llm_model_discovery import LLMModelDiscovery
+
+    LLMModelDiscovery.run(provider_id)
+
+
 @app.task(queue="standards", name="run_standards")
 @fresh_db_connection
 def run_standards(project_id: str, execution_ids: list[str]) -> None:
@@ -175,8 +209,11 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     """
     # Imported lazily so task registration doesn't pull in Django models at
     # import time (the worker imports this module early).
+    from django.conf import settings
+
     from app.application.commit_checks import pin_head_commits
     from app.application.event_bus import publish
+    from app.application.run_pool import RunPool
     from app.application.scoring import score_checks
     from app.application.standard_engine import StandardEngine
     from app.domain.events import StandardRunFinished
@@ -240,6 +277,7 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     try:
         pin_head_commits(project, executions)
         input_config = engine.build_input_config(project)
+        to_run = []
         for execution in executions:
             if execution.status != StandardExecution.Status.RUNNING:
                 continue  # already finished by an earlier attempt
@@ -250,7 +288,12 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
                     "standard no longer exists",
                 )
                 continue
-            engine.run_execution(execution, input_config)
+            to_run.append(execution)
+        # Several at once, each waiting for its memory limit to fit in the
+        # worker's sandbox budget (``RunPool``, ``SandboxMemoryGate``).
+        RunPool(settings.SANDBOX["RUNS_PER_JOB"]).run(
+            to_run, lambda execution: engine.run_execution(execution, input_config)
+        )
     except Exception as exc:
         logger.exception("run_standards failed for project %s", project_id)
         message = str(exc)[:2000]
@@ -262,26 +305,31 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     _publish_finished()
 
 
-# The one worker serves every queue and takes jobs by priority, then age, so
-# without this a notification waits behind every standard run queued before it.
+# The core worker serves standards and notifications and takes jobs by
+# priority, then age, so without this a notification waits behind every
+# standard run queued before it.
 NOTIFICATION_PRIORITY = 10
 
 
 @app.task(
     queue="notifications", name="deliver_notification", priority=NOTIFICATION_PRIORITY
 )
-def deliver_notification(notification_id: str) -> None:
+def deliver_notification(notification_id: str, attempt: int = 1) -> None:
     """Deliver one stored notification on its channels. Runs ahead of queued
-    standard runs and graph jobs (see ``NOTIFICATION_PRIORITY``).
+    standard runs (see ``NOTIFICATION_PRIORITY``).
 
     No Procrastinate retry: a channel that fails gets a FAILED ``DeliveryLog``
-    row, which is the record; nothing re-sends it. ``dispatch`` skips channels
-    that already have a SENT row, so a re-run after a crashed worker
-    (``recover_stalled_jobs``) never double-posts.
+    row, which is the record, and a new job is deferred to try the failed
+    channels again later (``app.domain.notifications.delivery_retry``).
+    ``dispatch`` skips channels that already have a SENT row, so a re-run
+    after a crashed worker (``recover_stalled_jobs``) or a retry never
+    double-posts.
     """
+    from app.application.notifications.delivery_retries import DeliveryRetries
     from app.application.notifications.dispatcher import dispatch
 
-    dispatch(notification_id)
+    if dispatch(notification_id):
+        DeliveryRetries.after_failure(deliver_notification, attempt, notification_id=notification_id)
 
 
 @app.task(
@@ -289,15 +337,24 @@ def deliver_notification(notification_id: str) -> None:
     name="send_email",
     priority=NOTIFICATION_PRIORITY,
 )
-def send_email(template: str, to: list[str], context: dict) -> None:
+def send_email(template: str, to: list[str], context: dict, attempt: int = 1) -> None:
     """Render and send one templated email (see ``app.infrastructure.mailer``).
     Off the request so a slow or failing mail server never holds up the page
-    that triggered it. No Procrastinate retry (see the note on
+    that triggered it; the call gives up after 10 s (``EMAIL_TIMEOUT``,
+    ``AWS_SES_CONFIG``). No Procrastinate retry (see the note on
     ``INFERENCE_ATTEMPTS``): a failed send leaves a failed job, which is the
-    record."""
+    record, and a new job tries again later
+    (``app.domain.notifications.delivery_retry``)."""
+    from app.application.notifications.delivery_retries import DeliveryRetries
     from app.infrastructure.mailer import send_templated
 
-    send_templated(template, to, context)
+    try:
+        send_templated(template, to, context)
+    except Exception:
+        # Accepted: a timeout after the mail service took the message means
+        # the retry sends it a second time. Rare, and better than losing it.
+        DeliveryRetries.after_failure(send_email, attempt, template=template, to=to, context=context)
+        raise
 
 
 @app.task(
@@ -305,12 +362,18 @@ def send_email(template: str, to: list[str], context: dict) -> None:
     name="post_team_alert",
     priority=NOTIFICATION_PRIORITY,
 )
-def post_team_alert(subject: str, message: str) -> None:
+def post_team_alert(subject: str, message: str, attempt: int = 1) -> None:
     """One line in the team's Basecamp chat (``app.infrastructure.team_alerts``),
-    off the request like ``send_email``."""
+    off the request like ``send_email``, with the same timeout and the same
+    retries later."""
+    from app.application.notifications.delivery_retries import DeliveryRetries
     from app.infrastructure.team_alerts import publish
 
-    publish(subject, message)
+    try:
+        publish(subject, message)
+    except Exception:
+        DeliveryRetries.after_failure(post_team_alert, attempt, subject=subject, message=message)
+        raise
 
 
 @app.periodic(cron="*/5 * * * *")
@@ -346,6 +409,18 @@ def run_scheduled_standards(timestamp: int) -> int:
     return StandardScheduler().run_due()
 
 
+@app.periodic(cron="* * * * *")
+@app.task(queue="graph", name="guess_due_dependency_maps", pass_context=False)
+@fresh_db_connection
+def guess_due_dependency_maps(timestamp: int) -> int:
+    """Queue a check of every project of each workspace whose dependency-map
+    schedule is due (``DependencyMapScheduler``); each check guesses only
+    when the default branch moved. Every minute: a schedule's finest grain."""
+    from app.application.dependency_map import DependencyMapScheduler
+
+    return DependencyMapScheduler().run_due()
+
+
 @app.periodic(cron="17 * * * *")
 @app.task(queue="graph", name="snapshot_workspace_usage", pass_context=False)
 @fresh_db_connection
@@ -363,9 +438,13 @@ def snapshot_workspace_usage(timestamp: int) -> int:
 @fresh_db_connection
 def prune_plan_history(timestamp: int) -> int:
     """Clear limited workspaces' results older than the free plan's history,
-    keeping every standard's latest result (``workspace_limits.prune_history``)."""
+    keeping every standard's latest result (``workspace_limits.prune_history``),
+    and the worker host's samples older than their retention
+    (``HostSampleRetention``)."""
     from app.application import workspace_limits
+    from app.application.runtimes.host_sample_retention import HostSampleRetention
 
+    HostSampleRetention.prune()
     return workspace_limits.prune_history()
 
 
@@ -403,7 +482,10 @@ def sync_due_deliveries(timestamp: int) -> int:
 
 
 @app.periodic(cron="*/2 * * * *")
-@app.task(queue="graph", name="recover_stalled_jobs", pass_context=False)
+# On the core worker's queue: the sweep that rescues a dead worker's jobs
+# should run where standard runs do, not depend on the background worker.
+# It reads every queue, so it recovers the background worker's jobs too.
+@app.task(queue="standards", name="recover_stalled_jobs", pass_context=False)
 async def recover_stalled_jobs(timestamp: int) -> int:
     """Clean up jobs orphaned by a crashed worker; returns how many were handled.
 

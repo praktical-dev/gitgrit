@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
+from botocore.config import Config as BotoConfig
 from django.core.exceptions import ImproperlyConfigured
 
 from gitgrit.feature_flags import github_app_enabled, missing_github_app_settings
@@ -49,8 +50,11 @@ GIT_TAG = os.environ.get("GIT_TAG", "")
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000")
 AIRGAPPED = os.environ.get("AIRGAPPED", "False") == "True"
 # How often each project's delivery data (deployments, pull requests, the
-# running version) is synced from its Git platform, in minutes.
-GITGRIT_DELIVERY_SYNC_MINUTES = int(os.environ.get("GITGRIT_DELIVERY_SYNC_MINUTES", "15"))
+# running version) is synced from its Git platform, in minutes. Each project
+# syncs at its own minute inside the interval (app/domain/delivery/
+# sync_policy.py), so a workspace's projects spread over it; deployment and
+# release webhooks sync sooner.
+GITGRIT_DELIVERY_SYNC_MINUTES = int(os.environ.get("GITGRIT_DELIVERY_SYNC_MINUTES", "60"))
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"] + [
     host for host in [urlparse(SITE_URL).hostname] if host
@@ -314,6 +318,8 @@ EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
+# An email gives up after 10 s, over SMTP or SES (AWS_SES_CONFIG below), and
+# is tried again later as a new job (app.domain.notifications.delivery_retry).
 EMAIL_TIMEOUT = 10
 EMAIL_BACKENDS = {
     "ses": "django_ses.SESBackend",
@@ -329,6 +335,9 @@ EMAIL_BACKEND = EMAIL_BACKENDS[_email_backend]
 AWS_SES_REGION_NAME = os.environ.get("AWS_SES_REGION") or "eu-north-1"
 AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
 USE_SES_V2 = True
+# One try, 10 s to read: botocore's default is five tries with back-off,
+# which could hold a core worker slot for a minute or more.
+AWS_SES_CONFIG = BotoConfig(connect_timeout=5, read_timeout=EMAIL_TIMEOUT, retries={"total_max_attempts": 1})
 # django-ses otherwise asks SES for the account's send rate (ses:GetAccount)
 # before every send, to pace itself. The app's role may only send, and we send
 # a handful at a time, one job each, far under SES's per-second limit.
@@ -481,7 +490,29 @@ SANDBOX = {
         if ns.strip()
     ] or ["8.8.8.8", "8.8.4.4"],
     "CA_BUNDLE_HOST_PATH": _custom_ca_path,
+    # How much sandbox memory (the runs' memory limits added up) the worker
+    # may commit at once: a run starts only when its limit fits
+    # (``sandbox_runs.SandboxMemoryBudget``). Sized for the 2 GB host: eight
+    # plain runs, or two AI runs, at a time.
+    "MEMORY_BUDGET": os.environ.get("SANDBOX_MEMORY_BUDGET", "1g"),
+    # How many of one job's standards run at once (a job is one project's
+    # runs), within the memory budget. 1 runs them one after another.
+    # Where the machine's sandbox memory budget is held: a directory every
+    # worker process on the machine sees (under the shared sandbox scratch
+    # mount), so two of them share one budget. See
+    # app/infrastructure/sandbox/memory_gate.py.
+    "MEMORY_GATE_DIR": os.environ.get("SANDBOX_MEMORY_GATE_DIR", "/tmp/gitgrit-sandbox/memory-gate"),
+    "RUNS_PER_JOB": int(os.environ.get("SANDBOX_RUNS_PER_JOB", "4")),
 }
+
+# How long the worker host's minute samples (``HostSample``) are kept.
+HOST_SAMPLE_RETENTION_DAYS = int(os.environ.get("HOST_SAMPLE_RETENTION_DAYS", "30"))
+# A worker that has not reported for this long is offline on the dashboards.
+# It reports about once a minute (WorkerRegistry.beat).
+WORKER_OFFLINE_AFTER_SECONDS = int(os.environ.get("WORKER_OFFLINE_AFTER_SECONDS", "180"))
+# The wait in line the runtime dashboards hold runs to: nine runs in ten should
+# start within it. Runs should start as soon as they can, so it is short.
+RUNTIME_TARGET_WAIT_SECONDS = int(os.environ.get("RUNTIME_TARGET_WAIT_SECONDS", "10"))
 
 # A standard run still RUNNING after this long is presumed lost (worker down or
 # restarted mid-run): it stops counting as "in flight" and the periodic sweep

@@ -4,7 +4,10 @@ Runs in the ``deliver_notification`` job. Channels are independent: one that
 raises gets a FAILED log row and the others still run. Safe to re-run: a
 channel that already has a SENT log row is skipped, and each channel's
 delivery and its SENT row commit together, so a retry after a crashed worker
-never delivers twice.
+never delivers twice. A channel that failed is tried again later
+(``deliver_notification`` defers a new job, by
+``app.domain.notifications.delivery_retry``); a channel that calls an
+outside system must give up after ``CALL_TIMEOUT_SECONDS``.
 """
 
 import logging
@@ -31,11 +34,13 @@ def channel_for(name: str) -> Channel:
         ) from None
 
 
-def dispatch(notification_id: str) -> None:
+def dispatch(notification_id: str) -> list[str]:
+    """Deliver on each channel not yet sent; returns the channels that
+    failed this time, for the caller to try again later."""
     notification = Notification.objects.filter(pk=notification_id).first()
     if notification is None:
         logger.warning("dispatch: notification %s no longer exists", notification_id)
-        return
+        return []
 
     route = route_for(notification.kind)
     recipients = route.recipients(notification)
@@ -44,6 +49,7 @@ def dispatch(notification_id: str) -> None:
             "channel", flat=True
         )
     )
+    failed: list[str] = []
     for name in route.channels:
         if name in already_sent:
             continue
@@ -61,3 +67,5 @@ def dispatch(notification_id: str) -> None:
                 status=DeliveryLog.Status.FAILED,
                 error=str(exc)[:2000],
             )
+            failed.append(name)
+    return failed

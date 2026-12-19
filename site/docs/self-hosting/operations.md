@@ -94,8 +94,16 @@ same image and environment as `app`, with the same Docker socket and
 sandbox mounts (it starts the sandbox). Outside compose, run:
 
 ```bash
-python manage.py procrastinate worker --queues=graph,standards --concurrency 4
+python manage.py procrastinate worker --queues=graph,standards,notifications --concurrency 4
 ```
+
+One worker serving every queue is enough to start. Once background work
+(guessing the dependency map, delivery syncs) starts to hold up standard
+runs, split it in two, as app.gitgrit.dev does: a core worker for
+`standards,notifications` and a background worker for `graph`, each with
+its own `--concurrency`. Both register with the queues they serve, and
+the **Host & sizing** tab of the admin dashboard shows how each one's slots were
+spent, by kind of job.
 
 If nothing is consuming the `standards` queue, standards show as
 *running* on the project page and no results appear. Check the worker

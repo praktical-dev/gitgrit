@@ -390,3 +390,26 @@ class StaleSweepKeptTests(SimpleTestCase):
             if item.task.name == "expire_stale_standard_runs"
         ]
         self.assertEqual([item.cron for item in periodic], ["*/5 * * * *"])
+
+
+class LLMClientPreloadTests(SimpleTestCase):
+    """The background worker loads the LLM client at startup, on purpose;
+    the core worker never does."""
+
+    def preload(self, queues):
+        from unittest import mock
+
+        from app.worker_heartbeat import preload_llm_client
+
+        with mock.patch("importlib.import_module") as load:
+            loaded = preload_llm_client(queues)
+        return loaded, [c.args[0] for c in load.call_args_list]
+
+    def test_the_background_worker_loads_it(self):
+        self.assertEqual(self.preload(["graph"]), (True, ["app.infrastructure.llm_agent"]))
+
+    def test_a_worker_on_every_queue_loads_it(self):
+        self.assertEqual(self.preload([]), (True, ["app.infrastructure.llm_agent"]))
+
+    def test_the_core_worker_does_not(self):
+        self.assertEqual(self.preload(["standards", "notifications"]), (False, []))

@@ -3,10 +3,12 @@ from __future__ import annotations
 import logging
 import shutil
 import tempfile
+import threading
 import time
 from pathlib import Path
 
 from django.db.models import QuerySet
+from django.utils import timezone
 
 from app.domain.events import DomainEvent, StandardRunTimed
 from app.domain.models import (
@@ -18,10 +20,14 @@ from app.domain.models import (
 )
 from app.domain.standard_criteria import applies, bare_ref, literal_ref  # noqa: F401 (re-exported)
 from app.infrastructure import archives, upload_storage
+from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 from app.infrastructure.sandbox.runner import SANDBOX_TMP, SandboxRunner
 from app.application.ai_usage import BudgetWatch, UsageRecorder
 from app.application.event_bus import publish
 from app.domain.llm_standard import asks_for_llm
+from app.domain.sandbox_runs import SandboxInput
+from app.infrastructure.sandbox.limits_in_force import limits_in_force
+from app.infrastructure.sandbox.memory_gate import SandboxMemoryGate
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +62,9 @@ class StandardEngine:
         # Artifact projects: commit SHA -> host directory holding that commit's
         # extracted files, shared by every run of the job (see close()).
         self._commit_dirs: dict[str, str] = {}
+        # A job's runs may go at once (``run_standards``): one extracts a
+        # commit's files while the others wait for them.
+        self._commit_dirs_lock = threading.Lock()
 
     @property
     def runner(self) -> SandboxRunner:
@@ -165,6 +174,10 @@ class StandardEngine:
             commit = commits.filter(branch=read_at or project.default_branch).first()
         if commit is None:
             return None
+        with self._commit_dirs_lock:
+            return self._extracted(commit)
+
+    def _extracted(self, commit) -> str:
         if commit.sha not in self._commit_dirs:
             Path(SANDBOX_TMP).mkdir(parents=True, exist_ok=True)
             target = Path(tempfile.mkdtemp(prefix="commit-", dir=SANDBOX_TMP))
@@ -227,20 +240,30 @@ class StandardEngine:
                 return refused
         return None
 
-    @staticmethod
-    def _timed(execution: StandardExecution, run):
-        """Run the sandbox, noting how long it took on the execution and
+    def _timed(self, execution: StandardExecution, given: SandboxInput, run):
+        """Run the sandbox once its memory limit fits in the worker's budget
+        (``SandboxMemoryGate``), noting on the execution when it started (the
+        end of its wait in line), its limit and how long it took, and
         announcing it (``StandardRunTimed``) — also when the run raises,
         since the sandbox time was spent all the same."""
-        started = time.monotonic()
-        try:
-            return run()
-        finally:
-            execution.duration_ms = round((time.monotonic() - started) * 1000)
-            publish(StandardRunTimed(
-                project_id=str(execution.project_id), tenant_id=str(execution.project.tenant_id),
-                trigger=execution.event_type, run_ms=execution.duration_ms,
-            ))
+        limit = limits_in_force().for_run(bool(given.config.get("llm_roles")))
+        execution.memory_limit_mb = limit.memory_mb
+        with SandboxMemoryGate.shared().hold(limit.memory_mb):
+            execution.started_at = timezone.now()
+            execution.worker_id = WorkerRegistry.current_id()
+            started = time.monotonic()
+            try:
+                return run()
+            finally:
+                self._took(execution, started)
+
+    @staticmethod
+    def _took(execution: StandardExecution, started: float) -> None:
+        execution.duration_ms = round((time.monotonic() - started) * 1000)
+        publish(StandardRunTimed(
+            project_id=str(execution.project_id), tenant_id=str(execution.project.tenant_id),
+            trigger=execution.event_type, run_ms=execution.duration_ms,
+        ))
 
     def run_execution(self, execution: StandardExecution, input_config: dict) -> dict:
         """Run one already-created ``StandardExecution`` and record its result.
@@ -270,14 +293,18 @@ class StandardEngine:
         # in between does not run code other than the one on record.
         version = execution.standard_version
         code = version.code if version else standard.code
-        config = {**input_config, "ref": read_at}
+        # Only a standard that asks for the llm gets the AI roles, and with
+        # them the model library and an AI run's limits.
+        given = SandboxInput.for_standard({**input_config, "ref": read_at}, code)
+        execution.uses_llm = given.uses_llm
+        config = given.config
         refused = self._budget_refusal(project, code, input_config.get("llm_roles") or {})
         if refused:
             result = {"passed": False, "score": 0, "message": refused, "details": {"error": True, "ai_budget": True}}
         elif not project.is_artifact:
-            result = self._timed(execution, lambda: self.runner.run(code, config))
+            result = self._timed(execution, given, lambda: self.runner.run(code, config))
         elif project_dir := self._commit_dir(project, read_at):
-            result = self._timed(execution, lambda: self.runner.run(code, config, project_dir=project_dir))
+            result = self._timed(execution, given, lambda: self.runner.run(code, config, project_dir=project_dir))
         else:
             branch = bare_ref(execution.ref) or project.default_branch
             message = f"No commit of {project.name} has been uploaded to {branch} yet."
@@ -294,6 +321,9 @@ class StandardEngine:
         execution.message = result.get("message", "")
         execution.details = result.get("details", {})
         execution.logs = result.get("logs", [])
+        resources = result.pop("resources", None) or {}
+        execution.peak_memory_kb = resources.get("peak_memory_kb")
+        execution.cpu_ms = resources.get("cpu_ms")
         execution.save()
         UsageRecorder.record_standard_run(
             execution, (result.get("details") or {}).get("llm_usage") or {}, input_config.get("llm_roles") or {}

@@ -162,9 +162,8 @@ def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, use
 
 
 # What a check requested through ``check_commit`` (CI's ``gitgrit check``)
-# records as its trigger, on the check and its runs: how a webhook for the
-# same commit knows the check already covers it.
-CHECK_REQUEST_TRIGGER = "gitgrit check"
+# records as its trigger, on the check and its runs (``scoring.CheckOrigin``).
+CHECK_REQUEST_TRIGGER = scoring.check_origin.CHECK_REQUEST_TRIGGER
 
 
 @contextmanager
@@ -189,15 +188,20 @@ def _newest_check(project, sha: str, branch: str):
     return check_run(project, newest) if newest else None
 
 
-def requested_check_answers(project, sha: str, branch: str, needed) -> bool:
-    """Whether the commit's newest check on ``branch`` was requested through
-    ``check_commit`` and already covers ``needed`` (standard ids;
-    ``scoring.CommitCheckRequest``): a webhook arriving after CI asked must
-    not run the same standards on the same commit again."""
+def change_check_answers(project, sha: str, branch: str, needed) -> bool:
+    """Whether the commit's newest check on ``branch`` already covers a
+    webhook's run of ``needed`` (standard ids; ``scoring.CommitCheckRequest``):
+    a check of the same change (``scoring.CheckOrigin``: started by CI's
+    request, or by the commit's push or pull request) stands in for it, so
+    the push and the pull request's webhook for one commit, or a webhook
+    after CI asked, do not run the same standards on it twice."""
     if not sha:
         return False
     record = _newest_check(project, sha, branch)
-    if record is None or record.check.triggered_by != CHECK_REQUEST_TRIGGER:
+    if record is None:
+        return False
+    origin = scoring.CheckOrigin(event_type=record.check.event_type, triggered_by=record.check.triggered_by)
+    if not origin.checks_a_change():
         return False
     return scoring.CommitCheckRequest(tuple(str(i) for i in needed)).answered_by(record.run)
 

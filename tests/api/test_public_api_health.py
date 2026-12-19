@@ -346,6 +346,55 @@ class TestCheckFollowsTheCommitsCheck(HealthAPITestCase):
             assert len(enqueue_for_event(event)) == 1
         assert CommitCheck.objects.count() == 2
 
+    def _webhook(self, event_type, sha=A, ref="refs/heads/main"):
+        from app.application.standard_runs import enqueue_for_event
+        from app.domain.events import DomainEvent
+
+        if self.project.external_id != "77":
+            self.project.platform = "github"
+            self.project.external_id = "77"
+            self.project.save()
+        event = DomainEvent(
+            event_type=event_type, platform="github", external_project_id="77",
+            ref=ref, commit_sha=sha, changed_paths=None, base_sha="",
+            target_ref="refs/heads/main" if event_type == "pull_request" else "",
+        )
+        with mock.patch("app.application.standard_runs.resolve_user", return_value=None):
+            return enqueue_for_event(event)
+
+    def test_a_push_and_its_pull_request_get_one_check(self):
+        self.standard.criteria = {"events": ["push", "pull_request"], "languages": []}
+        self.standard.save()
+        assert len(self._webhook("push", ref="refs/heads/feature/x")) == 1
+        assert self._webhook("pull_request", ref="refs/heads/feature/x") == []
+        assert CommitCheck.objects.count() == 1
+        assert StandardExecution.objects.count() == 1
+
+    def test_a_pull_request_then_its_push_get_one_check(self):
+        self.standard.criteria = {"events": ["push", "pull_request"], "languages": []}
+        self.standard.save()
+        assert len(self._webhook("pull_request", ref="refs/heads/feature/x")) == 1
+        assert self._webhook("push", ref="refs/heads/feature/x") == []
+        assert CommitCheck.objects.count() == 1
+
+    def test_a_pull_request_that_would_run_more_gets_its_own_check(self):
+        """The pull request matches a standard the push did not run."""
+        pr_only = baker.make(
+            "app.Standard", tenant=self.tenant, name="PR title", enabled=True, draft=False,
+            criteria={"events": ["pull_request"], "languages": []},
+        )
+        self.project.standards.add(pr_only)
+        self.standard.criteria = {"events": ["push", "pull_request"], "languages": []}
+        self.standard.save()
+        self._webhook("push", ref="refs/heads/feature/x")
+        assert len(self._webhook("pull_request", ref="refs/heads/feature/x")) == 2
+        assert CommitCheck.objects.count() == 2
+
+    def test_a_manual_check_does_not_stand_in_for_a_push(self):
+        self.check(A, status=Status.PASSED, score=100)
+        CommitCheck.objects.update(event_type="manual", triggered_by="manual")
+        assert len(self._webhook("push")) == 1
+
     def test_reading_the_commit_on_the_branch_ci_asked_for(self):
         self.check(A, branch="feature/x", status=Status.PASSED, score=100)
         self.check(A, branch="main", status=Status.FAILED, score=10)

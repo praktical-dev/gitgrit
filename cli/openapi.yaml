@@ -321,6 +321,96 @@ paths:
                 items:
                   $ref: '#/components/schemas/Repository'
           description: ''
+  /api/v1/workspaces/{workspace_id}/dependency-map/:
+    get:
+      operationId: get_dependency_map_setting
+      description: An LLM guesses each project's dependencies on this schedule, and
+        only for projects whose default branch has a new commit since their last guess.
+      summary: When the dependency map is guessed again, with which model, and each
+        project's last guess
+      parameters:
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - dependency-map
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyMap'
+          description: ''
+    patch:
+      operationId: update_dependency_map_setting
+      description: |-
+        Scoped to the workspace named in the URL.
+
+        A user (OAuth or personal token) must be a member of it; a workspace token
+        reaches only its own workspace. Anything else is a 404, so workspace ids
+        cannot be probed. Service errors map onto HTTP: a tenant-scoped miss is
+        404, any other ``ValueError`` (e.g. standard code without ``evaluate``)
+        is 400.
+      summary: Turn guessing on or off, change its schedule, time zone or model (owners
+        and admins)
+      parameters:
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - dependency-map
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDependencyMapUpdateRequest'
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - write
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyMap'
+          description: ''
+  /api/v1/workspaces/{workspace_id}/dependency-map/guess-now/:
+    post:
+      operationId: guess_dependency_map_now
+      description: 'Queued: one LLM run per project. Refused while guessing is off.'
+      summary: Guess every project's dependencies again now, changed or not (owners
+        and admins)
+      parameters:
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - dependency-map
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - write
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuessNow'
+          description: ''
   /api/v1/workspaces/{workspace_id}/llm/providers/:
     get:
       operationId: list_llm_providers
@@ -357,8 +447,10 @@ paths:
           description: ''
     post:
       operationId: create_llm_provider
-      description: Finds the models the key can use. A model runs only once it has
-        an AI budget (`POST ai/budgets/`) and a role points at it.
+      description: 'Adds the provider and starts finding the models the key can use,
+        in the background: it comes back with `models_status: finding` and no models.
+        GET the provider until `models_status` is `ready`. A model runs only once
+        it has an AI budget (`POST ai/budgets/`) and a role points at it.'
       summary: Add a provider (owners and admins)
       parameters:
       - in: path
@@ -384,9 +476,46 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LLMProviderAdded'
+                $ref: '#/components/schemas/LLMProvider'
           description: ''
   /api/v1/workspaces/{workspace_id}/llm/providers/{provider_id}/:
+    get:
+      operationId: get_llm_provider
+      description: |-
+        Scoped to the workspace named in the URL.
+
+        A user (OAuth or personal token) must be a member of it; a workspace token
+        reaches only its own workspace. Anything else is a 404, so workspace ids
+        cannot be probed. Service errors map onto HTTP: a tenant-scoped miss is
+        404, any other ``ValueError`` (e.g. standard code without ``evaluate``)
+        is 400.
+      summary: One provider, with whether its models are still being found
+      parameters:
+      - in: path
+        name: provider_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - llm
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMProvider'
+          description: ''
     patch:
       operationId: update_llm_provider
       description: |-
@@ -458,14 +587,9 @@ paths:
   /api/v1/workspaces/{workspace_id}/llm/providers/{provider_id}/models/refresh/:
     post:
       operationId: refresh_llm_models
-      description: |-
-        Scoped to the workspace named in the URL.
-
-        A user (OAuth or personal token) must be a member of it; a workspace token
-        reaches only its own workspace. Anything else is a 404, so workspace ids
-        cannot be probed. Service errors map onto HTTP: a tenant-scoped miss is
-        404, any other ``ValueError`` (e.g. standard code without ``evaluate``)
-        is 400.
+      description: 'Runs in the background: each model gets one tiny call, up to 20
+        s in all. GET `status_url` until `models_status` is `ready`; the list is kept
+        when none are found.'
       summary: Find the models the key can use again (owners and admins)
       parameters:
       - in: path
@@ -487,7 +611,7 @@ paths:
       - oauth2:
         - write
       responses:
-        '200':
+        '202':
           content:
             application/json:
               schema:
@@ -1455,6 +1579,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProjectNotFound'
           description: ''
+  /api/v1/workspaces/{workspace_id}/runtimes/:
+    get:
+      operationId: get_runtimes
+      description: 'The period''s standard runs, newest first, then their run time
+        and wait (median, 90th percentile, longest, total) overall, by standard, by
+        project, and AI or not. A run is AI when its standard''s `evaluate` takes
+        `llm`. Runs from before these numbers were kept have nulls: not recorded,
+        never guessed.'
+      summary: How long the workspace's standards take to run, and wait in line
+      parameters:
+      - in: query
+        name: ai
+        schema:
+          type: string
+          enum:
+          - 'no'
+          - unknown
+          - 'yes'
+        description: Only AI runs, only the others, or only those not recorded.
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Most runs to list (default 50, at most 500).
+      - in: query
+        name: period
+        schema:
+          type: string
+          enum:
+          - 24h
+          - 30d
+          - 7d
+        description: The last 24 hours, 7 days (default) or 30 days.
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: Only this project, by id.
+      - in: query
+        name: standard
+        schema:
+          type: string
+        description: Only this standard, by name.
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - runtimes
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceRuntimes'
+          description: ''
   /api/v1/workspaces/{workspace_id}/stacks/:
     get:
       operationId: list_stacks
@@ -2371,7 +2557,7 @@ components:
         standard_name:
           type: string
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/CheckResultStatusEnum'
         score:
           type: integer
           nullable: true
@@ -2399,6 +2585,20 @@ components:
       - standard_id
       - standard_name
       - status
+    CheckResultStatusEnum:
+      enum:
+      - running
+      - passed
+      - failed
+      - error
+      - skipped
+      type: string
+      description: |-
+        * `running` - running
+        * `passed` - passed
+        * `failed` - failed
+        * `error` - error
+        * `skipped` - skipped
     ChecksByWeek:
       type: object
       properties:
@@ -2612,6 +2812,43 @@ components:
       required:
       - access_token
       - platform
+    DependencyMap:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        schedule:
+          type: string
+          description: Five-field cron, read in `time_zone`.
+        time_zone:
+          type: string
+        model:
+          type: string
+          description: '`role:<name>` or `model:<provider id>:<model>`.'
+        model_label:
+          type: string
+        next_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectGuess'
+          description: Each project's last guess, newest first.
+      required:
+      - enabled
+      - last_run_at
+      - model
+      - model_label
+      - next_run_at
+      - projects
+      - schedule
+      - time_zone
     EventsEnum:
       enum:
       - push
@@ -2643,6 +2880,14 @@ components:
       - project
       - score
       - status
+    GuessNow:
+      type: object
+      properties:
+        queued:
+          type: integer
+          description: Projects asked to guess again.
+      required:
+      - queued
     HealthCounts:
       type: object
       properties:
@@ -2697,17 +2942,20 @@ components:
     LLMModelsRefresh:
       type: object
       properties:
-        models:
-          type: array
-          items:
-            type: string
-          description: Models found; the list is kept when none are.
-        note:
+        models_status:
+          $ref: '#/components/schemas/LLMModelsRefreshModelsStatusEnum'
+        status_url:
           type: string
-          description: Why none were found, when none were.
+          description: GET it until `models_status` is ready; `models` then holds
+            what was found.
       required:
-      - models
-      - note
+      - models_status
+      - status_url
+    LLMModelsRefreshModelsStatusEnum:
+      enum:
+      - finding
+      type: string
+      description: '* `finding` - finding'
     LLMProvider:
       type: object
       properties:
@@ -2734,51 +2982,31 @@ components:
         created_at:
           type: string
           format: date-time
-      required:
-      - base_url
-      - created_at
-      - display_name
-      - id
-      - models
-      - provider_type
-      - roles
-    LLMProviderAdded:
-      type: object
-      properties:
-        id:
+        models_status:
+          allOf:
+          - $ref: '#/components/schemas/LLMProviderModelsStatusEnum'
+          description: |-
+            finding: the models the key can use are being looked for; `models` fills in when it is ready.
+
+            * `ready` - ready
+            * `finding` - finding
+        models_note:
           type: string
-          format: uuid
-        provider_type:
-          $ref: '#/components/schemas/LLMProviderTypeEnum'
-        display_name:
-          type: string
-        base_url:
-          type: string
-          description: Empty for the provider's own endpoint.
-        models:
-          type: array
-          items:
-            type: string
-          description: Models this key can use.
-        roles:
-          type: array
-          items:
-            $ref: '#/components/schemas/LLMRoleEnum'
-          description: Roles that use it.
-        created_at:
+          description: Why the last look found no model, in the provider's words.
+        models_checked_at:
           type: string
           format: date-time
-        note:
-          type: string
-          description: Why no models were found (the provider's own words), when none
-            were; else empty.
+          nullable: true
+          description: When the models were last looked for.
       required:
       - base_url
       - created_at
       - display_name
       - id
       - models
-      - note
+      - models_checked_at
+      - models_note
+      - models_status
       - provider_type
       - roles
     LLMProviderCreateRequest:
@@ -2799,6 +3027,14 @@ components:
       required:
       - api_key
       - provider_type
+    LLMProviderModelsStatusEnum:
+      enum:
+      - ready
+      - finding
+      type: string
+      description: |-
+        * `ready` - ready
+        * `finding` - finding
     LLMProviderTest:
       type: object
       properties:
@@ -3163,6 +3399,24 @@ components:
           nullable: true
         stop_at_limit:
           type: boolean
+    PatchedDependencyMapUpdateRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        schedule:
+          type: string
+          minLength: 1
+          description: 'A cron, a macro such as `@daily`, or a preset: `daily`, `weekly`,
+            `hourly`.'
+        time_zone:
+          type: string
+          minLength: 1
+          description: An IANA name, e.g. `Europe/Madrid`.
+        model:
+          type: string
+          minLength: 1
+          description: '`role:<name>` or `model:<provider id>:<model>`.'
     PatchedImportanceRequest:
       type: object
       description: PATCH body for an attached standard.
@@ -3529,6 +3783,51 @@ components:
       - tags
       - web_url
       - webhook
+    ProjectGuess:
+      type: object
+      properties:
+        project_id:
+          type: string
+        project:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProjectGuessStatusEnum'
+        guessed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the last successful guess finished.
+        commit:
+          type: string
+          description: The commit that guess read; empty when not recorded.
+        model:
+          type: string
+          description: The model that guessed; empty when not recorded.
+        error:
+          type: string
+          description: Why the last guess failed, when it did.
+      required:
+      - commit
+      - error
+      - guessed_at
+      - model
+      - project
+      - project_id
+      - status
+    ProjectGuessStatusEnum:
+      enum:
+      - none
+      - pending
+      - running
+      - ok
+      - failed
+      type: string
+      description: |-
+        * `none` - none
+        * `pending` - pending
+        * `running` - running
+        * `ok` - ok
+        * `failed` - failed
     ProjectHealth:
       type: object
       properties:
@@ -3870,6 +4169,92 @@ components:
       - message
       - projects
       - queued
+    RuntimeGroup:
+      type: object
+      properties:
+        label:
+          type: string
+        runs:
+          type: integer
+        runtime:
+          allOf:
+          - $ref: '#/components/schemas/Spread'
+          description: Run time in seconds.
+        wait:
+          allOf:
+          - $ref: '#/components/schemas/Spread'
+          description: 'Time in line in seconds: from queued to its sandbox starting.'
+        not_recorded:
+          type: integer
+          description: Runs from before run times were recorded.
+      required:
+      - label
+      - not_recorded
+      - runs
+      - runtime
+      - wait
+    RuntimeRun:
+      type: object
+      properties:
+        id:
+          type: string
+        queued_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        standard:
+          type: string
+        project:
+          type: string
+        project_id:
+          type: string
+        commit:
+          type: string
+          description: Empty when the run had no commit check.
+        status:
+          type: string
+        uses_llm:
+          type: boolean
+          nullable: true
+          description: 'Whether the standard asks for an LLM; null: not recorded.'
+        wait_seconds:
+          type: number
+          format: double
+          nullable: true
+        runtime_seconds:
+          type: number
+          format: double
+          nullable: true
+        memory_limit_mb:
+          type: integer
+          nullable: true
+        peak_memory_mb:
+          type: number
+          format: double
+          nullable: true
+          description: Measured inside the sandbox.
+        cpu_seconds:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - commit
+      - cpu_seconds
+      - id
+      - memory_limit_mb
+      - peak_memory_mb
+      - project
+      - project_id
+      - queued_at
+      - runtime_seconds
+      - standard
+      - started_at
+      - status
+      - uses_llm
+      - wait_seconds
     ScoreDisplay:
       type: object
       description: A score as the app shows it, so API clients can show it the same
@@ -3910,6 +4295,35 @@ components:
       - branch
       - committed_at
       - sha
+    Spread:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Runs that recorded this number.
+        median:
+          type: number
+          format: double
+          nullable: true
+          description: Seconds; null when no run recorded it.
+        p90:
+          type: number
+          format: double
+          nullable: true
+          description: '90th percentile, nearest rank: a value that occurred.'
+        max:
+          type: number
+          format: double
+          nullable: true
+        total:
+          type: number
+          format: double
+      required:
+      - count
+      - max
+      - median
+      - p90
+      - total
     StackCreateRequest:
       type: object
       properties:
@@ -4314,20 +4728,6 @@ components:
       required:
       - expected
       - finished
-    StatusEnum:
-      enum:
-      - running
-      - passed
-      - failed
-      - error
-      - skipped
-      type: string
-      description: |-
-        * `running` - running
-        * `passed` - passed
-        * `failed` - failed
-        * `error` - error
-        * `skipped` - skipped
     TokenTypeEnum:
       enum:
       - oauth
@@ -4418,6 +4818,31 @@ components:
       - email
       - id
       - username
+    WaitShares:
+      type: object
+      properties:
+        target_seconds:
+          type: number
+          format: double
+          description: The wait nine runs in ten should start within.
+        within_target:
+          type: number
+          format: double
+          nullable: true
+          description: Share of runs (0-1) that started within it.
+        quick_seconds:
+          type: number
+          format: double
+        within_quick:
+          type: number
+          format: double
+          nullable: true
+          description: Share of runs that started within quick_seconds.
+      required:
+      - quick_seconds
+      - target_seconds
+      - within_quick
+      - within_target
     WarningLight:
       type: object
       properties:
@@ -4479,6 +4904,69 @@ components:
       - id
       - name
       - role
+    WorkspaceRuntimes:
+      type: object
+      properties:
+        period:
+          $ref: '#/components/schemas/WorkspaceRuntimesPeriodEnum'
+        starts:
+          type: string
+          format: date-time
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+          description: The filters applied; empty means all.
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeRun'
+          description: Newest first, at most `limit`.
+        run_count:
+          type: integer
+          description: All runs that match, beyond `limit` too.
+        runtime:
+          $ref: '#/components/schemas/Spread'
+        wait:
+          $ref: '#/components/schemas/Spread'
+        wait_shares:
+          $ref: '#/components/schemas/WaitShares'
+        by_standard:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeGroup'
+          description: Most total run time first.
+        by_project:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeGroup'
+        by_ai:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeGroup'
+          description: AI, Not AI and Not recorded.
+      required:
+      - by_ai
+      - by_project
+      - by_standard
+      - filters
+      - period
+      - run_count
+      - runs
+      - runtime
+      - starts
+      - wait
+      - wait_shares
+    WorkspaceRuntimesPeriodEnum:
+      enum:
+      - 24h
+      - 7d
+      - 30d
+      type: string
+      description: |-
+        * `24h` - 24h
+        * `7d` - 7d
+        * `30d` - 30d
   securitySchemes:
     bearerAuth:
       type: http

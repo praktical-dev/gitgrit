@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.domain import importance as importance_domain
-from app.domain import schedules
+from app.domain import dependency_map, schedules
 from app.domain.delivery import (
     DeploymentEvent,
     LeadTimeStart,
@@ -453,7 +453,13 @@ class LLMProviderType(models.TextChoices):
 class LLMProvider(models.Model):
     """A workspace's LLM credential + endpoint. Mirrors PlatformConnection:
     a tenant can have many, including several of the same type with different
-    keys. ``available_models`` is populated by discovery or manual entry."""
+    keys. ``available_models`` is populated by discovery or manual entry.
+    Discovery runs on the background worker, which loads the LLM client
+    (``LLMModelDiscovery``); ``models_status`` says whether it is under way."""
+
+    class ModelsStatus(models.TextChoices):
+        READY = "ready", "Ready"
+        FINDING = "finding", "Finding models"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(
@@ -470,6 +476,12 @@ class LLMProvider(models.Model):
     available_models = models.JSONField(default=list, blank=True)
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    models_status = models.CharField(
+        max_length=10, choices=ModelsStatus.choices, default=ModelsStatus.READY, db_default=ModelsStatus.READY
+    )
+    # Why the last discovery found no model, in the provider's own words.
+    models_note = models.CharField(max_length=300, blank=True, default="", db_default="")
+    models_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "llm_providers"
@@ -518,6 +530,77 @@ class LLMRole(models.Model):
 
     def __str__(self):
         return f"{self.name} → {self.provider.display_name}/{self.model}"
+
+
+class DependencyMapSetting(models.Model):
+    """When a workspace's dependency map is guessed again, and with which
+    model (``app.domain.dependency_map``). One per workspace, made with the
+    defaults the first time anything reads it: on, daily at 03:00, the
+    reasoning role."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.OneToOneField(
+        Tenant, on_delete=models.CASCADE, related_name="dependency_map_setting"
+    )
+    enabled = models.BooleanField(default=True, db_default=True)
+    schedule = models.CharField(max_length=100, default=dependency_map.DEFAULT_SCHEDULE)
+    time_zone = models.CharField(max_length=64, default="UTC", validators=[validate_time_zone])
+    # The model (``MapModelChoice``): a role, or one provider's model.
+    llm_role = models.CharField(max_length=20, blank=True, default="reasoning")
+    llm_provider = models.ForeignKey(
+        LLMProvider, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    llm_model = models.CharField(max_length=255, blank=True, default="")
+    # When the scheduler next looks at the workspace's projects; none while off.
+    next_run_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "dependency_map_settings"
+
+    def __str__(self):
+        return f"{self.tenant} dependency map: {'on' if self.enabled else 'off'}, {self.schedule}"
+
+    @property
+    def cron_schedule(self) -> schedules.CronSchedule:
+        return schedules.CronSchedule(self.schedule, self.time_zone or "UTC")
+
+    @property
+    def model_choice(self) -> dependency_map.MapModelChoice:
+        """The picked model; the default role when the picked provider is gone."""
+        if self.llm_role:
+            return dependency_map.MapModelChoice(role=self.llm_role)
+        if self.llm_provider_id and self.llm_model:
+            return dependency_map.MapModelChoice(provider_id=str(self.llm_provider_id), model=self.llm_model)
+        return dependency_map.MapModelChoice.default()
+
+    def apply(self, *, enabled: bool, schedule: schedules.CronSchedule, model, now) -> bool:
+        """Take the setting; next due at the schedule's first time after
+        ``now`` when the time changed or guessing was turned on, never while
+        off. ``model`` is a ``MapModelChoice``. Returns whether anything
+        changed; the caller saves."""
+        before = (self.enabled, self.schedule, self.time_zone, self.llm_role, self.llm_provider_id, self.llm_model)
+        self.enabled = enabled
+        self.schedule = schedule.expression
+        self.time_zone = schedule.time_zone
+        self.llm_role = model.role
+        self.llm_provider_id = model.provider_id or None
+        self.llm_model = model.model
+        if not enabled:
+            self.next_run_at = None
+        elif not before[0] or before[1:3] != (self.schedule, self.time_zone) or self.next_run_at is None:
+            self.next_run_at = schedule.next_run(now)
+        after = (self.enabled, self.schedule, self.time_zone, self.llm_role, self.llm_provider_id, self.llm_model)
+        return [str(v or "") for v in after] != [str(v or "") for v in before]
+
+    def advance(self, now) -> None:
+        """It ran (or was due) at ``now``: due next at its next time after."""
+        self.last_run_at = now
+        self.next_run_at = self.cron_schedule.next_run(now) if self.enabled else None
 
 
 class LLMUsage(models.Model):
@@ -738,6 +821,11 @@ class Project(models.Model):
     )
     deps_analyzed_at = models.DateTimeField(null=True, blank=True)
     deps_error = models.TextField(blank=True, default="")
+    # The commit the last successful guess read, and the model that guessed
+    # (``app.domain.dependency_map``, rule 2): a scheduled guess runs again
+    # only when the default branch has moved on from it.
+    deps_commit_sha = models.CharField(max_length=64, blank=True, default="", db_default="")
+    deps_model = models.CharField(max_length=255, blank=True, default="", db_default="")
     # Repository files the model actually read to build this map (capped at
     # 50). Empty until an analysis completes; lets anyone see what a map is
     # grounded in.
@@ -1764,6 +1852,26 @@ class StandardExecution(models.Model):
     # How long the sandbox took on this run (wall time). Empty for runs that
     # never reached the sandbox and for runs from before it was measured.
     duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    # When its sandbox started: queued at ``created_at``, so the gap is the
+    # time it waited in line (for a worker, then for sandbox memory). Empty
+    # for runs that never reached the sandbox and runs from before it was
+    # recorded.
+    started_at = models.DateTimeField(null=True, blank=True)
+    # Whether the run used AI: its standard's ``evaluate`` takes ``llm``
+    # (``sandbox_runs.SandboxInput``). Empty for runs from before it was
+    # recorded.
+    uses_llm = models.BooleanField(null=True, blank=True)
+    # The memory limit its sandbox ran under, and what the standard's process
+    # inside it peaked at and spent in CPU time (measured inside the sandbox;
+    # the sandbox's own overhead is not in them). Empty when not recorded.
+    memory_limit_mb = models.PositiveIntegerField(null=True, blank=True)
+    peak_memory_kb = models.PositiveIntegerField(null=True, blank=True)
+    cpu_ms = models.PositiveIntegerField(null=True, blank=True)
+    # The worker process that ran its sandbox (``Worker``). A bare id: no
+    # foreign key or index, so adding it to this large table is instant, and
+    # a worker pruned from the registry leaves the run as it was. Empty for
+    # runs from before it was recorded, and for runs nobody started.
+    worker_id = models.UUIDField(null=True, blank=True)
     triggered_by = models.CharField(max_length=255, blank=True, default="")
     triggered_by_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1813,6 +1921,8 @@ class StandardExecution(models.Model):
                 fields=["standard", "-created_at"],
                 name="idx_standardexec_standard_date",
             ),
+            # The runtime dashboards read a period of runs across workspaces.
+            models.Index(fields=["-created_at"], name="idx_standardexec_date"),
         ]
 
     def __str__(self):
@@ -2572,3 +2682,78 @@ class DeliveryLog(models.Model):
 
     def __str__(self):
         return f"{self.notification_id} on {self.channel}: {self.status}"
+
+
+class Worker(models.Model):
+    """A worker process that runs jobs, as it reported itself
+    (``app.infrastructure.runtimes.WorkerRegistry``): registered when it
+    starts, seen again about every minute, marked stopped when it shuts down
+    cleanly. One row per process: a restart is a new row, so the rows of a
+    machine are the history of its settings. Offline when not seen for
+    ``WORKER_OFFLINE_AFTER_SECONDS``. Kept as long as host samples."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    hostname = models.CharField(max_length=255)
+    # The machine it runs on: its boot id, the same in every container on
+    # it (``/proc/sys/kernel/random/boot_id``), else the hostname.
+    machine = models.CharField(max_length=255, db_index=True)
+    pid = models.PositiveIntegerField(null=True, blank=True)
+    started_at = models.DateTimeField()
+    last_seen = models.DateTimeField(db_index=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    version = models.CharField(max_length=64, blank=True, default="")
+    # What it runs with (``domain.runtimes.WorkerSettings``): queues, jobs at
+    # once, runs per job, sandbox budget, run limits, runtime, vCPUs, memory.
+    settings = models.JSONField(default=dict, blank=True)
+    # Its id in Procrastinate's worker table: the jobs it is running now
+    # carry it (``procrastinate_jobs.worker_id``).
+    job_worker_id = models.BigIntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = "workers"
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"worker on {self.hostname} since {self.started_at:%Y-%m-%d %H:%M}"
+
+
+class HostSample(models.Model):
+    """One minute of the worker host, sampled by the worker
+    (``app.infrastructure.runtimes.HostSampler``): CPU (with steal), memory,
+    the sandboxes running and their memory against the budget, the queue, and
+    the configuration in force. Kept ``HOST_SAMPLE_RETENTION_DAYS`` days.
+    Empty values were not readable on that host."""
+
+    id = models.BigAutoField(primary_key=True)
+    taken_at = models.DateTimeField(db_index=True)
+    host = models.CharField(max_length=255, blank=True, default="")
+    cpu_busy_pct = models.FloatField(null=True, blank=True)
+    cpu_steal_pct = models.FloatField(null=True, blank=True)
+    memory_total_mb = models.PositiveIntegerField(null=True, blank=True)
+    memory_available_mb = models.PositiveIntegerField(null=True, blank=True)
+    sandboxes_running = models.PositiveIntegerField(default=0)
+    sandbox_memory_in_use_mb = models.PositiveIntegerField(default=0)
+    sandbox_memory_budget_mb = models.PositiveIntegerField(default=0)
+    # The most sandboxes the configuration allows at once (worker slots ×
+    # runs per job, and what the memory budget fits of plain runs).
+    most_sandboxes = models.PositiveIntegerField(null=True, blank=True)
+    queue_waiting = models.PositiveIntegerField(default=0)
+    oldest_waiting_seconds = models.PositiveIntegerField(null=True, blank=True)
+    # The configuration in force when sampled (worker concurrency, budget,
+    # limits, vCPUs, host memory), so a change shows on the charts.
+    config = models.JSONField(default=dict, blank=True)
+    # The worker that took it, and its machine (two workers on one machine
+    # sample the same host).
+    worker = models.ForeignKey(Worker, null=True, blank=True, on_delete=models.SET_NULL, related_name="samples")
+    machine = models.CharField(max_length=255, blank=True, default="")
+    # The jobs that worker was running at that minute, each {"task",
+    # "queue"}: its slot time by job type. None: not recorded.
+    jobs = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        db_table = "host_samples"
+        ordering = ["-taken_at"]
+
+    def __str__(self):
+        return f"{self.host} at {self.taken_at:%Y-%m-%d %H:%M}"
+

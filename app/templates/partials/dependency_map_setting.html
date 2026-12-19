@@ -1,0 +1,97 @@
+{% load time_tags %}
+{% comment %}Workspace settings, Dependency map (DependencyMapSection): whether and when an LLM guesses each project's dependencies again, with which model, and each project's last guess. Admins change it and "Guess now"; both answer in place. Expects `map_section`.{% endcomment %}
+{% with s=map_section.status %}
+<div id="dependency-map-setting" class="space-y-4">
+  <p class="text-sm opacity-70">An LLM reads each project's repository to guess what it depends on, for the stack map. That costs tokens, so it runs on a schedule, and only for projects whose default branch has a new commit since their last guess. Pushes and new projects wait for the next scheduled time, or for Guess now.</p>
+
+  <form hx-post="{% url 'set_dependency_map' %}" hx-target="#dependency-map-setting" hx-swap="outerHTML" class="space-y-4" data-dependency-map-form>
+    {% csrf_token %}
+    <label class="flex items-center gap-3 cursor-pointer w-fit">
+      <input type="checkbox" name="enabled" value="on" class="toggle toggle-primary toggle-sm" {% if s.enabled %}checked{% endif %}{% if not map_section.is_admin %} disabled{% endif %}>
+      <span class="font-medium">Guess dependencies on a schedule</span>
+    </label>
+
+    <fieldset class="space-y-2"{% if not map_section.is_admin %} disabled{% endif %}>
+      <legend class="text-xs font-semibold opacity-60 mb-1">When</legend>
+      <div class="flex flex-wrap gap-2">
+        {% for preset in map_section.presets %}
+          <label class="flex items-center gap-2 rounded-box border border-base-content/15 px-3 py-1.5 text-sm cursor-pointer{% if map_section.preset == preset.name %} border-primary{% endif %}">
+            <input type="radio" name="preset" value="{{ preset.name }}" class="radio radio-xs radio-primary" {% if map_section.preset == preset.name %}checked{% endif %}>
+            {{ preset.label }}
+          </label>
+        {% endfor %}
+        <label class="flex items-center gap-2 rounded-box border border-base-content/15 px-3 py-1.5 text-sm cursor-pointer{% if map_section.preset == 'custom' %} border-primary{% endif %}">
+          <input type="radio" name="preset" value="custom" class="radio radio-xs radio-primary" {% if map_section.preset == 'custom' %}checked{% endif %}>
+          Custom
+          <input type="text" name="schedule" value="{{ s.schedule }}" class="input input-bordered input-xs w-32 font-mono" aria-label="Custom cron schedule" placeholder="0 3 * * *" spellcheck="false" autocomplete="off">
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <label for="dependency-map-tz" class="text-xs font-semibold opacity-60">Time zone</label>
+        <input id="dependency-map-tz" type="text" name="time_zone" value="{{ s.time_zone }}" list="dependency-map-tz-options" class="input input-bordered input-xs w-52 font-mono" autocomplete="off" spellcheck="false">
+        <datalist id="dependency-map-tz-options" data-tz-options></datalist>
+        <span class="text-xs opacity-60">{{ map_section.schedule_text }}</span>
+      </div>
+    </fieldset>
+
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+      <label for="dependency-map-model" class="text-xs font-semibold opacity-60">Model</label>
+      <select id="dependency-map-model" name="model" class="select select-bordered select-sm max-w-md"{% if not map_section.is_admin %} disabled{% endif %}>
+        {% regroup map_section.model_options by group as groups %}
+        {% if not map_section.model_in_options %}<option value="{{ s.model_key }}" selected>{{ s.model_label }}</option>{% endif %}
+        {% for group in groups %}
+          <optgroup label="{{ group.grouper }}">
+            {% for option in group.list %}<option value="{{ option.key }}"{% if option.key == s.model_key %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+      <span class="text-xs opacity-60">Its tokens count against the model's AI budget, like any AI use.</span>
+    </div>
+
+    {% if map_section.error %}<p class="text-sm text-error" role="alert">{{ map_section.error }}</p>{% endif %}
+    {% if map_section.is_admin %}
+      <button type="submit" class="btn btn-primary btn-sm">Save</button>
+    {% else %}
+      <p class="text-xs opacity-60">Only workspace admins can change this.</p>
+    {% endif %}
+  </form>
+
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-dependency-map-next>
+    {% if s.enabled %}
+      <span>Next: <b>{{ map_section.next_run_text }}</b> <span class="opacity-60">({{ s.time_zone }}{% if s.next_run_at %}; {% local_time s.next_run_at "j M, H:i" %} your time{% endif %})</span></span>
+    {% else %}
+      <span class="badge badge-ghost">Off: nothing guesses</span>
+    {% endif %}
+    {% if s.last_run_at %}<span class="opacity-70">Last scheduled check: {% local_time s.last_run_at "j M, H:i" %}</span>{% endif %}
+    {% if map_section.is_admin %}
+      <form hx-post="{% url 'guess_dependency_map_now' %}" hx-target="#dependency-map-setting" hx-swap="outerHTML" class="inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline btn-xs"{% if not s.enabled %} disabled title="Turn guessing on first"{% else %} title="Guess every project again now, changed or not: one LLM run each"{% endif %}>Guess now</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div data-dependency-map-projects>
+    <h4 class="text-xs font-semibold opacity-60 mb-1">Last guess of each project ({{ map_section.guessed }} of {{ s.projects|length }} guessed)</h4>
+    {% if s.projects %}
+      <table class="table table-xs">
+        <thead><tr><th>Project</th><th>Guessed</th><th>Commit read</th><th class="hidden sm:table-cell">Model</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for g in s.projects %}
+            <tr>
+              <td class="max-w-48 truncate" title="{{ g.project }}">{{ g.project }}</td>
+              <td class="whitespace-nowrap">{% if g.guessed_at %}{% local_time g.guessed_at "j M, H:i" %}{% else %}<span class="opacity-50">never</span>{% endif %}</td>
+              <td class="font-mono">{% if g.commit %}{{ g.commit|slice:":7" }}{% else %}<span class="opacity-50 font-sans">not recorded</span>{% endif %}</td>
+              <td class="hidden sm:table-cell max-w-48 truncate" title="{{ g.model }}">{{ g.model|default:"—" }}</td>
+              <td>{% if g.status == "failed" %}<span class="badge badge-error badge-xs" title="{{ g.error }}">Failed</span>{% elif g.status == "pending" or g.status == "running" %}<span class="badge badge-info badge-xs">{{ g.status_label }}</span>{% else %}<span class="opacity-70">{{ g.status_label }}</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="text-sm opacity-60">No projects with a repository yet.</p>
+    {% endif %}
+  </div>
+  <script>(function(){var l=document.querySelector('#dependency-map-setting [data-tz-options]');if(!l||l.children.length)return;var n=[];try{n=Intl.supportedValuesOf('timeZone')}catch(e){}n.forEach(function(z){var o=document.createElement('option');o.value=z;l.appendChild(o)});})();</script>
+</div>
+{% endwith %}

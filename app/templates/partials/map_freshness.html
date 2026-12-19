@@ -1,0 +1,17 @@
+{% load time_tags %}
+{% comment %}How fresh a dependency map is (MapFreshness): its newest guess, the commit and model it used, and the schedule's next time. Expects `map_freshness`.{% endcomment %}
+<span class="inline-flex flex-wrap items-center gap-x-2 text-xs opacity-70 normal-case tracking-normal font-normal" data-map-freshness>
+  {% if map_freshness.guessed_at %}
+    <span title="{{ map_freshness.project }}">guessed {% local_time map_freshness.guessed_at "j M, H:i" %}</span>
+    {% if map_freshness.commit %}<span>&middot; read <span class="font-mono">{{ map_freshness.commit }}</span></span>{% endif %}
+    {% if map_freshness.model %}<span>&middot; {{ map_freshness.model }}</span>{% endif %}
+  {% else %}
+    <span>never guessed</span>
+  {% endif %}
+  {% if map_freshness.enabled %}
+    {% if map_freshness.next_run_at %}<span>&middot; next {% local_time map_freshness.next_run_at "j M, H:i" %}</span>{% endif %}
+  {% else %}
+    <span>&middot; guessing off</span>
+  {% endif %}
+  <a href="{% url 'tenant_settings' %}#section-dependency-map" class="link link-hover">&middot; schedule</a>
+</span>

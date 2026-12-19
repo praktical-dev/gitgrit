@@ -1,7 +1,7 @@
 """Map-worker trigger and coalescing scenarios, on the REAL Procrastinate schema.
 
-Every way a dependency-map run can be started (domain events, the management
-command) is exercised here against the actual job tables and, where it
+Every way a dependency-map run can be started ("Guess now" and the schedule
+through ``DependencyMapQueue``, the management command) is exercised here against the actual job tables and, where it
 matters, Procrastinate's own worker code. The invariants under test are the
 ones whose violation once produced "zombie" jobs:
 
@@ -30,7 +30,9 @@ from procrastinate.contrib.django import app as procrastinate_app
 from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.job_context import JobContext
 
+from tests.support import head_commit_patch
 from app.application import subscribers
+from app.application.dependency_map import DependencyMapQueue
 from app.application.event_bus import publish
 from app.application.architecture.refresh import InferenceSummary
 from app.domain.events import ProjectAddedToStack, ProjectCreated, RepositoryPushed
@@ -84,19 +86,22 @@ def _retry_events() -> list[int]:
     ]
 
 
-def _ok(project: Project) -> None:
+def _ok(project: Project, **_) -> None:
     """Stand-in for a successful ``infer_and_store``: the real one flips the
     project to OK itself, so the stub must too for the status invariant."""
     Project.objects.filter(pk=project.pk).update(deps_status=Project.DepsStatus.OK, deps_error="")
 
 
-def _boom(project: Project) -> None:
+def _boom(project: Project, **_) -> None:
     raise RuntimeError("provider said no")
 
 
 class _Scenario(CleanProcrastinateTables, TransactionTestCase):
     def setUp(self):
         super().setUp()
+        head = head_commit_patch()  # the job asks the platform for the head: never in tests
+        head.start()
+        self.addCleanup(head.stop)
         subscribers.register()  # idempotent; a test elsewhere may have cleared the bus
         self.tenant = baker.make("app.Tenant")
         self.conn = baker.make("app.PlatformConnection", tenant=self.tenant, platform="github")
@@ -105,6 +110,10 @@ class _Scenario(CleanProcrastinateTables, TransactionTestCase):
 
     def _project(self) -> Project:
         return baker.make("app.Project", tenant=self.tenant, platform_connection=self.conn)
+
+    def _guess(self, project=None):
+        """A forced guess ("Guess now"), as the settings section queues it."""
+        DependencyMapQueue.enqueue((project or self.project).id)
 
     def _event(self, cls=RepositoryPushed, project=None, **extra):
         project = project or self.project
@@ -203,22 +212,22 @@ class _Scenario(CleanProcrastinateTables, TransactionTestCase):
 
 
 class TriggerScenarios(_Scenario):
-    def test_1_project_created_queues_exactly_one_job(self):
-        publish(self._event(ProjectCreated))
+    def test_1_a_guess_queues_exactly_one_job(self):
+        self._guess()
 
         rows = _map_jobs()
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["status"], "todo")
         self.assertEqual(rows[0]["lock"], f"project:{self.project.id}")
         self.assertEqual(rows[0]["queueing_lock"], self.lock)
-        self.assertEqual(rows[0]["args"], {"project_id": str(self.project.id)})
+        self.assertEqual(rows[0]["args"], {"project_id": str(self.project.id), "only_if_changed": False})
         self.project.refresh_from_db()
         self.assertEqual(self.project.deps_status, Project.DepsStatus.PENDING)
 
-    def test_2_two_pushes_with_no_worker_coalesce_and_do_not_poison_the_transaction(self):
+    def test_2_two_guesses_with_no_worker_coalesce_and_do_not_poison_the_transaction(self):
         with transaction.atomic():
-            publish(self._event(ref="refs/heads/main"))
-            publish(self._event(ref="refs/heads/main"))
+            self._guess()
+            self._guess()
             # A write after the swallowed unique violation must still land:
             # the defer runs in a savepoint, so the outer transaction is intact.
             Project.objects.filter(pk=self.project.pk).update(name="renamed-after-events")
@@ -228,10 +237,10 @@ class TriggerScenarios(_Scenario):
         self.assertEqual(self.project.name, "renamed-after-events")
         self.assertEqual(self.project.deps_status, Project.DepsStatus.PENDING)
 
-    def test_3_event_during_a_running_job_queues_a_twin_that_runs_after_success(self):
+    def test_3_guess_during_a_running_job_queues_a_twin_that_runs_after_success(self):
         doing, worker_id = self._doing_job()
 
-        publish(self._event())  # arrives mid-run: allowed, coalesces into ONE todo
+        self._guess()  # arrives mid-run: allowed, coalesces into ONE todo
         twin = _map_jobs("status = 'todo'")
         self.assertEqual(len(twin), 1)
         self.assertIsNone(_next_fetchable_job_id(worker_id), "twin fetchable while lock is held")
@@ -247,9 +256,9 @@ class TriggerScenarios(_Scenario):
         self.assertEqual(_job(twin[0]["id"])["status"], "succeeded")
         self._assert_settled(self.project)
 
-    def test_4_event_during_a_running_job_that_fails_every_attempt(self):
+    def test_4_guess_during_a_running_job_that_fails_every_attempt(self):
         doing, worker_id = self._doing_job()
-        publish(self._event())
+        self._guess()
         twin = _map_jobs("status = 'todo'")[0]["id"]
 
         self._process(doing, worker_id, infer=_boom)
@@ -267,18 +276,16 @@ class TriggerScenarios(_Scenario):
         self.assertEqual(_job(twin)["status"], "succeeded")
         self._assert_settled(self.project)
 
-    def test_5_stack_event_and_management_command_coalesce_to_one_todo(self):
-        stack = baker.make("app.Stack", tenant=self.tenant)
-
-        # Command first, then event: the subscriber swallows AlreadyEnqueued.
+    def test_5_guess_and_management_command_coalesce_to_one_todo(self):
+                # Command first, then event: the subscriber swallows AlreadyEnqueued.
         call_command("refresh_project_deps", str(self.project.id), verbosity=0)
-        publish(self._stack_event(self.project, stack))
+        self._guess(self.project)
         self.assertEqual(_todo_count(self.lock), 1)
 
         # Event first, then command: same single row. The command does not
         # catch AlreadyEnqueued itself (see report) but the queue stays sane.
         other = self._project()
-        publish(self._stack_event(other, stack))
+        self._guess(other)
         with self.assertRaises(AlreadyEnqueued):
             call_command("refresh_project_deps", str(other.id), verbosity=0)
         self.assertEqual(_todo_count(f"deps:{other.id}"), 1)
@@ -294,7 +301,7 @@ class TriggerScenarios(_Scenario):
         self.assertEqual(self.project.deps_status, Project.DepsStatus.FAILED)
         self.assertIn("provider said no", self.project.deps_error)
 
-        def ok_result(project):
+        def ok_result(project, **_):
             _ok(project)
             return InferenceSummary(
                 internal=0, infrastructure=0, providers=0, consumers=0, files_read=1
@@ -308,11 +315,11 @@ class TriggerScenarios(_Scenario):
         self.assertEqual(self.project.deps_status, Project.DepsStatus.OK)
         self.assertEqual(self.project.deps_error, "")
 
-    def test_7_burst_of_events_during_a_running_job_yields_one_todo(self):
+    def test_7_burst_of_guesses_during_a_running_job_yields_one_todo(self):
         doing, worker_id = self._doing_job()
 
         for _ in range(10):
-            publish(self._event())
+            self._guess()
 
         self.assertEqual(_todo_count(self.lock), 1)
         self.assertEqual(_doing_jobs(self.lock), [doing])
@@ -325,15 +332,15 @@ class TriggerScenarios(_Scenario):
 
     def test_8_real_worker_loop_end_to_end_with_a_mid_run_twin(self):
         other = self._project()
-        publish(self._event(ProjectCreated))
-        publish(self._event(ProjectCreated, project=other))
+        self._guess()
+        self._guess(other)
         seen: list[str] = []
 
-        def infer(project):
+        def infer(project, **_):
             # First run for self.project: a push lands while it is executing,
             # deferring a twin that must run after this one finishes.
             if project.pk == self.project.pk and str(project.pk) not in seen:
-                publish(self._event())
+                self._guess()
                 self.assertEqual(_todo_count(self.lock), 1)
             seen.append(str(project.pk))
             _ok(project)
@@ -346,3 +353,25 @@ class TriggerScenarios(_Scenario):
         self.assertEqual(len(rows), 3)
         self.assertEqual({r["status"] for r in rows}, {"succeeded"})
         self._assert_settled(self.project, other)
+
+
+class NoEventTriggers(_Scenario):
+    def test_9_pushes_and_project_events_queue_no_guess(self):
+        stack = baker.make("app.Stack", tenant=self.tenant)
+        publish(self._event(ProjectCreated))
+        publish(self._event(ref="refs/heads/main"))
+        publish(self._stack_event(self.project, stack))
+
+        self.assertEqual(_map_jobs(), [])
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.deps_status, Project.DepsStatus.NONE)
+
+    def test_10_guess_now_upgrades_a_waiting_scheduled_check(self):
+        DependencyMapQueue.enqueue(self.project.id, only_if_changed=True)
+        self.assertEqual(_map_jobs()[0]["args"]["only_if_changed"], True)
+
+        self._guess()
+
+        rows = _map_jobs()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["args"]["only_if_changed"], False)

@@ -10,6 +10,7 @@ from app.application.delivery.rate_limited import RateLimited
 from app.application.delivery.source_unavailable import SourceUnavailable
 from app.application.delivery.token_refused import TokenRefused
 from app.domain.delivery import DeploymentEvent, DeploymentStrategy
+from app.domain.delivery.branch_push import WEBHOOK_PREFIX
 from app.domain.delivery.deployment_frequency import WEEKS
 from app.models import DeliverySettings, Deployment, Project
 
@@ -41,7 +42,7 @@ class DeploymentRefresh:
         except SourceUnavailable as unavailable:
             problems.append(str(unavailable))
             return None
-        self._record(project, events)
+        self.record(project, events)
         return strategy
 
     def _find(
@@ -64,7 +65,16 @@ class DeploymentRefresh:
         fallback = order[-1]
         return fallback, sources.for_strategy(fallback).find(since)
 
-    def _record(self, project: Project, events: list[DeploymentEvent]) -> None:
+    @staticmethod
+    def record(project: Project, events: list[DeploymentEvent]) -> None:
+        """Store deployments, updating those already found. A push a webhook
+        recorded (``push:<sha>``, ``BranchPush``) gives way to the same push
+        found here under the platform's own id, so it never counts twice."""
+        webhook_rows = Deployment.objects.filter(
+            project=project, external_id__startswith=WEBHOOK_PREFIX,
+            sha__in=[e.sha for e in events if not e.external_id.startswith(WEBHOOK_PREFIX)],
+        )
+        webhook_rows.filter(strategy__in={e.strategy.value for e in events}).delete()
         Deployment.objects.bulk_create(
             [
                 Deployment(

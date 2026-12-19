@@ -3,6 +3,7 @@
 from app.application.delivery import DeploymentSources, RepositoryActivity
 from app.domain.models import Platform
 from app.infrastructure.delivery.github_api import GitHubApi
+from app.infrastructure.delivery.github_branch_push import branch_push_from_payload
 from app.infrastructure.delivery.github_deployment_sources import GitHubDeploymentSources
 from app.infrastructure.delivery.github_pull_requests import pull_request_from_payload
 from app.infrastructure.delivery.github_repository_activity import GitHubRepositoryActivity
@@ -28,6 +29,7 @@ def repository_activity_for(project: Project) -> RepositoryActivity:
 
 
 __all__ = [
+    "branch_push_from_payload",
     "GitHubDeploymentSources",
     "GitHubRepositoryActivity",
     "UnsupportedPlatformSources",

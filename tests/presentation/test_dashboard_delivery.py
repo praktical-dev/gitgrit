@@ -51,6 +51,17 @@ class DashboardDeliveryTests(TestCase):
         self.assertContains(response, "Across 2 of 3 Git projects")
         self.assertContains(response, "v2.0.0")
 
+    def test_the_numbers_say_how_old_their_oldest_sync_is_and_mark_stale_ones(self):
+        DeliverySettings.objects.filter(project=self.shop).update(refreshed_at=timezone.now() - timedelta(hours=3))
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(response, "data-delivery-freshness", count=2)  # the tab and the cluster
+        self.assertContains(response, "180 min ago", count=0)
+        self.assertContains(response, "3 h ago (the oldest project's sync)")
+        self.assertContains(response, "possibly stale")
+        self.assertContains(response, "1 project not synced for over 120 min.")
+
 
 class DeliveryChartTests(TestCase):
     def test_bars_fill_the_height_and_the_line_keeps_a_margin(self):

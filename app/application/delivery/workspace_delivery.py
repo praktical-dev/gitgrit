@@ -20,6 +20,8 @@ class WorkspaceDelivery:
     latest: tuple[tuple[Project, DeliverySummary], ...]
     synced: int
     projects: int
+    # Each synced project's last sync, oldest first: how current the sums are.
+    synced_at: tuple[datetime, ...] = ()
 
     @classmethod
     def for_workspace(cls, tenant: Tenant, now: datetime | None = None) -> WorkspaceDelivery:
@@ -40,4 +42,5 @@ class WorkspaceDelivery:
             latest=tuple(deployed[:LATEST]),
             synced=len(synced),
             projects=len(projects),
+            synced_at=tuple(sorted(summary.synced_at for _, summary in synced if summary.synced_at)),
         )

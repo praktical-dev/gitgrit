@@ -17,12 +17,12 @@ class LLMProviderSerializer(serializers.Serializer):
     models = serializers.ListField(child=serializers.CharField(), help_text="Models this key can use.")
     roles = serializers.ListField(child=serializers.ChoiceField(choices=ROLE_NAMES), help_text="Roles that use it.")
     created_at = serializers.DateTimeField()
-
-
-class LLMProviderAddedSerializer(LLMProviderSerializer):
-    note = serializers.CharField(
-        help_text="Why no models were found (the provider's own words), when none were; else empty."
+    models_status = serializers.ChoiceField(
+        choices=["ready", "finding"],
+        help_text="finding: the models the key can use are being looked for; `models` fills in when it is ready.",
     )
+    models_note = serializers.CharField(help_text="Why the last look found no model, in the provider's words.")
+    models_checked_at = serializers.DateTimeField(allow_null=True, help_text="When the models were last looked for.")
 
 
 class LLMProviderCreateSerializer(serializers.Serializer):
@@ -48,8 +48,8 @@ class LLMProviderTestSerializer(serializers.Serializer):
 
 
 class LLMModelsRefreshSerializer(serializers.Serializer):
-    models = serializers.ListField(child=serializers.CharField(), help_text="Models found; the list is kept when none are.")
-    note = serializers.CharField(help_text="Why none were found, when none were.")
+    models_status = serializers.ChoiceField(choices=["finding"])
+    status_url = serializers.CharField(help_text="GET it until `models_status` is ready; `models` then holds what was found.")
 
 
 class LLMRoleSerializer(serializers.Serializer):

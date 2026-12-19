@@ -157,10 +157,13 @@ Project commands act on the repository you're in (in a monorepo, the project who
 | `gitgrit ai budget set <model> --per … --input … --output …` | Set or change a budget (owners and admins); `--low-at 20` warns at 20% left, `--stop-at-limit` holds runs |
 | `gitgrit ai budget remove <model> --per …` | Remove a budget (owners and admins) |
 | `gitgrit llm provider list` | LLM providers and how many models each key can use |
-| `gitgrit llm provider add --type … --key-stdin` | Add a provider; finds the models its key can use (owners and admins) |
+| `gitgrit llm provider add --type … --key-stdin` | Add a provider; waits while GitGrit finds the models its key can use (owners and admins) |
 | `gitgrit llm provider edit` / `remove` / `test` / `refresh <provider>` | Change, remove, check a key, or find its models again |
 | `gitgrit llm role list` | Which provider and model does which work, and whether it has a budget |
 | `gitgrit llm role set <role> <model>` / `clear <role>` | Point a role at a model, or clear it (owners and admins) |
+| **Run times** | |
+| `gitgrit runtimes [--period 24h\|7d\|30d] [--standard …] [--project …] [--ai yes\|no\|unknown]` | The period's standard runs with their wait and run time, then by standard, project and AI or not |
+| `gitgrit dependency-map show \| set [--on\|--off] [--schedule …] [--time-zone …] [--model …] \| guess-now` | When an LLM guesses each project's dependencies again and with which model; guess every project now |
 | `gitgrit api <path>` | Call any endpoint of the [public API](../api/rest.md) |
 
 Standards can be named (`"README Exists"`) or given by id. Add `--json` to any command for the raw API response, and `--help` for all its options.

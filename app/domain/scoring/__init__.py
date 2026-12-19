@@ -36,6 +36,7 @@ importance or attachments later never rescores a commit.
 """
 from app.domain.scoring.attached_standard import AttachedStandard
 from app.domain.scoring.branch_commit_timeline import BranchCommitTimeline
+from app.domain.scoring.check_origin import CheckOrigin
 from app.domain.scoring.check_plan import CheckPlan
 from app.domain.scoring.check_run import CheckRun
 from app.domain.scoring.commit_check_request import CommitCheckRequest
@@ -52,6 +53,7 @@ from app.domain.scoring.standard_run_results_on_commit import StandardRunResults
 from app.domain.scoring.standard_run_status import StandardRunStatus
 
 __all__ = [
+    "CheckOrigin",
     "COMMIT_SCORING_POLICY",
     "AttachedStandard",
     "BranchCommitTimeline",

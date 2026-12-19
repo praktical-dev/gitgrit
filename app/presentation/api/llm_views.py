@@ -24,6 +24,9 @@ def _provider(p: LLMProvider, roles=None) -> dict:
         "models": list(p.available_models or []),
         "roles": sorted(roles),
         "created_at": p.created_at.isoformat(),
+        "models_status": p.models_status,
+        "models_note": p.models_note,
+        "models_checked_at": p.models_checked_at.isoformat() if p.models_checked_at else None,
     }
 
 
@@ -59,21 +62,32 @@ class LLMProvidersView(LLMAPIView):
         tags=["llm"],
         summary="Add a provider (owners and admins)",
         description=(
-            "Finds the models the key can use. A model runs only once it has an AI budget "
+            "Adds the provider and starts finding the models the key can use, in the background: "
+            "it comes back with `models_status: finding` and no models. GET the provider until "
+            "`models_status` is `ready`. A model runs only once it has an AI budget "
             "(`POST ai/budgets/`) and a role points at it."
         ),
         request=ls.LLMProviderCreateSerializer,
-        responses={201: ls.LLMProviderAddedSerializer},
+        responses={201: ls.LLMProviderSerializer},
     )
     def post(self, request, workspace_id):
         self.require_admin()
         data = ls.LLMProviderCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        provider, reason = LLMProviderService.add(self.tenant, **data.validated_data)
-        return Response({**_provider(provider, []), "note": reason}, status=status.HTTP_201_CREATED)
+        provider = LLMProviderService.add(self.tenant, **data.validated_data)
+        return Response(_provider(provider, []), status=status.HTTP_201_CREATED)
 
 
 class LLMProviderView(LLMAPIView):
+    @extend_schema(
+        operation_id="get_llm_provider",
+        tags=["llm"],
+        summary="One provider, with whether its models are still being found",
+        responses={200: ls.LLMProviderSerializer},
+    )
+    def get(self, request, workspace_id, provider_id):
+        return Response(_provider(self._get(provider_id)))
+
     @extend_schema(
         operation_id="update_llm_provider",
         tags=["llm"],
@@ -118,13 +132,21 @@ class LLMModelsRefreshView(LLMAPIView):
         operation_id="refresh_llm_models",
         tags=["llm"],
         summary="Find the models the key can use again (owners and admins)",
+        description=(
+            "Runs in the background: each model gets one tiny call, up to 20 s in all. "
+            "GET `status_url` until `models_status` is `ready`; the list is kept when none are found."
+        ),
         request=None,
-        responses={200: ls.LLMModelsRefreshSerializer},
+        responses={202: ls.LLMModelsRefreshSerializer},
     )
     def post(self, request, workspace_id, provider_id):
+        from django.urls import reverse
+
         self.require_admin()
-        models, reason = LLMProviderService.refresh_models(self._get(provider_id))
-        return Response({"models": models, "note": reason})
+        provider = self._get(provider_id)
+        LLMProviderService.refresh_models(provider)
+        url = reverse("api_llm_provider", kwargs={"workspace_id": workspace_id, "provider_id": provider.pk})
+        return Response({"models_status": provider.models_status, "status_url": url}, status=status.HTTP_202_ACCEPTED)
 
 
 def _roles(tenant) -> list:

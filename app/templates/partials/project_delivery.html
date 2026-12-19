@@ -56,7 +56,7 @@ seconds.{% endcomment %}
           {% endif %}
           <span class="opacity-60 flex items-center gap-1.5">
             {% if settings.refreshing %}<span class="loading loading-spinner loading-xs"></span> Syncing from {{ project.get_platform_display }}…
-            {% elif settings.refreshed_at %}<span data-synced>Synced {{ settings.refreshed_at|ago }} · syncs every {{ sync_minutes }} minutes</span>{% endif %}
+            {% elif settings.refreshed_at %}<span data-synced>Synced {{ settings.refreshed_at|ago }} · {{ freshness.slot_text }}</span>{% if freshness.stale %}<span class="badge badge-warning badge-xs" title="Older than twice the sync interval ({{ freshness.interval_minutes }} min): a sync was missed.">possibly stale</span>{% endif %}{% endif %}
           </span>
           <form hx-post="{% url 'project_delivery_refresh' project.pk %}" hx-target="#project-delivery" hx-swap="outerHTML">
             <button type="submit" class="btn btn-xs btn-ghost border border-base-content/20 font-normal"

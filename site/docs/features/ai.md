@@ -17,7 +17,7 @@ AI is used for two things:
 
 ## Providers and roles
 
-In **Workspace Settings → LLM Providers**, owners and admins add a provider with **Add provider**: pick its type, paste an API key, and GitGrit finds the models the key can use.
+In **Workspace Settings → LLM Providers**, owners and admins add a provider with **Add provider**: pick its type, paste an API key, and GitGrit finds the models the key can use. Finding them takes a few seconds (each model gets one tiny call); the provider's row says *Finding models…* and fills in when it is done.
 
 ![LLM providers, roles and budgets in Workspace Settings](../images/app/settings-llm.jpg){ .gg-shot loading=lazy }
 
@@ -27,7 +27,7 @@ Standards never name a provider. They use a **role**, and each role points at on
 
 | Role | Used for |
 |---|---|
-| **Reasoning** | judgement calls: reading docs, weighing evidence. Also builds the dependency map. |
+| **Reasoning** | judgement calls: reading docs, weighing evidence. Also builds the dependency map, unless you pick another model for it ([when the map is guessed](stacks.md#when-the-map-is-guessed-again)). |
 | **Code** | reading and reviewing source code |
 
 Swap the model behind a role and every standard that uses it follows, with no code change.

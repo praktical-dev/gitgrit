@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView, UpdateView
 from django.utils.dateparse import parse_datetime
 
+from app.presentation.delivery_freshness import DeliveryFreshness
 from app.presentation.project_overview import ProjectOverview, StandardsSummary
 from app.presentation.bulk_edit_answer import BulkEditAnswer
 from app.application.delivery import DeliveryReport, DeliverySyncRequest
@@ -221,6 +222,7 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
             if settings.refreshed_at is None and settings.refresh_requested_at is None:
                 DeliverySyncRequest.send(project)
             delivery = DeliveryReport.for_project(project)
+            context["delivery_freshness"] = DeliveryFreshness.of_project(project, delivery.settings.refreshed_at)
         context["delivery"] = delivery
         context["overview"] = ProjectOverview(project, context, delivery)
         context["standards_summary"] = StandardsSummary(project)

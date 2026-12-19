@@ -1,0 +1,98 @@
+{% comment %}The workspace Run times page's content (runtime_views.workspace_runtimes): swapped in
+place when the period or a filter changes. Expects `page` (WorkspaceRuntimesPage) and `r`
+(WorkspaceRuntimes).{% endcomment %}
+{% load runtime_tags %}
+<div id="runtimes-body" class="space-y-6">
+  <form class="flex flex-wrap items-end gap-3" hx-get="{% url 'workspace_runtimes' %}" hx-target="#runtimes-body" hx-swap="outerHTML" hx-trigger="change">
+    <div role="radiogroup" aria-label="Period" class="join">
+      {% for p in page.periods %}
+        <input type="radio" name="period" value="{{ p.key }}" class="join-item btn btn-sm" aria-label="{{ p.label }}" {% if p.key == r.period.key %}checked{% endif %}>
+      {% endfor %}
+    </div>
+    <label class="form-control">
+      <span class="label-text text-xs">Standard</span>
+      <select name="standard" class="select select-bordered select-sm">
+        <option value="">All standards</option>
+        {% for name in r.standards %}<option value="{{ name }}" {% if name == r.standard %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="form-control">
+      <span class="label-text text-xs">Project</span>
+      <select name="project" class="select select-bordered select-sm">
+        <option value="">All projects</option>
+        {% for pk, name in r.projects %}<option value="{{ pk }}" {% if pk == r.project %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="form-control">
+      <span class="label-text text-xs">AI</span>
+      <select name="ai" class="select select-bordered select-sm">
+        <option value="" {% if not r.ai %}selected{% endif %}>AI or not</option>
+        <option value="yes" {% if r.ai == "yes" %}selected{% endif %}>AI</option>
+        <option value="no" {% if r.ai == "no" %}selected{% endif %}>Not AI</option>
+        <option value="unknown" {% if r.ai == "unknown" %}selected{% endif %}>Not recorded</option>
+      </select>
+    </label>
+  </form>
+
+  <section class="card bg-base-100 shadow-xl">
+    <div class="card-body">
+      <h2 class="card-title text-lg">Runs <span class="badge badge-ghost">{{ r.runs|length }}</span></h2>
+      <p class="text-sm opacity-70">The newest {{ r.recent|length }} of {{ r.runs|length }}, as recorded. Wait is from being queued to its sandbox starting.</p>
+      {# Fits the Settings column: the run's standard, project, commit, AI and status share one cell; peak memory shows from md up. #}
+      <div class="max-h-[28rem] overflow-y-auto">
+        <table class="table table-sm table-pin-rows w-full">
+          <thead><tr><th>Queued</th><th>Run</th><th class="text-right">Wait</th><th class="text-right">Run time</th><th class="text-right hidden md:table-cell">Peak memory</th></tr></thead>
+          <tbody>
+            {% for run in r.recent %}
+              <tr>
+                <td class="whitespace-nowrap tabular-nums align-top">{{ run.queued_at|date:"M j" }}<div class="text-xs opacity-60">{{ run.queued_at|date:"H:i:s" }}</div></td>
+                <td class="min-w-0 align-top">
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span class="font-medium break-words">{{ run.standard }}</span>
+                    {% if run.uses_llm %}<span class="badge badge-secondary badge-xs">AI</span>{% elif run.uses_llm is None %}<span class="badge badge-ghost badge-xs" title="Recorded before AI was">AI not recorded</span>{% endif %}
+                    {% if run.status and run.status != "passed" %}<span class="badge badge-xs {% if run.status == 'failed' %}badge-error{% else %}badge-warning{% endif %}">{{ run.status }}</span>{% endif %}
+                  </div>
+                  <div class="text-xs opacity-60 break-all">{{ run.project }}{% if run.commit %} · <span class="font-mono">{{ run.commit|slice:":7" }}</span>{% endif %}<span class="md:hidden"> · peak {{ run.peak_memory_mb|mb }}</span></div>
+                </td>
+                <td class="text-right tabular-nums align-top whitespace-nowrap">{{ run.wait_seconds|secs }}</td>
+                <td class="text-right tabular-nums align-top whitespace-nowrap">{{ run.runtime_seconds|secs }}</td>
+                <td class="text-right tabular-nums align-top whitespace-nowrap hidden md:table-cell">{{ run.peak_memory_mb|mb }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="opacity-60">No runs match.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card bg-base-100 shadow-xl">
+    <div class="card-body">
+      <h2 class="card-title text-lg">Run time over the period</h2>
+      <div class="stats stats-vertical sm:stats-horizontal bg-base-200 mb-4">
+        <div class="stat py-3"><div class="stat-title">Runs</div><div class="stat-value text-2xl tabular-nums">{{ r.runs|length }}</div></div>
+        <div class="stat py-3"><div class="stat-title">Median run time</div><div class="stat-value text-2xl tabular-nums">{{ r.runtime.median|secs }}</div><div class="stat-desc">90th pct {{ r.runtime.p90|secs }}, longest {{ r.runtime.max|secs }}</div></div>
+        <div class="stat py-3"><div class="stat-title">Total run time</div><div class="stat-value text-2xl tabular-nums">{{ r.runtime.total|secs }}</div></div>
+        <div class="stat py-3"><div class="stat-title">Median wait</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.median|secs }}</div><div class="stat-desc">90th pct {{ r.wait.p90|secs }}, longest {{ r.wait.max|secs }}</div></div>
+        {% with w=r.wait_shares %}<div class="stat py-3"><div class="stat-title">Started within {{ w.quick_seconds|secs }}</div><div class="stat-value text-2xl tabular-nums">{{ w.within_quick|share }}</div><div class="stat-desc">within {{ w.target_seconds|secs }}: {{ w.within_target|share }}</div></div>{% endwith %}
+      </div>
+      {% include "partials/runtimes/time_chart.html" with chart=page.chart label="Run time per span of the period, AI and not" %}
+    </div>
+  </section>
+
+  <div class="grid gap-6 xl:grid-cols-2">
+    <section class="card bg-base-100 shadow-xl"><div class="card-body">
+      <h2 class="card-title text-lg">By standard</h2>
+      {% include "partials/runtimes/group_table.html" with groups=r.by_standard.groups heading="Standard" %}
+    </div></section>
+    <section class="card bg-base-100 shadow-xl"><div class="card-body">
+      <h2 class="card-title text-lg">By project</h2>
+      {% include "partials/runtimes/group_table.html" with groups=r.by_project.groups heading="Project" %}
+    </div></section>
+  </div>
+  <section class="card bg-base-100 shadow-xl"><div class="card-body">
+    <h2 class="card-title text-lg">AI or not</h2>
+    {% include "partials/runtimes/group_table.html" with groups=r.by_ai.groups heading="Runs" %}
+  </div></section>
+</div>

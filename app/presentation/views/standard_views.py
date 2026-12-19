@@ -376,8 +376,12 @@ def run_standard_test(request):
         if llm_roles:
             input_config["llm_roles"] = llm_roles
 
+    # Like a real run: only a standard that asks for the llm gets the roles.
+    from app.domain.sandbox_runs import SandboxInput
+
     runner = SandboxRunner()
-    result = runner.run(code, input_config)
+    result = runner.run(code, SandboxInput.for_standard(input_config, code).config)
+    result.pop("resources", None)
     return JsonResponse(result)
 
 

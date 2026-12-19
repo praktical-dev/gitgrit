@@ -1,0 +1,22 @@
+{% comment %}Runtime groups (domain.runtimes.RuntimeGroup): runs, median, p90, longest and total run
+time per label, biggest total first. Expects `groups` and `heading` (the label column's name).{% endcomment %}
+{% load runtime_tags %}
+<div class="overflow-x-auto">
+  <table class="table table-sm">
+    <thead><tr><th>{{ heading }}</th><th class="text-right">Runs</th><th class="text-right">Median</th><th class="text-right">90th pct</th><th class="text-right">Longest</th><th class="text-right">Total run time</th></tr></thead>
+    <tbody>
+      {% for g in groups %}
+        <tr>
+          <td class="max-w-[18rem] truncate" title="{{ g.label }}">{{ g.label }}</td>
+          <td class="text-right tabular-nums">{{ g.runs }}{% if g.not_recorded %} <span class="opacity-60" title="Runs with no recorded runtime">({{ g.not_recorded }} not recorded)</span>{% endif %}</td>
+          <td class="text-right tabular-nums">{{ g.runtime.median|secs }}</td>
+          <td class="text-right tabular-nums">{{ g.runtime.p90|secs }}</td>
+          <td class="text-right tabular-nums">{{ g.runtime.max|secs }}</td>
+          <td class="text-right tabular-nums">{{ g.runtime.total|secs }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="opacity-60">No runs in this period.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

@@ -8,11 +8,13 @@ Projects list's columns.{% endcomment %}
     <h2 id="delivery-title" class="gg-eyebrow">Delivery &middot; last 13 weeks</h2>
     <span class="text-sm" style="color: var(--gg-text-dim)">
       {% if delivery.synced %}
-        Across {{ delivery.synced }} of {{ delivery.projects }} Git project{{ delivery.projects|pluralize }}{% if delivery.synced < delivery.projects %}; the rest sync within minutes{% endif %}.
+        Across {{ delivery.synced }} of {{ delivery.projects }} Git project{{ delivery.projects|pluralize }}{% if delivery.synced < delivery.projects %}; the rest sync within the hour{% endif %}.
       {% else %}
         No project has synced its delivery yet; it happens within minutes of adding one.
       {% endif %}
     </span>
+    {% if delivery_freshness %}{% include "partials/delivery_freshness.html" with freshness=delivery_freshness what="the oldest project's sync" %}{% endif %}
+    {% if delivery_freshness.stale_projects %}<span class="text-xs text-warning" data-stale-projects>{{ delivery_freshness.stale_projects }} project{{ delivery_freshness.stale_projects|pluralize }} not synced for over {{ delivery_freshness.interval_minutes|add:delivery_freshness.interval_minutes }} min.</span>{% endif %}
   </div>
 
   <div class="grid grid-cols-1 min-[901px]:grid-cols-2 min-[1201px]:grid-cols-3 gap-5">

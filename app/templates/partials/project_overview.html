@@ -20,6 +20,7 @@ projects have no delivery. On a narrow screen the sidebar follows the main colum
           <h2 class="card-title text-base">Delivery</h2>
           <a href="#delivery" class="link link-hover text-primary text-[13px]" data-open-tab="delivery">Delivery details &rarr;</a>
         </div>
+        {% if delivery_freshness %}{% include "partials/delivery_freshness.html" with freshness=delivery_freshness slot=True %}{% endif %}
         {% if not delivery.has_refreshed %}
           <p class="text-sm opacity-60 flex items-center gap-2"><span class="loading loading-spinner loading-xs"></span> Syncing from {{ project.get_platform_display }}…</p>
         {% else %}

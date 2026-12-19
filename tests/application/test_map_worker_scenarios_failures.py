@@ -23,8 +23,9 @@ from procrastinate import worker as worker_module
 from procrastinate.contrib.django import app as procrastinate_app
 from procrastinate.job_context import AbortReason, JobContext
 
+from tests.support import head_commit_patch
 from app import tasks
-from app.application.subscribers import _enqueue_dependency_refresh
+from app.application.dependency_map import DependencyMapQueue
 from app.domain.models import LLMRole, Project
 from tests.application.test_job_zombie_invariants import (
     QUEUE,
@@ -53,6 +54,9 @@ def _rows(queueing_lock: str) -> dict[int, str]:
 class FailureScenarioBase(CleanProcrastinateTables, TransactionTestCase):
     def setUp(self):
         super().setUp()
+        head = head_commit_patch()  # the job asks the platform for the head: never in tests
+        head.start()
+        self.addCleanup(head.stop)
         tenant = baker.make("app.Tenant")
         conn = baker.make("app.PlatformConnection", tenant=tenant, platform="github")
         self.tenant = tenant
@@ -110,7 +114,7 @@ class FailureScenarioBase(CleanProcrastinateTables, TransactionTestCase):
     def _fail_always(self, message="provider said no"):
         calls = []
 
-        def boom(project):
+        def boom(project, **_):
             calls.append(1)
             raise RuntimeError(message)
 
@@ -118,7 +122,7 @@ class FailureScenarioBase(CleanProcrastinateTables, TransactionTestCase):
         return boom
 
     def _succeed(self):
-        def ok(project):
+        def ok(project, **_):
             Project.objects.filter(pk=project.pk).update(deps_status=Project.DepsStatus.OK)
 
         return ok
@@ -154,7 +158,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
         self.assertIn("provider said no", self.project.deps_error)
 
         # A later push enqueues a fresh job, which is immediately fetchable ...
-        _enqueue_dependency_refresh(str(self.project.id))
+        DependencyMapQueue.enqueue(str(self.project.id))
         rows = _rows(self.queueing_lock)
         (fresh,) = [jid for jid, st in rows.items() if st == "todo"]
         self.assertEqual(_next_fetchable_job_id(self.worker_id), fresh)
@@ -169,7 +173,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
         doing = self._insert_doing()
         outcomes = [RuntimeError("blip"), None]
 
-        def flaky(project):
+        def flaky(project, **_):
             outcome = outcomes.pop(0)
             if outcome:
                 raise outcome
@@ -190,7 +194,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
 
         def defer_twin_instead_of_sleeping(seconds):
             if not deferred:
-                _enqueue_dependency_refresh(str(self.project.id))
+                DependencyMapQueue.enqueue(str(self.project.id))
                 deferred.append(1)
 
         self._process(doing, self._fail_always(), sleep=defer_twin_instead_of_sleeping)
@@ -204,12 +208,12 @@ class InJobFailureScenarioTests(FailureScenarioBase):
     def test_4_project_deleted_while_job_is_todo(self):
         # Deferred like a real event, then the project disappears before a
         # worker picks the job up.
-        _enqueue_dependency_refresh(str(self.project.id))
+        DependencyMapQueue.enqueue(str(self.project.id))
         (todo,) = _rows(self.queueing_lock)
         self.project.delete()
         calls = []
 
-        self._process_new_job(todo, lambda p: calls.append(1))
+        self._process_new_job(todo, lambda p, **_: calls.append(1))
 
         self.assertEqual(calls, [], "inference must not run for a vanished project")
         self.assertEqual(_job(todo)["status"], "succeeded")
@@ -219,7 +223,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
         doing = self._insert_doing()
         calls = []
 
-        def delete_then_fail(project):
+        def delete_then_fail(project, **_):
             calls.append(1)
             Project.objects.filter(pk=project.pk).delete()
             raise RuntimeError("repo vanished mid-run")
@@ -245,7 +249,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
         doing = self._insert_doing()
         calls = []
 
-        def aborted(project):
+        def aborted(project, **_):
             calls.append(1)
             raise exceptions.JobAborted()
 
@@ -260,7 +264,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
     def test_6b_job_aborted_by_user_request_ends_aborted(self):
         doing = self._insert_doing()
 
-        def aborted(project):
+        def aborted(project, **_):
             raise exceptions.JobAborted()
 
         self._process(doing, aborted, abort_reason=AbortReason.USER_REQUEST)
@@ -276,7 +280,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
         stays ``running`` until the next event resets it. Display gap only."""
         doing = self._insert_doing()
 
-        def cancelled(project):
+        def cancelled(project, **_):
             raise asyncio.CancelledError()
 
         self._process(doing, cancelled)
@@ -354,7 +358,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
         self.assertIn("ended with status: Success", outcome[0])
         self.assert_invariants(doing)
         self.assertEqual(self.project.deps_status, Project.DepsStatus.FAILED)
-        self.assertIn("No 'reasoning' LLM role configured", self.project.deps_error)
+        self.assertIn("Reasoning role (not set up)", self.project.deps_error)
 
     def test_9_base_exception_escaping_the_task_still_ends_the_job(self):
         """``KeyboardInterrupt`` is not an ``Exception``, so the task's retry
@@ -363,7 +367,7 @@ class InJobFailureScenarioTests(FailureScenarioBase):
         doing = self._insert_doing()
         calls = []
 
-        def interrupt(project):
+        def interrupt(project, **_):
             calls.append(1)
             raise KeyboardInterrupt()
 
