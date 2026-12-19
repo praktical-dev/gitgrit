@@ -4595,6 +4595,31 @@ components:
       - email
       - id
       - username
+    WaitShares:
+      type: object
+      properties:
+        target_seconds:
+          type: number
+          format: double
+          description: The wait nine runs in ten should start within.
+        within_target:
+          type: number
+          format: double
+          nullable: true
+          description: Share of runs (0-1) that started within it.
+        quick_seconds:
+          type: number
+          format: double
+        within_quick:
+          type: number
+          format: double
+          nullable: true
+          description: Share of runs that started within quick_seconds.
+      required:
+      - quick_seconds
+      - target_seconds
+      - within_quick
+      - within_target
     WarningLight:
       type: object
       properties:
@@ -4681,6 +4706,8 @@ components:
           $ref: '#/components/schemas/Spread'
         wait:
           $ref: '#/components/schemas/Spread'
+        wait_shares:
+          $ref: '#/components/schemas/WaitShares'
         by_standard:
           type: array
           items:
@@ -4706,6 +4733,7 @@ components:
       - runtime
       - starts
       - wait
+      - wait_shares
     WorkspaceRuntimesPeriodEnum:
       enum:
       - 24h

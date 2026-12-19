@@ -3,10 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.conf import settings
 from django.utils import timezone
 
 from app.application.runtimes.run_records import RunRecords
-from app.domain.runtimes import HourlyThroughput, RunRecord, RuntimeBreakdown, RuntimePeriod, Spread
+from app.domain.runtimes import WaitShares, HourlyThroughput, RunRecord, RuntimeBreakdown, RuntimePeriod, Spread
 
 # How many of the longest waits are listed.
 LONGEST_WAITS = 10
@@ -37,6 +38,11 @@ class SystemRuntimes:
     @property
     def wait(self) -> Spread:
         return Spread.of(r.wait_seconds for r in self.runs)
+
+    @property
+    def wait_shares(self) -> WaitShares:
+        """Started within the target wait, and within a few seconds."""
+        return WaitShares.of((r.wait_seconds for r in self.runs), settings.RUNTIME_TARGET_WAIT_SECONDS)
 
     @property
     def by_standard(self) -> RuntimeBreakdown:

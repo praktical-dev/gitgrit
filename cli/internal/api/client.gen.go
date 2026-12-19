@@ -1841,6 +1841,20 @@ type UserRef struct {
 	Username string `json:"username"`
 }
 
+// WaitShares defines model for WaitShares.
+type WaitShares struct {
+	QuickSeconds float64 `json:"quick_seconds"`
+
+	// TargetSeconds The wait nine runs in ten should start within.
+	TargetSeconds float64 `json:"target_seconds"`
+
+	// WithinQuick Share of runs that started within quick_seconds.
+	WithinQuick *float64 `json:"within_quick"`
+
+	// WithinTarget Share of runs (0-1) that started within it.
+	WithinTarget *float64 `json:"within_target"`
+}
+
 // WarningLight defines model for WarningLight.
 type WarningLight struct {
 	Count int `json:"count"`
@@ -1904,10 +1918,11 @@ type WorkspaceRuntimes struct {
 	RunCount int `json:"run_count"`
 
 	// Runs Newest first, at most `limit`.
-	Runs    []RuntimeRun `json:"runs"`
-	Runtime Spread       `json:"runtime"`
-	Starts  time.Time    `json:"starts"`
-	Wait    Spread       `json:"wait"`
+	Runs       []RuntimeRun `json:"runs"`
+	Runtime    Spread       `json:"runtime"`
+	Starts     time.Time    `json:"starts"`
+	Wait       Spread       `json:"wait"`
+	WaitShares WaitShares   `json:"wait_shares"`
 }
 
 // WorkspaceRuntimesPeriodEnum * `24h` - 24h

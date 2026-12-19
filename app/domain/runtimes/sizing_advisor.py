@@ -7,6 +7,7 @@ from app.domain.runtimes.queue_replay import ReplayResult
 from app.domain.runtimes.run_record import RunRecord
 from app.domain.runtimes.sizing_hint import SizingHint
 from app.domain.runtimes.spread import Spread
+from app.domain.runtimes.wait_shares import WaitShares
 
 # The rules on what held runs back look at the minutes when runs were waiting
 # in line: a host that is busy while nobody waits is doing its job.
@@ -39,13 +40,15 @@ LIMIT_HEADROOM = 2.0
 LIMIT_STEP_MB = 32
 
 
-def _pct(share: float) -> str:
-    return f"{round(100 * share)}%"
+def _pct(share: float | None) -> str:
+    return "not recorded" if share is None else f"{round(100 * share)}%"
 
 
 def _seconds(value: float | None) -> str:
     if value is None:
         return "not recorded"
+    if value == int(value):
+        return f"{int(value)} s"
     return f"{value:.0f} s" if value >= 10 else f"{value:.1f} s"
 
 
@@ -226,10 +229,13 @@ class SizingAdvisor:
         if waits.count == 0:
             return None
         target = self.target_wait_seconds
+        shares = WaitShares.of((r.wait_seconds for r in self.runs), target)
         evidence = [
             ("Runs with a recorded wait", str(waits.count)),
             ("Wait, median / 90th percentile / longest",
              f"{_seconds(waits.median)} / {_seconds(waits.p90)} / {_seconds(waits.max)}"),
+            (f"Started within {_seconds(target)} / within {_seconds(shares.quick_seconds)}",
+             f"{_pct(shares.within_target)} / {_pct(shares.within_quick)}"),
         ]
         if waits.p90 <= target:
             return SizingHint(
@@ -242,7 +248,8 @@ class SizingAdvisor:
         if meeting:
             best = min(meeting, key=lambda r: (r.config.slots * r.config.budget_mb, r.config.slots))
             evidence.append((f"Replayed with {best.config.label} (estimate)",
-                             f"90th percentile wait {_seconds(best.wait.p90)}"))
+                             f"90th percentile wait {_seconds(best.wait.p90)}, "
+                             f"{_pct(best.shares.within_quick)} within {_seconds(best.shares.quick_seconds)}"))
             detail = (
                 f"Nine runs in ten should start within {_seconds(target)}, and they did not. "
                 f"Replaying the period's runs, the smallest configuration tried that meets it "

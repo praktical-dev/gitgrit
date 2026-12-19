@@ -7,6 +7,7 @@ from app.domain.runtimes.queue_config import QueueConfig
 from app.domain.runtimes.replay_result import ReplayResult
 from app.domain.runtimes.replay_run import ReplayRun
 from app.domain.runtimes.spread import Spread
+from app.domain.runtimes.wait_shares import WaitShares
 from app.domain.sandbox_runs.sandbox_memory_budget import SandboxMemoryBudget
 
 
@@ -55,5 +56,4 @@ class QueueReplay:
 
     def result(self, runs: list[ReplayRun], target_seconds: float) -> ReplayResult:
         waits = self.waits(runs)
-        within = sum(1 for w in waits if w <= target_seconds) / len(waits) if waits else None
-        return ReplayResult(config=self.config, wait=Spread.of(waits), share_within_target=within)
+        return ReplayResult(config=self.config, wait=Spread.of(waits), shares=WaitShares.of(waits, target_seconds))

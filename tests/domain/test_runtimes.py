@@ -108,6 +108,7 @@ class QueueReplayTests(SimpleTestCase):
         result = QueueReplay(QueueConfig(1, 1024)).result(runs, target_seconds=60)
         assert result.wait.max == 90
         assert result.share_within_target == 0.75
+        assert result.shares.within_quick == 0.25  # only the first started at once
         assert not result.meets(60)
 
 
@@ -173,6 +174,11 @@ class SizingAdvisorTests(SimpleTestCase):
     def test_waits_within_target(self):
         hints = self.advise(runs=[run(wait=5)] * 10)
         assert self.titles(hints) == ["Waits are within 60 s"]
+
+    def test_the_wait_rule_shows_the_share_within_the_target_and_within_5_s(self):
+        hints = self.advise(runs=[run(wait=2)] * 6 + [run(wait=8)] * 2 + [run(wait=40)] * 2, target=10)
+        hint = next(h for h in hints if h.title.startswith("Waits are"))
+        assert ("Started within 10 s / within 5 s", "80% / 60%") in hint.evidence
 
     def test_waits_over_target_name_the_smallest_replayed_config_that_meets_it(self):
         runs = [ReplayRun(0, 30, 128)] * 8

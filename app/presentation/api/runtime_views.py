@@ -81,6 +81,7 @@ class WorkspaceRuntimesView(WorkspaceAPIView):
             "run_count": len(r.runs),
             "runtime": _spread(r.runtime),
             "wait": _spread(r.wait),
+            "wait_shares": asdict(r.wait_shares),
             "by_standard": [_group(g) for g in r.by_standard.groups],
             "by_project": [_group(g) for g in r.by_project.groups],
             "by_ai": [_group(g) for g in r.by_ai.groups],

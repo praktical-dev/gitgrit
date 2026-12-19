@@ -57,6 +57,8 @@ class TestRuntimes(PublicAPITestCase):
         assert [r["standard"] for r in body["runs"]] == ["Changelog Explains Changes"]
         assert body["filters"] == {"ai": "yes"}
         assert body["runtime"]["median"] == 30.0
+        assert body["wait_shares"]["within_target"] == 1.0  # waited 10 s, the default target
+        assert body["wait_shares"]["within_quick"] == 0.0
 
     def test_bad_parameters_are_400(self):
         for params in ({"period": "1y"}, {"ai": "maybe"}, {"limit": "lots"}):

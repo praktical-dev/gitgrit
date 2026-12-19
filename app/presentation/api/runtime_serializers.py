@@ -13,6 +13,13 @@ class SpreadSerializer(serializers.Serializer):
     total = serializers.FloatField()
 
 
+class WaitSharesSerializer(serializers.Serializer):
+    target_seconds = serializers.FloatField(help_text="The wait nine runs in ten should start within.")
+    within_target = serializers.FloatField(allow_null=True, help_text="Share of runs (0-1) that started within it.")
+    quick_seconds = serializers.FloatField()
+    within_quick = serializers.FloatField(allow_null=True, help_text="Share of runs that started within quick_seconds.")
+
+
 class RuntimeGroupSerializer(serializers.Serializer):
     label = serializers.CharField()
     runs = serializers.IntegerField()
@@ -46,6 +53,7 @@ class WorkspaceRuntimesSerializer(serializers.Serializer):
     run_count = serializers.IntegerField(help_text="All runs that match, beyond `limit` too.")
     runtime = SpreadSerializer()
     wait = SpreadSerializer()
+    wait_shares = WaitSharesSerializer()
     by_standard = RuntimeGroupSerializer(many=True, help_text="Most total run time first.")
     by_project = RuntimeGroupSerializer(many=True)
     by_ai = RuntimeGroupSerializer(many=True, help_text="AI, Not AI and Not recorded.")

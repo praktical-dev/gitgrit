@@ -28,6 +28,9 @@ Expects `section` (AdminRuntimesSection) and `r` (SystemRuntimes).{% endcomment 
       <div class="stat py-3"><div class="stat-title">Median wait</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.median|secs }}</div></div>
       <div class="stat py-3"><div class="stat-title">90th percentile</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.p90|secs }}</div></div>
       <div class="stat py-3"><div class="stat-title">Longest</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.max|secs }}</div><div class="stat-desc">{{ r.wait.count }} runs recorded a wait, {{ r.not_recorded }} did not</div></div>
+      {% with w=r.wait_shares %}
+      <div class="stat py-3"><div class="stat-title">Started within {{ w.target_seconds|secs }}</div><div class="stat-value text-2xl tabular-nums">{{ w.within_target|share }}</div><div class="stat-desc">within {{ w.quick_seconds|secs }}: {{ w.within_quick|share }}</div></div>
+      {% endwith %}
     </div>
     {% include "partials/runtimes/time_chart.html" with chart=section.wait_chart label="Median and longest wait of runs queued in each span" %}
     <details class="mt-3">

@@ -71,6 +71,7 @@ place when the period or a filter changes. Expects `page` (WorkspaceRuntimesPage
         <div class="stat py-3"><div class="stat-title">Median run time</div><div class="stat-value text-2xl tabular-nums">{{ r.runtime.median|secs }}</div><div class="stat-desc">90th pct {{ r.runtime.p90|secs }}, longest {{ r.runtime.max|secs }}</div></div>
         <div class="stat py-3"><div class="stat-title">Total run time</div><div class="stat-value text-2xl tabular-nums">{{ r.runtime.total|secs }}</div></div>
         <div class="stat py-3"><div class="stat-title">Median wait</div><div class="stat-value text-2xl tabular-nums">{{ r.wait.median|secs }}</div><div class="stat-desc">90th pct {{ r.wait.p90|secs }}, longest {{ r.wait.max|secs }}</div></div>
+        {% with w=r.wait_shares %}<div class="stat py-3"><div class="stat-title">Started within {{ w.quick_seconds|secs }}</div><div class="stat-value text-2xl tabular-nums">{{ w.within_quick|share }}</div><div class="stat-desc">within {{ w.target_seconds|secs }}: {{ w.within_target|share }}</div></div>{% endwith %}
       </div>
       {% include "partials/runtimes/time_chart.html" with chart=page.chart label="Run time per span of the period, AI and not" %}
     </div>

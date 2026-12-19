@@ -67,7 +67,7 @@ host's size. Swapped in place by the period tabs. Expects `section` (HostSizingS
               <td class="text-center tabular-nums {% if meets %}bg-success/20{% else %}bg-warning/10{% endif %}">
                 <div class="font-semibold">{{ result.wait.p90|secs }}</div>
                 <div class="text-[11px] opacity-70">median {{ result.wait.median|secs }} · longest {{ result.wait.max|secs }}</div>
-                <div class="text-[10px] {% if meets %}text-success{% else %}opacity-60{% endif %}">{% if meets %}meets the target · {% endif %}{{ result.share_within_target|share }} within it</div>
+                <div class="text-[10px] {% if meets %}text-success{% else %}opacity-60{% endif %}">{% if meets %}meets the target · {% endif %}{{ result.shares.within_target|share }} within {{ result.shares.target_seconds|secs }} · {{ result.shares.within_quick|share }} within {{ result.shares.quick_seconds|secs }}</div>
               </td>
             {% endfor %}
           </tr>

@@ -494,8 +494,8 @@ SANDBOX = {
 # How long the worker host's minute samples (``HostSample``) are kept.
 HOST_SAMPLE_RETENTION_DAYS = int(os.environ.get("HOST_SAMPLE_RETENTION_DAYS", "30"))
 # The wait in line the runtime dashboards hold runs to: nine runs in ten should
-# start within it.
-RUNTIME_TARGET_WAIT_SECONDS = int(os.environ.get("RUNTIME_TARGET_WAIT_SECONDS", "60"))
+# start within it. Runs should start as soon as they can, so it is short.
+RUNTIME_TARGET_WAIT_SECONDS = int(os.environ.get("RUNTIME_TARGET_WAIT_SECONDS", "10"))
 
 # A standard run still RUNNING after this long is presumed lost (worker down or
 # restarted mid-run): it stops counting as "in flight" and the periodic sweep
