@@ -123,11 +123,18 @@ def install_worker_heartbeat(argv: list[str] | None = None) -> bool:
     original = real.run_worker_async
 
     async def run_worker_async(**worker_kwargs: Any) -> Any:
+        from app.infrastructure.runtimes.host_sampler import HostSampler
+
         heartbeat = WorkerHeartbeat(asyncio.get_running_loop())
         heartbeat.start()
+        # The minute samples behind the admin runtime dashboard; like the
+        # heartbeat, a thread that takes no job slot.
+        sampler = HostSampler(worker_kwargs.get("concurrency", 1))
+        sampler.start()
         try:
             return await original(**worker_kwargs)
         finally:
+            sampler.stop()
             heartbeat.stop()
 
     real.run_worker_async = run_worker_async  # type: ignore[method-assign]
