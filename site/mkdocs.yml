@@ -84,6 +84,7 @@ nav:
     - Standard Versioning: features/versioning.md
     - Compliance Badges: features/badges.md
     - Usage: features/usage.md
+    - Run Times: features/runtimes.md
   - API:
     - REST API & Tokens: api/rest.md
     - ProjectContext (Standards): api/project-context.md

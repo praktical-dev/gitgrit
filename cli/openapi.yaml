@@ -1455,6 +1455,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProjectNotFound'
           description: ''
+  /api/v1/workspaces/{workspace_id}/runtimes/:
+    get:
+      operationId: get_runtimes
+      description: 'The period''s standard runs, newest first, then their run time
+        and wait (median, 90th percentile, longest, total) overall, by standard, by
+        project, and AI or not. A run is AI when its standard''s `evaluate` takes
+        `llm`. Runs from before these numbers were kept have nulls: not recorded,
+        never guessed.'
+      summary: How long the workspace's standards take to run, and wait in line
+      parameters:
+      - in: query
+        name: ai
+        schema:
+          type: string
+          enum:
+          - 'no'
+          - unknown
+          - 'yes'
+        description: Only AI runs, only the others, or only those not recorded.
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: Most runs to list (default 50, at most 500).
+      - in: query
+        name: period
+        schema:
+          type: string
+          enum:
+          - 24h
+          - 30d
+          - 7d
+        description: The last 24 hours, 7 days (default) or 30 days.
+      - in: query
+        name: project
+        schema:
+          type: string
+        description: Only this project, by id.
+      - in: query
+        name: standard
+        schema:
+          type: string
+        description: Only this standard, by name.
+      - in: path
+        name: workspace_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - runtimes
+      security:
+      - bearerAuth: []
+      - oauth2:
+        - read
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceRuntimes'
+          description: ''
   /api/v1/workspaces/{workspace_id}/stacks/:
     get:
       operationId: list_stacks
@@ -3870,6 +3932,92 @@ components:
       - message
       - projects
       - queued
+    RuntimeGroup:
+      type: object
+      properties:
+        label:
+          type: string
+        runs:
+          type: integer
+        runtime:
+          allOf:
+          - $ref: '#/components/schemas/Spread'
+          description: Run time in seconds.
+        wait:
+          allOf:
+          - $ref: '#/components/schemas/Spread'
+          description: 'Time in line in seconds: from queued to its sandbox starting.'
+        not_recorded:
+          type: integer
+          description: Runs from before run times were recorded.
+      required:
+      - label
+      - not_recorded
+      - runs
+      - runtime
+      - wait
+    RuntimeRun:
+      type: object
+      properties:
+        id:
+          type: string
+        queued_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        standard:
+          type: string
+        project:
+          type: string
+        project_id:
+          type: string
+        commit:
+          type: string
+          description: Empty when the run had no commit check.
+        status:
+          type: string
+        uses_llm:
+          type: boolean
+          nullable: true
+          description: 'Whether the standard asks for an LLM; null: not recorded.'
+        wait_seconds:
+          type: number
+          format: double
+          nullable: true
+        runtime_seconds:
+          type: number
+          format: double
+          nullable: true
+        memory_limit_mb:
+          type: integer
+          nullable: true
+        peak_memory_mb:
+          type: number
+          format: double
+          nullable: true
+          description: Measured inside the sandbox.
+        cpu_seconds:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - commit
+      - cpu_seconds
+      - id
+      - memory_limit_mb
+      - peak_memory_mb
+      - project
+      - project_id
+      - queued_at
+      - runtime_seconds
+      - standard
+      - started_at
+      - status
+      - uses_llm
+      - wait_seconds
     ScoreDisplay:
       type: object
       description: A score as the app shows it, so API clients can show it the same
@@ -3910,6 +4058,35 @@ components:
       - branch
       - committed_at
       - sha
+    Spread:
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Runs that recorded this number.
+        median:
+          type: number
+          format: double
+          nullable: true
+          description: Seconds; null when no run recorded it.
+        p90:
+          type: number
+          format: double
+          nullable: true
+          description: '90th percentile, nearest rank: a value that occurred.'
+        max:
+          type: number
+          format: double
+          nullable: true
+        total:
+          type: number
+          format: double
+      required:
+      - count
+      - max
+      - median
+      - p90
+      - total
     StackCreateRequest:
       type: object
       properties:
@@ -4479,6 +4656,66 @@ components:
       - id
       - name
       - role
+    WorkspaceRuntimes:
+      type: object
+      properties:
+        period:
+          $ref: '#/components/schemas/WorkspaceRuntimesPeriodEnum'
+        starts:
+          type: string
+          format: date-time
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+          description: The filters applied; empty means all.
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeRun'
+          description: Newest first, at most `limit`.
+        run_count:
+          type: integer
+          description: All runs that match, beyond `limit` too.
+        runtime:
+          $ref: '#/components/schemas/Spread'
+        wait:
+          $ref: '#/components/schemas/Spread'
+        by_standard:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeGroup'
+          description: Most total run time first.
+        by_project:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeGroup'
+        by_ai:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeGroup'
+          description: AI, Not AI and Not recorded.
+      required:
+      - by_ai
+      - by_project
+      - by_standard
+      - filters
+      - period
+      - run_count
+      - runs
+      - runtime
+      - starts
+      - wait
+    WorkspaceRuntimesPeriodEnum:
+      enum:
+      - 24h
+      - 7d
+      - 30d
+      type: string
+      description: |-
+        * `24h` - 24h
+        * `7d` - 7d
+        * `30d` - 30d
   securitySchemes:
     bearerAuth:
       type: http

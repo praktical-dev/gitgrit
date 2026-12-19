@@ -398,6 +398,27 @@ func (e WebhookEnum) Valid() bool {
 	}
 }
 
+// Defines values for WorkspaceRuntimesPeriodEnum.
+const (
+	WorkspaceRuntimesPeriodEnumN24h WorkspaceRuntimesPeriodEnum = "24h"
+	WorkspaceRuntimesPeriodEnumN30d WorkspaceRuntimesPeriodEnum = "30d"
+	WorkspaceRuntimesPeriodEnumN7d  WorkspaceRuntimesPeriodEnum = "7d"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceRuntimesPeriodEnum enum.
+func (e WorkspaceRuntimesPeriodEnum) Valid() bool {
+	switch e {
+	case WorkspaceRuntimesPeriodEnumN24h:
+		return true
+	case WorkspaceRuntimesPeriodEnumN30d:
+		return true
+	case WorkspaceRuntimesPeriodEnumN7d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetAiUsageParamsPeriod.
 const (
 	GetAiUsageParamsPeriodDay   GetAiUsageParamsPeriod = "day"
@@ -449,6 +470,48 @@ func (e SetLlmRoleParamsRole) Valid() bool {
 	case Code:
 		return true
 	case Reasoning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRuntimesParamsAi.
+const (
+	No      GetRuntimesParamsAi = "no"
+	Unknown GetRuntimesParamsAi = "unknown"
+	Yes     GetRuntimesParamsAi = "yes"
+)
+
+// Valid indicates whether the value is a known member of the GetRuntimesParamsAi enum.
+func (e GetRuntimesParamsAi) Valid() bool {
+	switch e {
+	case No:
+		return true
+	case Unknown:
+		return true
+	case Yes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRuntimesParamsPeriod.
+const (
+	GetRuntimesParamsPeriodN24h GetRuntimesParamsPeriod = "24h"
+	GetRuntimesParamsPeriodN30d GetRuntimesParamsPeriod = "30d"
+	GetRuntimesParamsPeriodN7d  GetRuntimesParamsPeriod = "7d"
+)
+
+// Valid indicates whether the value is a known member of the GetRuntimesParamsPeriod enum.
+func (e GetRuntimesParamsPeriod) Valid() bool {
+	switch e {
+	case GetRuntimesParamsPeriodN24h:
+		return true
+	case GetRuntimesParamsPeriodN30d:
+		return true
+	case GetRuntimesParamsPeriodN7d:
 		return true
 	default:
 		return false
@@ -1465,6 +1528,44 @@ type RunsSummary struct {
 	Queued         int    `json:"queued"`
 }
 
+// RuntimeGroup defines model for RuntimeGroup.
+type RuntimeGroup struct {
+	Label string `json:"label"`
+
+	// NotRecorded Runs from before run times were recorded.
+	NotRecorded int `json:"not_recorded"`
+	Runs        int `json:"runs"`
+
+	// Runtime Run time in seconds.
+	Runtime Spread `json:"runtime"`
+
+	// Wait Time in line in seconds: from queued to its sandbox starting.
+	Wait Spread `json:"wait"`
+}
+
+// RuntimeRun defines model for RuntimeRun.
+type RuntimeRun struct {
+	// Commit Empty when the run had no commit check.
+	Commit        string   `json:"commit"`
+	CpuSeconds    *float64 `json:"cpu_seconds"`
+	Id            string   `json:"id"`
+	MemoryLimitMb *int     `json:"memory_limit_mb"`
+
+	// PeakMemoryMb Measured inside the sandbox.
+	PeakMemoryMb   *float64   `json:"peak_memory_mb"`
+	Project        string     `json:"project"`
+	ProjectId      string     `json:"project_id"`
+	QueuedAt       time.Time  `json:"queued_at"`
+	RuntimeSeconds *float64   `json:"runtime_seconds"`
+	Standard       string     `json:"standard"`
+	StartedAt      *time.Time `json:"started_at"`
+	Status         string     `json:"status"`
+
+	// UsesLlm Whether the standard asks for an LLM; null: not recorded.
+	UsesLlm     *bool    `json:"uses_llm"`
+	WaitSeconds *float64 `json:"wait_seconds"`
+}
+
 // ScoreDisplay A score as the app shows it, so API clients can show it the same way.
 type ScoreDisplay struct {
 	// Spoken The same in words, e.g. "Score 82 out of 100".
@@ -1487,6 +1588,20 @@ type ScoredCommitRef struct {
 	Branch      string     `json:"branch"`
 	CommittedAt *time.Time `json:"committed_at"`
 	Sha         string     `json:"sha"`
+}
+
+// Spread defines model for Spread.
+type Spread struct {
+	// Count Runs that recorded this number.
+	Count int      `json:"count"`
+	Max   *float64 `json:"max"`
+
+	// Median Seconds; null when no run recorded it.
+	Median *float64 `json:"median"`
+
+	// P90 90th percentile, nearest rank: a value that occurred.
+	P90   *float64 `json:"p90"`
+	Total float64  `json:"total"`
 }
 
 // StackCreateRequest defines model for StackCreateRequest.
@@ -1768,6 +1883,38 @@ type Workspace struct {
 	Role *string `json:"role"`
 }
 
+// WorkspaceRuntimes defines model for WorkspaceRuntimes.
+type WorkspaceRuntimes struct {
+	// ByAi AI, Not AI and Not recorded.
+	ByAi      []RuntimeGroup `json:"by_ai"`
+	ByProject []RuntimeGroup `json:"by_project"`
+
+	// ByStandard Most total run time first.
+	ByStandard []RuntimeGroup `json:"by_standard"`
+
+	// Filters The filters applied; empty means all.
+	Filters map[string]string `json:"filters"`
+
+	// Period * `24h` - 24h
+	// * `7d` - 7d
+	// * `30d` - 30d
+	Period WorkspaceRuntimesPeriodEnum `json:"period"`
+
+	// RunCount All runs that match, beyond `limit` too.
+	RunCount int `json:"run_count"`
+
+	// Runs Newest first, at most `limit`.
+	Runs    []RuntimeRun `json:"runs"`
+	Runtime Spread       `json:"runtime"`
+	Starts  time.Time    `json:"starts"`
+	Wait    Spread       `json:"wait"`
+}
+
+// WorkspaceRuntimesPeriodEnum * `24h` - 24h
+// * `7d` - 7d
+// * `30d` - 30d
+type WorkspaceRuntimesPeriodEnum string
+
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
 
@@ -1817,6 +1964,30 @@ type GetProjectCommitParams struct {
 type GetProjectHealthParams struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty"`
 }
+
+// GetRuntimesParams defines parameters for GetRuntimes.
+type GetRuntimesParams struct {
+	// Ai Only AI runs, only the others, or only those not recorded.
+	Ai *GetRuntimesParamsAi `form:"ai,omitempty" json:"ai,omitempty"`
+
+	// Limit Most runs to list (default 50, at most 500).
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Period The last 24 hours, 7 days (default) or 30 days.
+	Period *GetRuntimesParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+
+	// Project Only this project, by id.
+	Project *string `form:"project,omitempty" json:"project,omitempty"`
+
+	// Standard Only this standard, by name.
+	Standard *string `form:"standard,omitempty" json:"standard,omitempty"`
+}
+
+// GetRuntimesParamsAi defines parameters for GetRuntimes.
+type GetRuntimesParamsAi string
+
+// GetRuntimesParamsPeriod defines parameters for GetRuntimes.
+type GetRuntimesParamsPeriod string
 
 // CreateAiBudgetJSONRequestBody defines body for CreateAiBudget for application/json ContentType.
 type CreateAiBudgetJSONRequestBody = BudgetCreateRequest
@@ -2154,6 +2325,9 @@ type ClientInterface interface {
 
 	// GetProjectStatus request
 	GetProjectStatus(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRuntimes request
+	GetRuntimes(ctx context.Context, workspaceId openapi_types.UUID, params *GetRuntimesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListStacks request
 	ListStacks(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2842,6 +3016,18 @@ func (c *Client) SetProjectStandardImportance(ctx context.Context, workspaceId o
 
 func (c *Client) GetProjectStatus(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProjectStatusRequest(c.Server, workspaceId, projectId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetRuntimes(ctx context.Context, workspaceId openapi_types.UUID, params *GetRuntimesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRuntimesRequest(c.Server, workspaceId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5090,6 +5276,115 @@ func NewGetProjectStatusRequest(server string, workspaceId openapi_types.UUID, p
 	return req, nil
 }
 
+// NewGetRuntimesRequest generates requests for GetRuntimes
+func NewGetRuntimesRequest(server string, workspaceId openapi_types.UUID, params *GetRuntimesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace_id", workspaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/workspaces/%s/runtimes/", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Ai != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ai", *params.Ai, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Period != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "period", *params.Period, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Project != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project", *params.Project, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Standard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "standard", *params.Standard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListStacksRequest generates requests for ListStacks
 func NewListStacksRequest(server string, workspaceId openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -5986,6 +6281,9 @@ type ClientWithResponsesInterface interface {
 
 	// GetProjectStatusWithResponse request
 	GetProjectStatusWithResponse(ctx context.Context, workspaceId openapi_types.UUID, projectId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetProjectStatusResponse, error)
+
+	// GetRuntimesWithResponse request
+	GetRuntimesWithResponse(ctx context.Context, workspaceId openapi_types.UUID, params *GetRuntimesParams, reqEditors ...RequestEditorFn) (*GetRuntimesResponse, error)
 
 	// ListStacksWithResponse request
 	ListStacksWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListStacksResponse, error)
@@ -7306,6 +7604,36 @@ func (r GetProjectStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetRuntimesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WorkspaceRuntimes
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRuntimesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRuntimesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRuntimesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListStacksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -8247,6 +8575,15 @@ func (c *ClientWithResponses) GetProjectStatusWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetProjectStatusResponse(rsp)
+}
+
+// GetRuntimesWithResponse request returning *GetRuntimesResponse
+func (c *ClientWithResponses) GetRuntimesWithResponse(ctx context.Context, workspaceId openapi_types.UUID, params *GetRuntimesParams, reqEditors ...RequestEditorFn) (*GetRuntimesResponse, error) {
+	rsp, err := c.GetRuntimes(ctx, workspaceId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRuntimesResponse(rsp)
 }
 
 // ListStacksWithResponse request returning *ListStacksResponse
@@ -9497,6 +9834,32 @@ func ParseGetProjectStatusResponse(rsp *http.Response) (*GetProjectStatusRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ProjectStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRuntimesResponse parses an HTTP response from a GetRuntimesWithResponse call
+func ParseGetRuntimesResponse(rsp *http.Response) (*GetRuntimesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRuntimesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkspaceRuntimes
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

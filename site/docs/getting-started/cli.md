@@ -161,6 +161,8 @@ Project commands act on the repository you're in (in a monorepo, the project who
 | `gitgrit llm provider edit` / `remove` / `test` / `refresh <provider>` | Change, remove, check a key, or find its models again |
 | `gitgrit llm role list` | Which provider and model does which work, and whether it has a budget |
 | `gitgrit llm role set <role> <model>` / `clear <role>` | Point a role at a model, or clear it (owners and admins) |
+| **Run times** | |
+| `gitgrit runtimes [--period 24h\|7d\|30d] [--standard …] [--project …] [--ai yes\|no\|unknown]` | The period's standard runs with their wait and run time, then by standard, project and AI or not |
 | `gitgrit api <path>` | Call any endpoint of the [public API](../api/rest.md) |
 
 Standards can be named (`"README Exists"`) or given by id. Add `--json` to any command for the raw API response, and `--help` for all its options.

@@ -28,6 +28,7 @@ gitgrit check --wait                    # check the branch's latest commit; exit
 gitgrit standard list
 gitgrit overview                        # the dashboard: health, warning lights, what needs you
 gitgrit ai usage --period week          # tokens per provider and model
+gitgrit runtimes --period 30d           # how long standards run and wait, by standard/project/AI
 gitgrit ai budget set claude-haiku-4-5 --per month --input 20M --output 2M
 gitgrit api workspaces/{workspace}/projects/   # anything else in /api/v1
 ```
