@@ -12,8 +12,20 @@ workers on two machines, and each machine's minute samples to go with them:
   128 MB;
 - day 8: demo-worker-b joins on a second machine with the same settings;
 - day 3: demo-worker-b stops reporting (offline);
+- from day 10 each machine runs two workers: the core one (standards and
+  notifications) and a background one (the graph queue: dependency-map
+  guesses at 03:00, delivery syncs at each project's minute of the hour,
+  usage snapshots). Before, the one worker served every queue, and a
+  dependency guess sometimes held its only slot while runs waited. Each
+  minute sample records the jobs in its worker's slots;
 - four days ago, a burst of pushes in the afternoon while both machines ran
   out of CPU credits: steal climbs, runs slow down and the queue grows.
+
+Each workspace also gets a dependency-map setting (Northwind daily at
+03:00 Madrid time on the reasoning role, Acme weekly on the code role,
+Tidewater off) with each project's last guess, and delivery "last synced"
+times at each project's slot of the hour, one of them hours old (possibly
+stale).
 
 Waits, and which worker ran each run, are what a first-in-first-out queue
 through each period's machines gives those arrivals
@@ -70,12 +82,21 @@ PLAIN_CODE = "def evaluate(project):\n    return {'passed': True, 'score': 100, 
 AI_CODE = "def evaluate(project, llm):\n    return {'passed': True, 'score': 100, 'message': 'ok'}\n"
 
 QUEUES = ["graph", "standards", "notifications"]
+CORE_QUEUES = ["standards", "notifications"]
 OLD_SETTINGS = {"concurrency": 1, "runs_per_job": 1, "memory_budget_mb": 1024,
                 "plain": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240},
                 "ai": {"memory_mb": 512, "cpus": 0.5, "timeout_seconds": 240},
                 "runtime": "runsc", "queues": QUEUES, "vcpus": 2, "host_memory_mb": 1905, "version": "v0.26.0"}
-NEW_SETTINGS = {**OLD_SETTINGS, "concurrency": 2, "runs_per_job": 4,
+NEW_SETTINGS = {**OLD_SETTINGS, "concurrency": 2, "runs_per_job": 4, "queues": CORE_QUEUES,
                 "plain": {"memory_mb": 128, "cpus": 0.5, "timeout_seconds": 30}, "version": "v0.27.0"}
+BACKGROUND_SETTINGS = {**NEW_SETTINGS, "concurrency": 1, "runs_per_job": 1, "queues": ["graph"]}
+# Dependency map per workspace: (on, schedule, time zone, model key).
+MAP_SETTINGS = {
+    "Northwind Labs": (True, "0 3 * * *", "Europe/Madrid", "role:reasoning"),
+    "Acme Payments": (True, "0 3 * * 1", "America/New_York", "role:code"),
+    "Tidewater Health": (False, "0 3 * * *", "UTC", "role:reasoning"),
+}
+STALE_PROJECT = "fraud-scoring"  # its last delivery sync is hours old
 WORKER_PREFIX = "demo-worker-"
 
 
@@ -103,12 +124,14 @@ class Command(BaseCommand):
         now = timezone.now().replace(second=0, microsecond=0)
         user = self.demo_user()
         projects = self.workspaces(user)
+        self.dependency_maps(user, now)
+        self.deliveries(now, [p for p, _ in projects])
         self.segments = self.workers(now)
         runs = self.runs(rng, now, projects)
         samples = self.samples(rng, now, runs)
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {len(runs)} runs in {len(projects)} projects of {len(WORKSPACES)} workspaces, "
-            f"two workers, and {samples} host samples. Demo user: {DEMO_USER} (superuser, no password)."
+            f"core and background workers, dependency-map and delivery-sync times, and {samples} host samples. Demo user: {DEMO_USER} (superuser, no password)."
         ))
         if session:
             self.stdout.write(f"sessionid={self.session_for(user)}")
@@ -163,6 +186,35 @@ class Command(BaseCommand):
                 projects.append((project, standards))
         return projects
 
+    def dependency_maps(self, user, now):
+        from app.application.dependency_map import DependencyMapSettings
+
+        rng = random.Random(11)
+        for tenant in Tenant.objects.filter(slug__startswith=SLUG_PREFIX):
+            enabled, schedule, time_zone, model = MAP_SETTINGS[tenant.name]
+            DependencyMapSettings.change(tenant, by=user, enabled=enabled, schedule=schedule,
+                                         time_zone=time_zone, model=model, now=now)
+            label = {"role:reasoning": "Reasoning role", "role:code": "Code role"}[model]
+            for project in Project.objects.filter(tenant=tenant):
+                guessed = now - timedelta(hours=rng.randint(5, 30), minutes=rng.randint(0, 59))
+                Project.objects.filter(pk=project.pk).update(
+                    deps_status=Project.DepsStatus.OK, deps_analyzed_at=guessed,
+                    deps_commit_sha=f"{rng.getrandbits(160):040x}", deps_model=label,
+                )
+
+    def deliveries(self, now, projects):
+        """Each project last synced at its latest slot of the hour; one
+        hours ago, so it shows as possibly stale."""
+        from app.application.delivery import DeliverySyncSchedule
+        from app.domain.models import DeliverySettings
+
+        policy = DeliverySyncSchedule.policy()
+        for project in projects:
+            synced = policy.slot_moment(project.pk, now)
+            if project.name.endswith(STALE_PROJECT):
+                synced = now - timedelta(hours=4, minutes=12)
+            DeliverySettings.objects.update_or_create(project=project, defaults={"refreshed_at": synced})
+
     def workers(self, now):
         """The demo workers, and the stretches of the period with the
         machines (worker, replay config) that took runs in each."""
@@ -178,6 +230,11 @@ class Command(BaseCommand):
         a_old = worker("a", "a", now - timedelta(days=31), new_from, OLD_SETTINGS, stopped=new_from)
         a_new = worker("a", "a", new_from + timedelta(minutes=1), now, NEW_SETTINGS)
         b = worker("b", "b", b_from, b_until, NEW_SETTINGS)
+        # Each machine's background worker, beside its core one.
+        self.background = [
+            worker("a", "a", new_from + timedelta(minutes=1), now, BACKGROUND_SETTINGS),
+            worker("b", "b", b_from, b_until, BACKGROUND_SETTINGS),
+        ]
 
         def machine(w):
             return (w, QueueConfig(w.settings["concurrency"] * w.settings["runs_per_job"], w.settings["memory_budget_mb"]))
@@ -285,7 +342,15 @@ class Command(BaseCommand):
         start = now - timedelta(days=30)
         minutes = int((now - start).total_seconds() // 60)
         workers = {w.pk: w for _, _, machines in self.segments for w, _ in machines}
+        workers.update({w.pk: w for w in self.background})
         machines = sorted({w.machine for w in workers.values()})
+        from app.application.delivery import DeliverySyncSchedule
+
+        policy = DeliverySyncSchedule.policy()
+        sync_minutes = {}
+        for project in Project.objects.filter(tenant__slug__startswith=SLUG_PREFIX):
+            minute = policy.slot(project.pk)
+            sync_minutes[minute] = sync_minutes.get(minute, 0) + 1
         # Per machine: sandboxes and their memory at the start of each minute,
         # and the run-seconds spent in it; the queue is everyone's.
         running = {m: [0] * minutes for m in machines}
@@ -332,6 +397,7 @@ class Command(BaseCommand):
                     steal = rng.uniform(0, 4)
                 used = round((880 if machine.endswith("a") else 760) + 0.35 * in_use[machine][m] + rng.uniform(-30, 30))
                 samples.append(HostSample(
+                    jobs=self.jobs(rng, worker, at, running[machine][m], waiting[m], sync_minutes),
                     taken_at=at, host=worker.hostname, machine=machine, worker=worker,
                     cpu_busy_pct=round(max(0.0, busy), 1), cpu_steal_pct=round(steal, 1),
                     memory_total_mb=1905, memory_available_mb=max(60, 1905 - used),
@@ -342,6 +408,28 @@ class Command(BaseCommand):
                 ))
         HostSample.objects.bulk_create(samples, batch_size=5000)
         return len(samples)
+
+    @staticmethod
+    def jobs(rng, worker, at, running: int, waiting: int, sync_minutes: dict) -> list[dict]:
+        """The jobs in the worker's slots that minute, as its sampler records them."""
+        config = worker.settings
+        queues = config["queues"]
+        if queues == ["graph"]:
+            if at.hour == 2 and at.minute < 25 and rng.random() < 0.8:  # 03:00 Madrid
+                return [{"task": "infer_project_dependencies", "queue": "graph"}]
+            if at.minute in sync_minutes and rng.random() < 0.9:
+                return [{"task": "sync_delivery", "queue": "graph"}]
+            if at.minute == 0 and rng.random() < 0.5:
+                return [{"task": "snapshot_workspace_usage", "queue": "graph"}]
+            return []
+        slots = config["concurrency"]
+        jobs = [{"task": "run_standards", "queue": "standards"}] * min(slots, math.ceil(running / config["runs_per_job"]))
+        if "graph" in queues and rng.random() < (0.35 if waiting else 0.05):
+            # The one worker of old served every queue: a dependency guess took its slot.
+            jobs = jobs[: slots - 1] + [{"task": "infer_project_dependencies", "queue": "graph"}]
+        elif rng.random() < (0.25 if waiting else 0.03):
+            jobs = jobs[: slots - 1] + [{"task": "deliver_notification", "queue": "notifications"}]
+        return jobs
 
     @staticmethod
     def poisson(rng, mean: float) -> int:
