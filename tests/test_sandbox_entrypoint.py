@@ -67,6 +67,11 @@ class SandboxEntrypointLogTests(SimpleTestCase):
         self.assertTrue(all(e["level"] == "info" for e in result["logs"]))
         self.assertEqual(set(result["logs"][0]), {"level", "message", "ts"})
 
+    def test_the_run_reports_its_peak_memory_and_cpu_time(self):
+        result = _run_main(self.entrypoint, "def evaluate(project):\n    return {'passed': True, 'score': 100}\n")
+        self.assertGreater(result["resources"]["peak_memory_kb"], 0)
+        self.assertGreaterEqual(result["resources"]["cpu_ms"], 0)
+
     def test_author_log_entries_are_interleaved(self):
         result = _run_main(
             self.entrypoint,

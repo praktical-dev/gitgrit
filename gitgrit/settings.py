@@ -481,7 +481,21 @@ SANDBOX = {
         if ns.strip()
     ] or ["8.8.8.8", "8.8.4.4"],
     "CA_BUNDLE_HOST_PATH": _custom_ca_path,
+    # How much sandbox memory (the runs' memory limits added up) the worker
+    # may commit at once: a run starts only when its limit fits
+    # (``sandbox_runs.SandboxMemoryBudget``). Sized for the 2 GB host: eight
+    # plain runs, or two AI runs, at a time.
+    "MEMORY_BUDGET": os.environ.get("SANDBOX_MEMORY_BUDGET", "1g"),
+    # How many of one job's standards run at once (a job is one project's
+    # runs), within the memory budget. 1 runs them one after another.
+    "RUNS_PER_JOB": int(os.environ.get("SANDBOX_RUNS_PER_JOB", "4")),
 }
+
+# How long the worker host's minute samples (``HostSample``) are kept.
+HOST_SAMPLE_RETENTION_DAYS = int(os.environ.get("HOST_SAMPLE_RETENTION_DAYS", "30"))
+# The wait in line the runtime dashboards hold runs to: nine runs in ten should
+# start within it.
+RUNTIME_TARGET_WAIT_SECONDS = int(os.environ.get("RUNTIME_TARGET_WAIT_SECONDS", "60"))
 
 # A standard run still RUNNING after this long is presumed lost (worker down or
 # restarted mid-run): it stops counting as "in flight" and the periodic sweep

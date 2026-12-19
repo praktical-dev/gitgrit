@@ -175,8 +175,11 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     """
     # Imported lazily so task registration doesn't pull in Django models at
     # import time (the worker imports this module early).
+    from django.conf import settings
+
     from app.application.commit_checks import pin_head_commits
     from app.application.event_bus import publish
+    from app.application.run_pool import RunPool
     from app.application.scoring import score_checks
     from app.application.standard_engine import StandardEngine
     from app.domain.events import StandardRunFinished
@@ -240,6 +243,7 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     try:
         pin_head_commits(project, executions)
         input_config = engine.build_input_config(project)
+        to_run = []
         for execution in executions:
             if execution.status != StandardExecution.Status.RUNNING:
                 continue  # already finished by an earlier attempt
@@ -250,7 +254,12 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
                     "standard no longer exists",
                 )
                 continue
-            engine.run_execution(execution, input_config)
+            to_run.append(execution)
+        # Several at once, each waiting for its memory limit to fit in the
+        # worker's sandbox budget (``RunPool``, ``SandboxMemoryGate``).
+        RunPool(settings.SANDBOX["RUNS_PER_JOB"]).run(
+            to_run, lambda execution: engine.run_execution(execution, input_config)
+        )
     except Exception as exc:
         logger.exception("run_standards failed for project %s", project_id)
         message = str(exc)[:2000]

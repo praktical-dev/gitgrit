@@ -1764,6 +1764,21 @@ class StandardExecution(models.Model):
     # How long the sandbox took on this run (wall time). Empty for runs that
     # never reached the sandbox and for runs from before it was measured.
     duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    # When its sandbox started: queued at ``created_at``, so the gap is the
+    # time it waited in line (for a worker, then for sandbox memory). Empty
+    # for runs that never reached the sandbox and runs from before it was
+    # recorded.
+    started_at = models.DateTimeField(null=True, blank=True)
+    # Whether the run used AI: its standard's ``evaluate`` takes ``llm``
+    # (``sandbox_runs.SandboxInput``). Empty for runs from before it was
+    # recorded.
+    uses_llm = models.BooleanField(null=True, blank=True)
+    # The memory limit its sandbox ran under, and what the standard's process
+    # inside it peaked at and spent in CPU time (measured inside the sandbox;
+    # the sandbox's own overhead is not in them). Empty when not recorded.
+    memory_limit_mb = models.PositiveIntegerField(null=True, blank=True)
+    peak_memory_kb = models.PositiveIntegerField(null=True, blank=True)
+    cpu_ms = models.PositiveIntegerField(null=True, blank=True)
     triggered_by = models.CharField(max_length=255, blank=True, default="")
     triggered_by_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1813,6 +1828,8 @@ class StandardExecution(models.Model):
                 fields=["standard", "-created_at"],
                 name="idx_standardexec_standard_date",
             ),
+            # The runtime dashboards read a period of runs across workspaces.
+            models.Index(fields=["-created_at"], name="idx_standardexec_date"),
         ]
 
     def __str__(self):
@@ -2572,3 +2589,38 @@ class DeliveryLog(models.Model):
 
     def __str__(self):
         return f"{self.notification_id} on {self.channel}: {self.status}"
+
+
+class HostSample(models.Model):
+    """One minute of the worker host, sampled by the worker
+    (``app.infrastructure.runtimes.HostSampler``): CPU (with steal), memory,
+    the sandboxes running and their memory against the budget, the queue, and
+    the configuration in force. Kept ``HOST_SAMPLE_RETENTION_DAYS`` days.
+    Empty values were not readable on that host."""
+
+    id = models.BigAutoField(primary_key=True)
+    taken_at = models.DateTimeField(db_index=True)
+    host = models.CharField(max_length=255, blank=True, default="")
+    cpu_busy_pct = models.FloatField(null=True, blank=True)
+    cpu_steal_pct = models.FloatField(null=True, blank=True)
+    memory_total_mb = models.PositiveIntegerField(null=True, blank=True)
+    memory_available_mb = models.PositiveIntegerField(null=True, blank=True)
+    sandboxes_running = models.PositiveIntegerField(default=0)
+    sandbox_memory_in_use_mb = models.PositiveIntegerField(default=0)
+    sandbox_memory_budget_mb = models.PositiveIntegerField(default=0)
+    # The most sandboxes the configuration allows at once (worker slots ×
+    # runs per job, and what the memory budget fits of plain runs).
+    most_sandboxes = models.PositiveIntegerField(null=True, blank=True)
+    queue_waiting = models.PositiveIntegerField(default=0)
+    oldest_waiting_seconds = models.PositiveIntegerField(null=True, blank=True)
+    # The configuration in force when sampled (worker concurrency, budget,
+    # limits, vCPUs, host memory), so a change shows on the charts.
+    config = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "host_samples"
+        ordering = ["-taken_at"]
+
+    def __str__(self):
+        return f"{self.host} at {self.taken_at:%Y-%m-%d %H:%M}"
+

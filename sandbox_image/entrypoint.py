@@ -150,7 +150,25 @@ def main():
     logger.info(f"run finished: {_status_word(result)}")
     if isinstance(result, dict):
         result.setdefault("logs", logger.entries)
+        result["resources"] = _resources()
     print(json.dumps(result))
+
+
+def _resources():
+    """What this run's process peaked at in memory and spent in CPU time,
+    measured from inside the sandbox (the sandbox's own overhead is not in
+    it). Linux reports ``ru_maxrss`` in kilobytes."""
+    try:
+        import resource
+
+        own = resource.getrusage(resource.RUSAGE_SELF)
+        children = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return {
+            "peak_memory_kb": int(max(own.ru_maxrss, children.ru_maxrss)),
+            "cpu_ms": int(1000 * (own.ru_utime + own.ru_stime + children.ru_utime + children.ru_stime)),
+        }
+    except Exception:
+        return {}
 
 
 if __name__ == "__main__":
