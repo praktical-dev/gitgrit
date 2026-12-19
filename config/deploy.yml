@@ -84,13 +84,13 @@ servers:
   # budget like the core worker's do.
   #
   # Memory: capped at 384 MB so a runaway map guess cannot take memory from
-  # the core worker's sandboxes. A worker with LiteLLM loaded measures about
-  # 240 MB at rest; the rest is headroom for one repository snapshot and the
-  # model's answer (measured locally). On the 2 GB box (core about 250 MB on staging, about
-  # 300 MB free) the cap is a ceiling, not a reservation: watch the
-  # background row of the admin Host & sizing dashboard after the first
-  # deploy. If the kernel kills it, the core worker's sweep recovers the job
-  # and it runs again.
+  # the core worker's sandboxes. It is the only process that loads the LLM
+  # client (litellm, about 140 MB), and it loads it at startup on purpose
+  # (app/worker_heartbeat.py preload_llm_client): its memory is steady from
+  # the first minute (about 240 MB on staging), and the cap budgets the
+  # peak of one map guess or model probe on top. Web and the core worker
+  # never load it (tests/test_llm_import_footprint.py). If the kernel kills
+  # it, the core worker's sweep recovers the job and it runs again.
   background:
     hosts:
       - <SERVER_IP>

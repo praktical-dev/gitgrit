@@ -91,6 +91,30 @@ def is_worker_command(argv: list[str] | None = None) -> bool:
     return args[index + 1 : index + 2] == ["worker"]
 
 
+# The queues whose jobs call a model: their worker loads the LLM client up
+# front (see ``preload_llm_client``).
+LLM_QUEUES = frozenset({"graph"})
+
+
+def preload_llm_client(queues) -> bool:
+    """Load the LLM client (litellm, through ``llm_agent``) when this worker
+    serves a queue whose jobs call a model: the background worker. On
+    purpose, at startup: its memory is then steady from the first minute,
+    so the cap budgets its peak, not a jump at its first map guess. The
+    core worker serves no such queue and never loads it (guarded by
+    tests/test_llm_import_footprint.py). Returns whether it loaded it."""
+    queues = set(queues or ())
+    if queues and not queues & LLM_QUEUES:
+        return False
+    import importlib
+    import time
+
+    started = time.monotonic()
+    importlib.import_module("app.infrastructure.llm_agent")
+    logger.info("loaded the LLM client in %.1f s", time.monotonic() - started)
+    return True
+
+
 def install_worker_heartbeat(argv: list[str] | None = None) -> bool:
     """Wrap ``run_worker_async`` so the worker process heartbeats.
 
@@ -131,6 +155,10 @@ def install_worker_heartbeat(argv: list[str] | None = None) -> bool:
         heartbeat = WorkerHeartbeat(asyncio.get_running_loop())
         heartbeat.start()
         concurrency = worker_kwargs.get("concurrency", 1)
+        try:
+            preload_llm_client(worker_kwargs.get("queues") or ())
+        except Exception:
+            logger.exception("worker could not load the LLM client; its jobs will load it")
         # The worker reports itself and its settings to the web app, and
         # samples its host each minute for the admin runtime dashboards; like
         # the heartbeat, a thread that takes no job slot. A failure here is
