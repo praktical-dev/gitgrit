@@ -11,7 +11,7 @@ from app.application.cockpit import Cockpit, HealthTrend
 from app.application.delivery import WorkspaceDelivery
 from app.domain.ai_usage import BudgetPeriod
 from app.domain.dependency_map import MapGuessingOff
-from app.application.dependency_agent import refresh_workspace_map
+from app.application.dependency_map import DependencyMapGuessing
 from app.application.project_health_counts import ProjectHealthCounts
 from app.domain.models import PlatformConnection, Standard, Project, Stack
 from app.presentation.ai_usage_section import AIUsageSection
@@ -117,7 +117,7 @@ def refresh_map(request):
         return redirect("dashboard")
 
     try:
-        queued = refresh_workspace_map(tenant)
+        queued = DependencyMapGuessing.guess_now(tenant)
     except MapGuessingOff as exc:
         messages.error(request, str(exc))
         return redirect("dashboard")

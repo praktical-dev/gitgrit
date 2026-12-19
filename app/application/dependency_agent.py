@@ -1,9 +1,11 @@
 """Entry point for dependency inference: wires the production adapters into
 the ``RefreshProjectTopology`` use case.
 
-Kept as the one name the task, the management command and the subscribers
-call (``infer_and_store``), so the composition root is the only place that
-knows which snapshot and which inference are in use. Pass ``inference`` /
+Kept as the one name the task and the management commands call
+(``infer_and_store``), so the composition root is the only place that knows
+which snapshot and which inference are in use. Only the background worker
+imports it: it loads the LLM client. Queueing a guess from the web goes
+through ``DependencyMapGuessing`` and never comes here. Pass ``inference`` /
 ``snapshot`` to run against a fixture or a local checkout instead.
 """
 from __future__ import annotations
@@ -15,7 +17,6 @@ from app.application.architecture.refresh import InferenceSummary, RefreshProjec
 from app.application.standard_engine import resolve_llm_roles
 from app.domain.models import Project
 from app.application.dependency_map import (
-    DependencyMapGuessing,
     DependencyMapQueue,
     DependencyMapSettings,
     MapModel,
@@ -44,19 +45,6 @@ def llm_inference_for(tenant) -> LLMTopologyInference:
             "under Workspace Settings → LLM Providers, or pick another under Dependency map."
         )
     return LLMTopologyInference(cfg)
-
-
-def refresh_workspace_map(tenant) -> int:
-    """Guess every project in the workspace again now, from its default
-    branch ("Guess now"). Raises ``MapGuessingOff`` when guessing is off.
-    Returns how many projects were queued."""
-    return DependencyMapGuessing.guess_now(tenant)
-
-
-def refresh_stack_map(stack) -> int:
-    """Guess every project in the stack again now. Raises ``MapGuessingOff``
-    when guessing is off. Returns how many projects were queued."""
-    return DependencyMapGuessing.guess_now(stack.tenant, stack.projects.all())
 
 
 def refresh_projects_map(projects) -> int:

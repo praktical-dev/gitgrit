@@ -11,7 +11,7 @@ from django.views.generic import CreateView, DetailView, ListView
 from app.application import stack_service
 from app.application.stack_health import StackHealth
 from app.domain.dependency_map import MapGuessingOff
-from app.application.dependency_agent import refresh_stack_map
+from app.application.dependency_map import DependencyMapGuessing
 from app.domain.models import Project, Stack
 from app.presentation.map_freshness import MapFreshness
 from app.presentation.smart_table import StackRow
@@ -104,7 +104,7 @@ def refresh_stack(request, pk):
         raise PermissionDenied
     stack = get_object_or_404(Stack, pk=pk, tenant=request.tenant)
     try:
-        queued = refresh_stack_map(stack)
+        queued = DependencyMapGuessing.guess_now(stack.tenant, stack.projects.all())
     except MapGuessingOff as exc:
         messages.error(request, str(exc))
         return redirect("stack_detail", pk=pk)

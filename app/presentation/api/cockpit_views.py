@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from app.application.ai_usage import AIUsageReport, BudgetableModelsQuery, BudgetError, BudgetService, BudgetWatch
 from app.application.cockpit import Cockpit, HealthTrend
 from app.application import stack_service
-from app.application.dependency_agent import refresh_stack_map
+from app.application.dependency_map import DependencyMapGuessing
 from app.domain.dependency_map import MapGuessingOff
 from app.application.project_health_counts import ProjectHealthCounts
 from app.application.stack_health import StackHealth
@@ -466,7 +466,8 @@ class StackRefreshView(WorkspaceAPIView):
         if self.actor is None or not self.actor.is_superuser:
             raise exceptions.PermissionDenied("Only superusers can refresh a map: it costs one LLM run per project.")
         try:
-            queued = refresh_stack_map(_stack(self.tenant, stack_id))
+            stack = _stack(self.tenant, stack_id)
+            queued = DependencyMapGuessing.guess_now(stack.tenant, stack.projects.all())
         except MapGuessingOff as exc:
             raise exceptions.PermissionDenied(str(exc)) from None
         return Response({"queued": queued}, status=status.HTTP_202_ACCEPTED)
