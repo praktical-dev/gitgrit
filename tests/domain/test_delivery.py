@@ -471,3 +471,30 @@ class DoraBandsTests(SimpleTestCase):
         self.assertEqual(DoraBands.deploy_rate(0.5), DoraTier.MEDIUM)
         self.assertEqual(DoraBands.deploy_rate(2), DoraTier.HIGH)
         self.assertEqual(DoraBands.deploy_rate(3), DoraTier.ELITE)
+
+
+class BranchPushTests(SimpleTestCase):
+    """When a webhook's push to the default branch is a deployment
+    (``BranchPush``)."""
+
+    def push(self, branch="main"):
+        from app.domain.delivery import BranchPush
+
+        return BranchPush(branch=branch, sha="b" * 40, pushed_at=datetime(2026, 12, 1, tzinfo=timezone.utc))
+
+    def test_a_default_branch_push_is_one_when_the_project_counts_those_pushes(self):
+        assert self.push().is_deployment(DeploymentStrategy.DEFAULT_BRANCH, "", "main")
+
+    def test_a_detecting_project_counts_it_only_when_the_default_branch_was_what_it_found(self):
+        assert self.push().is_deployment(DeploymentStrategy.AUTO, DeploymentStrategy.DEFAULT_BRANCH, "main")
+        assert not self.push().is_deployment(DeploymentStrategy.AUTO, DeploymentStrategy.RELEASE_TAGS, "main")
+        assert not self.push().is_deployment(DeploymentStrategy.AUTO, "", "main")
+
+    def test_other_branches_and_strategies_are_not(self):
+        assert not self.push("feature/x").is_deployment(DeploymentStrategy.DEFAULT_BRANCH, "", "main")
+        assert not self.push().is_deployment(DeploymentStrategy.DEPLOY_BRANCH, "", "main")
+        assert not self.push().is_deployment(DeploymentStrategy.DEFAULT_BRANCH, "", "")
+
+    def test_it_is_keyed_by_its_commit(self):
+        event = self.push().as_deployment()
+        assert (event.external_id, event.strategy, event.ref) == ("push:" + "b" * 40, DeploymentStrategy.DEFAULT_BRANCH, "main")
