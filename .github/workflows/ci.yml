@@ -148,3 +148,15 @@ jobs:
           uv run --project site mkdocs build -f site/mkdocs.yml -d build
           node --test --test-concurrency=1 site/tests/*.test.mjs
 
+  # GitGrit checks this pull request's commit against our standards; a failing
+  # Required standard (or no score) fails CI. publish.yml checks pushes.
+  gitgrit:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.fork != true  # forks get no secrets
+    steps:
+      - run: curl -fsSL https://gitgrit.dev/install.sh | sh
+      - run: ~/.local/bin/gitgrit check --project "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --wait
+        env:
+          GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
