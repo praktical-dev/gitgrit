@@ -7,6 +7,7 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- `/.well-known/security.txt` (RFC 9116) says where to report a security problem; `GITGRIT_SECURITY_CONTACTS` sets the contacts on a self-hosted installation
 - CI: GitGrit checks every commit; nothing is published, deployed or released when it fails ([#262](https://github.com/praktical-dev/gitgrit/pull/262))
 
 ## [0.30.0] - 2026-12-19

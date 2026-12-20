@@ -304,6 +304,15 @@ GITGRIT_SETUP_TOKEN = os.environ.get("GITGRIT_SETUP_TOKEN", "")
 # Off only in tests, where most cases start from an empty user table.
 FIRST_RUN_SETUP_ENABLED = True
 
+# Where to report a security problem, served at /.well-known/security.txt
+# (RFC 9116): one mailto: or https: address per entry, separated by spaces.
+# Defaults to the GitGrit project's own contacts (SECURITY.md); a self-hosted
+# installation can point it at its operators instead.
+GITGRIT_SECURITY_CONTACTS = os.environ.get(
+    "GITGRIT_SECURITY_CONTACTS",
+    "https://github.com/praktical-dev/gitgrit/security/advisories/new mailto:kfir@praktical.dev",
+).split()
+
 # Outgoing email. GITGRIT_EMAIL_BACKEND picks how it leaves:
 #   ses     — the Amazon SES API (django-ses), authenticated by the host's AWS
 #             credentials (an EC2 instance role in our deployments), so there
