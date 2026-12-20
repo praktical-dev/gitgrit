@@ -18,7 +18,23 @@ permissions:
   packages: write
 
 jobs:
+  # GitGrit checks this commit against our standards first: a failing Required
+  # standard (or no score) publishes, deploys and releases nothing. A tag's
+  # commit was checked on main. Started by hand (workflow_dispatch) skips it:
+  # the way to ship when GitGrit itself is down.
+  gitgrit:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsSL https://gitgrit.dev/install.sh | sh
+      - run: ~/.local/bin/gitgrit check --project "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --wait
+        env:
+          GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+          BRANCH: ${{ (github.ref_type == 'tag' && github.event.repository.default_branch) || github.ref_name }}
+          SHA: ${{ github.sha }}
+
   detect:
+    needs: gitgrit
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
@@ -54,7 +70,7 @@ jobs:
           echo "App changed: $APP, Docs changed: $DOCS, CLI changed: $CLI"
 
   publish:
-    needs: detect
+    needs: [gitgrit, detect]
     # A tag always publishes. `detect` only looks at the tip commit's diff,
     # which is the right gate for a push to main — don't rebuild the app for a
     # docs-only change — but wrong for a tag: a tag releases the whole tree, not
@@ -62,7 +78,7 @@ jobs:
     # was never built and production was never deployed, while the docs and the
     # air-gap bundle shipped as if it had been.
     if: >-
-      always() && (
+      always() && (needs.gitgrit.result == 'success' || github.event_name == 'workflow_dispatch') && (
         github.ref_type == 'tag'
         || needs.detect.outputs.app == 'true'
         || github.event_name != 'push'
@@ -156,8 +172,8 @@ jobs:
           category: trivy-app-image
 
   deploy:
-    needs: [detect, publish]
-    if: always() && needs.publish.result == 'success'
+    needs: [gitgrit, detect, publish]
+    if: always() && (needs.gitgrit.result == 'success' || github.event_name == 'workflow_dispatch') && needs.publish.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger deploy
@@ -180,8 +196,8 @@ jobs:
   # Production docs ship only on a tag push (see deploy-docs-production
   # below), keeping the docs release cadence aligned with the app's.
   deploy-docs-staging:
-    needs: detect
-    if: always() && needs.detect.outputs.docs == 'true' && github.ref == 'refs/heads/main'
+    needs: [gitgrit, detect]
+    if: always() && needs.gitgrit.result == 'success' && needs.detect.outputs.docs == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Trigger docs deploy (staging)
@@ -227,6 +243,7 @@ jobs:
   # CI and a local build, so a regression that breaks the bundle is caught
   # by the same code that operators rely on.
   airgap-bundle:
+    needs: gitgrit
     if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     steps:
@@ -309,8 +326,8 @@ jobs:
   # prerelease (version vX.Y.Z-edge.<sha>). Its tag doesn't match v*, so it
   # never triggers this workflow, and as a prerelease it is never "latest".
   cli-edge:
-    needs: detect
-    if: always() && needs.detect.outputs.cli == 'true' && github.ref == 'refs/heads/main'
+    needs: [gitgrit, detect]
+    if: always() && needs.gitgrit.result == 'success' && needs.detect.outputs.cli == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
