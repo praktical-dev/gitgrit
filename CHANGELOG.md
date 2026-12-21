@@ -7,6 +7,7 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Search engines are told not to index an instance (`X-Robots-Tag: noindex`) unless `GITGRIT_SEARCH_INDEXING=True`: staging and self-hosted installations stay out of Google
 - `/.well-known/security.txt` (RFC 9116) says where to report a security problem; `GITGRIT_SECURITY_CONTACTS` sets the contacts on a self-hosted installation
 - CI: GitGrit checks every commit; nothing is published, deployed or released when it fails ([#262](https://github.com/praktical-dev/gitgrit/pull/262))
 
