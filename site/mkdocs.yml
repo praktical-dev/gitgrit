@@ -58,6 +58,7 @@ hooks:
   - hooks/social_cards.py  # palette-compresses share cards over 300 KB
   - hooks/faq_schema.py    # FAQPage JSON-LD for the homepage, use cases, and compare pages
   - hooks/home_schema.py   # Organization + SoftwareApplication JSON-LD on the homepage
+  - hooks/moved_pages.py   # old addresses of moved pages send visitors on, outside the sitemap
   - hooks/site_kit.py      # @praktical/site-kit (cookie banner, accessibility menu) served from our host, never a CDN
 
 nav:
@@ -105,7 +106,6 @@ nav:
 not_in_nav: |
   /index.md
   /pricing.md
-  /features/analytics.md
   /whats-new.md
   /compare/*.md
   /use-cases/*.md
