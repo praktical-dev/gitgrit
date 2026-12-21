@@ -3,6 +3,6 @@
 	"private": true,
 	"description": "Browser packages the docs site ships. hooks/site_kit.py copies @praktical/site-kit's dist file into the build at the version in package-lock.json.",
 	"devDependencies": {
-		"@praktical/site-kit": "^0.1.0"
+		"@praktical/site-kit": "^0.2.0"
 	}
 }
