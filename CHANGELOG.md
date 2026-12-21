@@ -7,6 +7,10 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-21
+
+- gitgrit.dev: "Built by Praktical" in the footer, from @praktical/site-kit 0.2.0 ([#268](https://github.com/praktical-dev/gitgrit/pull/268))
+
 ## [0.31.0] - 2026-12-21
 
 - Search engines are told not to index an instance (`X-Robots-Tag: noindex`) unless `GITGRIT_SEARCH_INDEXING=True`: staging and self-hosted installations stay out of Google
@@ -527,7 +531,8 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Update .gitignore and expand README with example policies
 - Add initial project structure with assets, policies, and migrations
 
-[Unreleased]: https://github.com/praktical-dev/gitgrit/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/praktical-dev/gitgrit/compare/v0.31.1...HEAD
+[0.31.1]: https://github.com/praktical-dev/gitgrit/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/praktical-dev/gitgrit/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/praktical-dev/gitgrit/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/praktical-dev/gitgrit/compare/v0.28.3...v0.29.0
