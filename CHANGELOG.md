@@ -7,6 +7,8 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-21
+
 - Search engines are told not to index an instance (`X-Robots-Tag: noindex`) unless `GITGRIT_SEARCH_INDEXING=True`: staging and self-hosted installations stay out of Google
 - `/.well-known/security.txt` (RFC 9116) says where to report a security problem; `GITGRIT_SECURITY_CONTACTS` sets the contacts on a self-hosted installation
 - CI: GitGrit checks every commit; nothing is published, deployed or released when it fails ([#262](https://github.com/praktical-dev/gitgrit/pull/262))
@@ -525,7 +527,8 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Update .gitignore and expand README with example policies
 - Add initial project structure with assets, policies, and migrations
 
-[Unreleased]: https://github.com/praktical-dev/gitgrit/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/praktical-dev/gitgrit/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/praktical-dev/gitgrit/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/praktical-dev/gitgrit/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/praktical-dev/gitgrit/compare/v0.28.3...v0.29.0
 [0.28.3]: https://github.com/praktical-dev/gitgrit/compare/v0.28.2...v0.28.3
