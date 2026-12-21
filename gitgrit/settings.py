@@ -86,6 +86,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "gitgrit.middleware.HealthCheckMiddleware",
+    "gitgrit.search_indexing_middleware.SearchIndexingMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -312,6 +313,11 @@ GITGRIT_SECURITY_CONTACTS = os.environ.get(
     "GITGRIT_SECURITY_CONTACTS",
     "https://github.com/praktical-dev/gitgrit/security/advisories/new mailto:kfir@praktical.dev",
 ).split()
+
+# Search engines may index this instance only when GITGRIT_SEARCH_INDEXING is
+# True: app.gitgrit.dev. Otherwise every response says noindex (staging, and
+# self-hosted installations, which are private).
+SEARCH_INDEXING = os.environ.get("GITGRIT_SEARCH_INDEXING", "False") == "True"
 
 # Outgoing email. GITGRIT_EMAIL_BACKEND picks how it leaves:
 #   ses     — the Amazon SES API (django-ses), authenticated by the host's AWS
