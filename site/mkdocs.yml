@@ -50,12 +50,6 @@ plugins:
       # the repo root, as CI and site/README.md do.
       cards_layout_dir: site/layouts
       cards_layout: gitgrit-page
-  # Pages that moved. Each old address becomes a page that sends the visitor
-  # on, names the new one as canonical, and stays out of the sitemap, so
-  # Google indexes only the new one.
-  - redirects:
-      redirect_maps:
-        features/analytics.md: features/dashboard.md
 
 hooks:
   - hooks/whats_new.py   # generates whats-new.md from GitHub releases
