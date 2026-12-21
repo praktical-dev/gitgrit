@@ -353,6 +353,18 @@
   color: var(--gg-text);
 }
 
+.gg-footer__base {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gg-footer__credit:hover {
+  color: var(--gg-text);
+}
+
 /* ── Header wordmark + "Docs" link ──
    Layout: [logo SVG][GitGrit][links] ........... [repo][demo]
    Replaces the navigation.tabs row (disabled in mkdocs.yml). See
