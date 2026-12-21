@@ -3,6 +3,7 @@
 Staging was crawled and Google listed it as a copy of app.gitgrit.dev; a
 self-hosted installation is private. Only a public instance turns indexing on.
 """
+
 from django.test import TestCase, override_settings
 
 
@@ -12,8 +13,12 @@ class SearchIndexingMiddlewareTests(TestCase):
         self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
 
     def test_noindex_on_redirects_and_errors_too(self):
-        self.assertEqual(self.client.get("/no-such-page/")["X-Robots-Tag"], "noindex, nofollow")
-        self.assertEqual(self.client.get("/settings/")["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(
+            self.client.get("/no-such-page/")["X-Robots-Tag"], "noindex, nofollow"
+        )
+        self.assertEqual(
+            self.client.get("/settings/")["X-Robots-Tag"], "noindex, nofollow"
+        )
 
     @override_settings(SEARCH_INDEXING=True)
     def test_indexable_when_turned_on(self):
