@@ -9,9 +9,9 @@
     <div class="card-body gap-4">
       <h1 class="card-title text-2xl">Page not found</h1>
       <p>The link may be old, or the address may have a typo.{% if user.is_authenticated %} If someone sent it to you, it may belong to another workspace.{% endif %}</p>
-      <ul class="mono text-sm rounded-lg bg-base-200 px-4 divide-y divide-base-300" aria-hidden="true">
+      <ul class="mono text-sm rounded-lg bg-base-200 px-4" aria-hidden="true">
         <li class="flex gap-3 py-2.5"><span class="text-success">✓</span> GitGrit is up</li>
-        <li class="flex gap-3 py-2.5"><span class="text-success">✓</span> Link opened</li>
+        <li class="flex gap-3 py-2.5 border-y" style="border-color:var(--gg-bg-300)"><span class="text-success">✓</span> Link opened</li>
         <li class="flex gap-3 py-2.5"><span class="text-error">✕</span> Page exists <span class="ml-auto text-error">404</span></li>
       </ul>
       <div class="card-actions">
