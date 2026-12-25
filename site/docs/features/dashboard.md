@@ -1,5 +1,6 @@
 ---
-description: "GitGrit's dashboard reads like a car's: instruments for workspace health and checks, warning lights that come on only when something needs you, and the projects behind them."
+title: "Engineering Dashboard: Repo Health and DORA"
+description: "See the state of every repo without asking around: which ones need attention and why, how often you deploy, lead time, open pull requests and AI budgets."
 ---
 
 # Dashboard

@@ -1,6 +1,6 @@
 ---
-title: "Pricing"
-description: "GitGrit pricing: free for individuals, simple monthly plans for growing teams. Priced by projects and standard executions, never per developer."
+title: "Pricing: Start Free, No Per-Developer Fees"
+description: "Unlimited developers on every plan. Start free with up to 3 repos, then $79 a month for up to 15 or $249 for up to 50. Self-hosted option for enterprise."
 hide:
   - toc
 ---
