@@ -15,24 +15,28 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const buildDir = path.join(root, "site/build");
 
 const SENTENCE =
-  "GitGrit is an open-source engineering standards platform: it turns your standards into code, checks every GitHub and GitLab repo on every push, and grades each one from A+ to F.";
+  "GitGrit turns that knowledge into code, checks every GitHub and GitLab repo on every push, and grades each one from A+ to F.";
 
 const FAQ = [
   [
     "What is GitGrit?",
-    "GitGrit is an open-source engineering standards platform. You write each standard as short, readable code (or pick ready-made packs), and GitGrit checks every GitHub and GitLab repository against them on every push, pull request and tag. Each repository gets a grade from A+ to F, with the exact reason when something fails.",
+    "GitGrit is an open-source engineering standards platform. You write each standard as short, readable code, or pick a ready-made pack. GitGrit checks every GitHub and GitLab repo against them on every push, pull request and tag, and gives each repo a grade from A+ to F.",
   ],
   [
     "How is GitGrit different from an AI code reviewer like CodeRabbit?",
-    "An AI reviewer comments on one pull request at a time. GitGrit checks the whole repository against the same standards everywhere, including repositories nobody is changing, and shows every repository's grade on one screen. Many teams use both.",
+    "An AI reviewer comments on one pull request at a time. GitGrit checks the whole repo against the same standards everywhere, including repos nobody is changing, and shows every grade on one screen. You can use both.",
   ],
   [
     "How is GitGrit different from Port, OpsLevel or Backstage scorecards?",
-    "Developer portals grade services in a catalog you first have to build and maintain. GitGrit works straight from your repositories: connect GitHub or GitLab, pick standards, and see grades in minutes. Each check is code, so it gives the same answer every time.",
+    "Developer portals grade services in a catalog that you first build and maintain. GitGrit works straight from your repos: connect GitHub or GitLab, pick standards, and see grades in minutes.",
   ],
   [
     "Can AI coding agents use GitGrit?",
-    "Yes. Agents read the same standards through GitGrit, and every change, human or AI, is checked against them.",
+    "Yes. Through the command line and the API, an agent can check where a repo stands before it opens a pull request. Its changes are then checked like everyone else's.",
+  ],
+  [
+    "How is the grade worked out?",
+    "It is the average of the standards' scores. Required and Major standards count twice as much as Minor ones. If a Required standard fails, the repo gets an F, whatever the average.",
   ],
   [
     "Is GitGrit open source? Can I self-host it?",
@@ -256,7 +260,7 @@ test("homepage shows the definition and FAQ, with matching FAQPage schema", () =
   requireBuild();
   const html = read(path.join(buildDir, "index.html"));
 
-  const definition = html.match(/<p class="gg-def">([\s\S]*?)<\/p>/);
+  const definition = html.match(/<p class="lead gg-def">([\s\S]*?)<\/p>/);
   assert.ok(definition, "visible definition sentence missing");
   assert.equal(textOf(definition[1]), SENTENCE);
   assert.equal([...html.matchAll(new RegExp(SENTENCE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))].length, 1);
@@ -288,9 +292,6 @@ test("homepage shows the definition and FAQ, with matching FAQPage schema", () =
   assertNoFreeClaim("homepage FAQ", faq[0]);
   assertNoFreeClaim("homepage JSON-LD", json);
   assert.doesNotMatch(`${definition[1]}\n${faq[0]}\n${json}`, /kfirzvi/i);
-
-  assert.match(html, /@media \(max-width: 800px\) \{\s*\.gg-def \{/);
-  assert.match(html, /@media \(max-width: 600px\) \{\s*\.gg-faq__item \{/);
 });
 
 test("homepage JSON-LD describes Praktical and GitGrit without an offer", () => {

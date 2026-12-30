@@ -1,0 +1,204 @@
+{# Behaviour of the home page, inlined by overrides/home.html. #}
+<script>
+{
+const $ = s => document.querySelector(s), less = matchMedia('(prefers-reduced-motion: reduce)');
+// Less motion: asked for on the device, or in the accessibility menu (@praktical/site-kit sets the class).
+const calm = () => less.matches || document.documentElement.classList.contains('pk-a11y-still');
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = t => t * t * (3 - 2 * t);
+const tone = g => ({ A: 'var(--good)', B: 'var(--warn)', C: 'var(--warn)', D: 'var(--low)', F: 'var(--bad)' })[g[0]];
+
+/* ---------- Hero: scattered know-how goes into the laptop, the repos line up and get a grade ---------- */
+const hero = $('.gg-hero'), stage = $('.stage'), one = $('.one'), two = $('.two'), office = $('.office'), glow = $('.glow');
+const repos = ['checkout:A+', 'accounts:A', 'web-app:A+', 'billing:B', 'search-api:A', 'mobile-bff:B', 'orders:A', 'infra:C', 'payments:A', 'catalog:A+', 'emails:A', 'data-jobs:F', 'gateway:A+', 'reports:B', 'admin-ui:A', 'inventory:A', 'profiles:A', 'pricing:A+', 'shipping:D', 'webhooks:A', 'design-kit:A+', 'events:A', 'ml-models:B', 'docs-site:A+', 'uploads:A', 'invoices:A', 'sessions:A+', 'cron-jobs:B', 'partners:A', 'media:A', 'alerts:A+', 'sandbox:A'].map(r => r.split(':'));
+const scraps = ['the wiki', 'review comments', "a senior's head", 'an old Slack thread', 'someone’s linter config', 'that one README', 'the onboarding doc', 'last year’s retro'];
+$('.tiles').innerHTML = scraps.map(s => `<div class="scrap">${s}</div>`).join('') + repos.map(([n, g]) => `<div class="repo" style="--g:${tone(g)}"><span>${n}</span><b>${g}</b></div>`).join('');
+const notes = [...document.querySelectorAll('.scrap')].map((el, i) => ({ el, i })), tiles = [...document.querySelectorAll('.repo')].map((el, i) => ({ el, i, mark: el.querySelector('b') }));
+const noise = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const wideNotes = [[.13, .30], [.86, .27], [.25, .66], [.75, .655], [.09, .52], [.92, .50], [.16, .08], [.84, .07]];
+const tallNotes = [[.2, .08], [.7, .16], [.3, .62], [.74, .74], [.5, .42], [.86, .46], [.13, .4], [.5, .9]]; // y inside the free band
+
+let W, H, narrow, tall, count, mouth;
+const measure = () => {
+  document.querySelector('.gg-home').style.setProperty('--bar', document.querySelector('.md-header').offsetHeight + 'px'); // what the sticky hero leaves room for
+  W = stage.clientWidth; H = stage.clientHeight; narrow = W < 700; tall = W < 1000;
+  const cols = narrow ? 3 : tall ? 5 : 8, rows = tall ? 6 : 4, gap = narrow ? 6 : 10;
+  count = cols * rows;
+  const pad = narrow ? 14 : Math.max(W * .05, (W - 1240) / 2), w = (W - pad * 2 - gap * (cols - 1)) / cols;
+  const pic = office.clientWidth * 9 / 16, heads = H - pic * .435, start = two.offsetTop + two.offsetHeight + (narrow ? 22 : H * .045);
+  const h = clamp((heads - start) / rows - gap, 26, narrow ? 38 : 50), room = heads - start - rows * (h + gap);
+  const low = one.offsetTop + one.offsetHeight + 8, band = Math.max(60, heads - low - (narrow ? 26 : 50));
+  mouth = [W / 2, H - pic * .165];
+  glow.style.bottom = pic * .165 + 'px'; glow.style.height = H - pic * .165 + 'px';
+  tiles.forEach(t => {
+    const i = t.i, on = i < count;
+    t.el.style.display = on ? '' : 'none'; if (!on) return;
+    t.el.style.width = w + 'px'; t.el.style.fontSize = w < 145 && !narrow ? '11.5px' : ''; t.el.style.height = h + 'px';
+    t.col = i % cols;
+    t.x = pad + t.col * (w + gap); t.y = start + Math.max(0, room * .35) + Math.floor(i / cols) * (h + gap);
+    const a = noise(i + 1), b = noise(i + 41);
+    t.hide = narrow && i % 3 ? 1 : 0;
+    if (tall) { t.sx = a * (W - w * .8) - w * .1; t.sy = low + b * band; }
+    else { const left = i % 2; t.sx = (left ? a * .19 : .81 + a * .19) * W - w / 2; t.sy = H * (.03 + ((i >> 1) + b * .7) / 16 * .62); }
+    t.turn = (noise(i + 7) - .5) * 46; t.size = .62 + noise(i + 19) * .34;
+  });
+  notes.forEach(n => {
+    const p = (tall ? tallNotes : wideNotes)[n.i];
+    n.el.style.display = narrow && n.i > 3 ? 'none' : '';
+    n.x = p[0] * W - n.el.offsetWidth / 2; n.y = tall ? low + p[1] * band : p[1] * H; n.w = n.el.offsetWidth; n.turn = (n.i % 2 ? 1 : -1) * (4 + n.i * 1.7);
+  });
+  draw(performance.now());
+};
+// With less motion the hero is one still screen, with the headline and the buttons.
+const progress = () => calm() ? 0 : clamp((parseFloat(getComputedStyle(stage).top) - hero.getBoundingClientRect().top) / (hero.offsetHeight - H) / .84);
+function draw(now) {
+  const g = progress(), t = calm() ? 0 : now / 1000;
+  one.style.opacity = clamp(1 - (g - .1) / .2); one.style.visibility = g > .3 ? 'hidden' : 'visible';
+  const say = clamp((g - .46) / .14);
+  two.style.opacity = say; two.style.visibility = say ? 'visible' : 'hidden';
+  glow.style.opacity = clamp((g - .08) / .25) * (1 - .65 * clamp((g - .6) / .3));
+  for (const n of notes) {
+    const k = clamp((g - .08 - n.i * .022) / .26), q = k * k, bob = Math.sin(t * .8 + n.i * 1.9) * 7 * (1 - k);
+    const x = n.x + (mouth[0] - n.w / 2 - n.x) * ease(k), y = n.y + bob + (mouth[1] - n.y) * q - Math.sin(k * Math.PI) * H * .06;
+    n.el.style.transform = `translate(${x}px,${y}px) rotate(${n.turn * (1 + k * 3)}deg) scale(${1 - .9 * q})`;
+    n.el.style.opacity = clamp((1 - k) / .12);
+  }
+  for (const r of tiles) {
+    if (r.i >= count) break;
+    const k = ease(clamp((g - .34 - r.i / count * .16) / .26)), q = 1 - k, bob = Math.sin(t * .6 + r.i * 2.3) * 8 * q;
+    r.el.style.transform = `translate(${r.x + (r.sx - r.x) * q}px,${r.y + (r.sy - r.y) * q + bob}px) rotate(${r.turn * q}deg) scale(${1 - (1 - r.size) * q})`;
+    r.el.style.opacity = r.hide ? k : .72 + .28 * k;
+    const lit = clamp((g - .76 - r.col * (narrow ? .04 : .018) - (r.i % 3) * .008) / .05);
+    r.mark.style.opacity = lit; r.mark.style.transform = `scale(${1.5 - .5 * lit})`;
+  }
+}
+let seen = true;
+const loop = now => { if (seen) { draw(now); if (!calm()) requestAnimationFrame(loop); } };
+const eye = new IntersectionObserver(e => { const was = seen; seen = e[0].isIntersecting; if (seen && !was) requestAnimationFrame(loop); });
+eye.observe(hero);
+const size = new ResizeObserver(measure); size.observe(stage);
+const pace = () => { hero.style.height = calm() ? 'auto' : ''; measure(); if (!calm()) requestAnimationFrame(loop); };
+document.fonts.ready.then(measure); pace();
+
+/* ---------- One standard, every repo ---------- */
+const sets = [
+  { tab: 'Supported Node.js', name: 'Node.js Version Not EOL', code: `from datetime import date
+
+NODE_EOL = {
+    18: date(2025, 4, 30),
+    20: date(2026, 4, 30),
+    22: date(2027, 4, 30),
+    24: date(2028, 4, 30),
+}
+
+def evaluate(project):
+    nvmrc = project.get_file_content(".nvmrc")
+    major = int(nvmrc.strip().lstrip("v").split(".")[0])
+    end = NODE_EOL[major]
+    ok = date.today() <= end
+    return {
+        "passed": ok,
+        "score": 100 if ok else 0,
+        "message": f"Node.js {major}, end of life {end}",
+    }`, rows: [['web-app', 1, 'Node.js 24, end of life 2028-04-30'], ['checkout', 1, 'Node.js 24, end of life 2028-04-30'], ['mobile-bff', 0, 'Node.js 20, end of life 2026-04-30'], ['admin-ui', 1, 'Node.js 22, end of life 2027-04-30'], ['webhooks', 0, 'Node.js 18, end of life 2025-04-30'], ['emails', 1, 'Node.js 24, end of life 2028-04-30'], ['design-kit', 1, 'Node.js 22, end of life 2027-04-30'], ['partners', 1, 'Node.js 24, end of life 2028-04-30']] },
+  { tab: 'A clear owner', name: 'CODEOWNERS File', code: `def evaluate(project):
+    files = project.list_files()
+    places = [
+        "CODEOWNERS",
+        ".github/CODEOWNERS",
+        "docs/CODEOWNERS",
+    ]
+    found = [f for f in files if f in places]
+
+    if found:
+        return {
+            "passed": True,
+            "score": 100,
+            "message": f"CODEOWNERS found at {found[0]}",
+        }
+    return {
+        "passed": False,
+        "score": 0,
+        "message": "No CODEOWNERS file found",
+    }`, rows: [['web-app', 1, 'CODEOWNERS found at .github/CODEOWNERS'], ['checkout', 1, 'CODEOWNERS found at .github/CODEOWNERS'], ['payments', 1, 'CODEOWNERS found at CODEOWNERS'], ['data-jobs', 0, 'No CODEOWNERS file found'], ['billing', 1, 'CODEOWNERS found at docs/CODEOWNERS'], ['search-api', 1, 'CODEOWNERS found at .github/CODEOWNERS'], ['ml-models', 0, 'No CODEOWNERS file found'], ['infra', 0, 'No CODEOWNERS file found']] },
+  { tab: 'Pinned Docker images', name: 'No Latest Tag in Dockerfile', code: `def evaluate(project):
+    dockerfile = project.get_file_content("Dockerfile") or ""
+    images = [
+        line.split()[1]
+        for line in dockerfile.splitlines()
+        if line.startswith("FROM ")
+    ]
+    loose = [
+        i for i in images
+        if ":" not in i or i.endswith(":latest")
+    ]
+    return {
+        "passed": not loose,
+        "score": 0 if loose else 100,
+        "message": f"Unpinned base image(s): {', '.join(loose)}"
+        if loose else "All FROM images have pinned tags",
+    }`, rows: [['web-app', 1, 'All FROM images have pinned tags'], ['orders', 1, 'All FROM images have pinned tags'], ['gateway', 1, 'All FROM images have pinned tags'], ['reports', 0, 'Unpinned base image(s): python:latest'], ['billing', 1, 'All FROM images have pinned tags'], ['catalog', 1, 'All FROM images have pinned tags'], ['uploads', 1, 'All FROM images have pinned tags'], ['cron-jobs', 1, 'All FROM images have pinned tags']] }
+];
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const paint = s => esc(s).replace(/(f?"[^"\n]*")|\b(def|return|if|else|for|in|not|or|from|import)\b|\b(True|False|\d+)\b|\b(evaluate|get_file_content|list_files)\b/g, (m, a, b, c, d) => `<span class="${a ? 's' : b ? 'k' : c ? 'n' : 'm'}">${m}</span>`);
+const yes = '<svg viewBox="0 0 20 20" fill="currentColor" role="img" aria-label="Passed"><path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.9-9.8a.8.8 0 0 0-1.2-1l-3.5 4.6-1.9-1.9a.8.8 0 0 0-1.1 1.1l2.5 2.5a.8.8 0 0 0 1.2-.1l4-5.2Z"/></svg>';
+const no = '<svg viewBox="0 0 20 20" fill="currentColor" role="img" aria-label="Failed"><path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.3 7.2a.75.75 0 0 0-1.1 1.1L8.9 10l-1.7 1.7a.75.75 0 1 0 1.1 1.1L10 11.1l1.7 1.7a.75.75 0 1 0 1.1-1.1L11.1 10l1.7-1.7a.75.75 0 0 0-1.1-1.1L10 8.9 8.3 7.2Z"/></svg>';
+const picks = $('.picks');
+picks.innerHTML = sets.map((s, i) => `<button type="button" id="std-${i}">${s.tab}</button>`).join('');
+const pick = n => {
+  const s = sets[n], ok = s.rows.filter(r => r[1]).length;
+  [...picks.children].forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+  $('#code-name').textContent = s.name; $('#code').innerHTML = paint(s.code);
+  $('#count').innerHTML = `<b>${ok} of ${s.rows.length}</b> are there. ${s.rows.length - ok} to go.`;
+  $('#answers').innerHTML = s.rows.map(([r, p, m], i) => `<li class="${p ? 'yes' : 'no'}" style="--i:${i}">${p ? yes : no}<code>${r}</code><p>${esc(m)}</p></li>`).join('');
+};
+[...picks.children].forEach((b, i) => b.addEventListener('click', () => pick(i)));
+pick(0);
+
+/* ---------- The gate: plays only while in view, and stays paused if the visitor paused it ---------- */
+const belt = $('#belt'), beltBtn = $('#belt-btn');
+let wanted = !calm(), near = false;
+const run = () => {
+  if (wanted && near) belt.play().catch(e => { if (e.name === 'NotAllowedError') { wanted = false; show(); } }); else belt.pause();
+  show();
+};
+const show = () => { beltBtn.classList.toggle('off', !wanted); beltBtn.setAttribute('aria-label', wanted ? 'Pause the animation' : 'Play the animation'); };
+beltBtn.addEventListener('click', () => { wanted = !wanted; run(); });
+const watch = new IntersectionObserver(e => { near = e[0].isIntersecting; run(); }, { threshold: .15 });
+watch.observe(belt); show();
+
+let wasCalm = calm();
+const mood = () => { if (calm() === wasCalm) return; wasCalm = calm(); wanted = !wasCalm; pace(); run(); };
+less.addEventListener('change', mood);
+new MutationObserver(mood).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+/* ---------- What each approach can see ---------- */
+const dots = f => Array.from({ length: 48 }, (_, i) => { const c = f(i); return `<i${c ? ` style="background:${c}"` : ''}></i>`; }).join('');
+$('#d-ai').innerHTML = dots(i => i === 21 && 'var(--text)');
+$('#d-ci').innerHTML = dots(i => noise(i + 3) > .48 && `oklch(${48 + noise(i + 60) * 36}% .02 264)`);
+$('#d-gg').innerHTML = dots(() => '');
+
+/* ---------- Real screens ---------- */
+const shots = [ // same order as the pictures in home.html
+  ['All repos', 'Every repo with its grade, how often it ships and when it was last checked.'],
+  ['The reason', 'Open any commit to see what passed, what failed and why.'],
+  ['A standard', 'Short code anyone on the team can read, with its version and history.'],
+  ['Marketplace', 'Start from ready-made packs and add your own standards as you go.'],
+  ['Dashboard', 'What needs you today, how fast you ship, and how every repo is doing.']
+];
+const reel = $('.reel'), tabs = $('.tabs'), prev = $('#prev'), next = $('#next');
+tabs.innerHTML = shots.map((s, i) => `<button type="button" id="shot-${i}">${s[0]}</button>`).join('');
+let at = -1;
+const mark = () => {
+  const n = Math.round(reel.scrollLeft / reel.clientWidth) || 0; if (n === at) return; at = n;
+  [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+  $('#cap').textContent = shots[n][1]; prev.disabled = n === 0; next.disabled = n === shots.length - 1;
+};
+const go = n => reel.scrollTo({ left: clamp(n, 0, shots.length - 1) * reel.clientWidth, behavior: calm() ? 'auto' : 'smooth' });
+reel.addEventListener('scroll', mark, { passive: true });
+reel.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(at + d); } });
+[...tabs.children].forEach((b, i) => b.addEventListener('click', () => go(i)));
+prev.addEventListener('click', () => go(at - 1)); next.addEventListener('click', () => go(at + 1));
+mark();
+}
+</script>
