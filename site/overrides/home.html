@@ -1,7 +1,7 @@
 {#
-  NOTE: DaisyUI is NOT available here. Use raw Tailwind utility classes only.
-  DaisyUI is only used in the main Django app (app/templates/).
-  Design tokens (--gg-*) come from tokens.css via mkdocs.yml extra_css — do not redefine them here.
+  The home page. The header and footer are the site's shared ones; this fills the
+  space between them. Styles and behaviour: partials/home/. Plain HTML and CSS
+  here, no Tailwind and no DaisyUI.
 #}
 {% extends "main.html" %}
 
@@ -9,1231 +9,151 @@
   <title>{{ page.meta.title }}</title>
 {% endblock %}
 
+{% block extrahead %}
+  {{ super() }}
+  {# The light and heavy weights of the headlines. Self-hosted at build time, as in main.html. #}
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,600;9..40,800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block tabs %}
   {{ super() }}
+  {% include "partials/home/style.html" %}
 
-  <style>
-    /* ── Reset MkDocs chrome ── */
-    .md-main__inner { margin: 0; }
-    .md-content { display: none; }
-    /* No docs sidebar on the landing page — on desktop only. Below 76.25em
-       that sidebar is the menu drawer, so it has to stay. (Not `hide:
-       navigation`: it sets [hidden], which the Tailwind runtime forces to
-       display:none !important, so the drawer could never open.) */
-    @media screen and (min-width: 76.25em) {
-      .md-sidebar--primary { display: none; }
-    }
+<div class="gg-home">
+<section class="gg-hero"><div class="stage">
+ <img class="office" src="{{ 'images/home/office.webp' | url }}" width="2560" height="1440" alt="Clark the badger, a golden retriever and a cat sit at a long desk at night and look up. Clark's laptop glows turquoise.">
+ <div class="glow" aria-hidden="true"></div>
+ <div class="tiles" aria-hidden="true"></div>
+ <div class="say one">
+  <h1>Your team already knows <b>what good looks like.</b></h1>
+  <p class="lead gg-def">GitGrit turns that knowledge into code, checks every GitHub and GitLab repo on every push, and grades each one from A+ to F.</p>
+  <div class="row"><a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-btn gg-btn--primary">Book a demo</a><a href="https://app.gitgrit.dev" class="gg-btn gg-btn--ghost">Get started</a></div>
+ </div>
+ <div class="say two">
+  <p class="h1">Now <b>every repo</b> does too.</p>
+ </div>
+</div></section>
 
-    /* ── Background grid ── */
-    .gg-page {
-      background-color: var(--gg-bg-base);
-      background-image:
-        radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size: 24px 24px;
-      overflow-x: clip;
-      --site-text-body: var(--gg-text);
-      --site-text-muted: oklch(86% 0.012 264);
-    }
-
-    /* ── Hero ── */
-    .gg-hero {
-      margin: 0 auto;
-      max-width: 920px;
-      padding: 6rem 1.5rem 3.5rem;
-      text-align: center;
-    }
-    @media (max-width: 800px) {
-      .gg-hero { padding: 3rem 1.5rem 2rem; }
-    }
-
-    .gg-hero__tag {
-      font-family: var(--gg-font-sans);
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: var(--gg-primary);
-      margin-bottom: 1rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-    }
-    .gg-hero__tag::before {
-      content: '';
-      width: 12px; height: 2px;
-      background: var(--gg-primary);
-    }
-
-    .gg-hero h1 {
-      font-family: var(--gg-font-sans);
-      font-size: clamp(2.2rem, 5.5vw, 3.8rem);
-      font-weight: 700;
-      line-height: 1.1;
-      color: var(--gg-text);
-      margin: 0 0 1.25rem 0;
-      letter-spacing: -0.02em;
-    }
-    .gg-hero h1 em {
-      font-style: normal;
-      color: var(--gg-primary);
-    }
-
-    .gg-hero__sub {
-      font-family: var(--gg-font-sans);
-      font-size: 1.2rem;
-      line-height: 1.65;
-      color: var(--site-text-body);
-      margin: 0 auto 2rem;
-      max-width: 680px;
-    }
-
-    .gg-hero__actions { display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center; align-items: center; }
-
-    .gg-btn {
-      font-family: var(--gg-font-mono);
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 0.7rem 1.6rem;
-      border-radius: 6px;
-      text-decoration: none;
-      transition: all 0.2s;
-      cursor: pointer;
-      border: 1.5px solid transparent;
-    }
-    .gg-btn--primary {
-      background: var(--gg-primary);
-      color: var(--gg-bg-base);
-      border-color: var(--gg-primary);
-    }
-    .gg-btn--primary:hover {
-      filter: brightness(1.12);
-      box-shadow: 0 0 20px var(--gg-primary-glow);
-    }
-    .gg-btn--ghost {
-      background: transparent;
-      color: var(--gg-text);
-      border-color: var(--site-text-muted);
-    }
-    .gg-btn--ghost:hover {
-      color: var(--gg-text);
-      border-color: var(--site-text-body);
-    }
-
-    /* ── Browser mockup ── */
-    .gg-browser {
-      border: 1px solid var(--gg-border);
-      border-radius: 10px;
-      overflow: hidden;
-      box-shadow:
-        0 4px 30px rgba(0,0,0,0.4),
-        0 0 60px var(--gg-primary-glow);
-    }
-    .gg-browser__toolbar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      background: var(--gg-surface-2);
-      border-bottom: 1px solid var(--gg-border);
-    }
-    .gg-browser__dots {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .gg-browser__dot {
-      width: 10px; height: 10px;
-      border-radius: 50%;
-    }
-    .gg-browser__dot--r { background: #ff5f57; }
-    .gg-browser__dot--y { background: #febc2e; }
-    .gg-browser__dot--g { background: #28c840; }
-    .gg-browser__address {
-      flex: 1;
-      margin: 0 auto;
-      max-width: 260px;
-      background: var(--gg-surface);
-      border: 1px solid var(--gg-border);
-      border-radius: 6px;
-      padding: 3px 10px;
-      font-family: var(--gg-font-mono);
-      font-size: 0.7rem;
-      color: var(--site-text-body);
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .gg-browser__content {
-      position: relative;
-    }
-    .gg-browser__content img {
-      display: block;
-      width: 100%;
-    }
-
-    /* ── Code panel ── */
-    .gg-code-panel {
-      background: var(--gg-surface);
-      border: 1px solid var(--gg-border);
-      border-radius: 10px;
-      overflow: hidden;
-      font-family: var(--gg-font-mono);
-      font-size: 0.8rem;
-      line-height: 1.65;
-      box-shadow:
-        0 4px 30px rgba(0,0,0,0.4),
-        0 0 60px var(--gg-primary-glow);
-    }
-    .gg-code-panel__bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 10px 14px;
-      background: var(--gg-surface-2);
-      border-bottom: 1px solid var(--gg-border);
-    }
-    .gg-dot { width: 10px; height: 10px; border-radius: 50%; }
-    .gg-dot--r { background: #ff5f57; }
-    .gg-dot--y { background: #febc2e; }
-    .gg-dot--g { background: #28c840; }
-    .gg-code-panel__title {
-      margin-left: auto;
-      font-size: 0.7rem;
-      color: var(--site-text-body);
-    }
-    .gg-code-panel__body { padding: 1rem 1.25rem; color: var(--gg-text); }
-    .gg-code-panel__body .kw { color: #c678dd; }
-    .gg-code-panel__body .fn { color: #61afef; }
-    .gg-code-panel__body .str { color: #98c379; }
-    .gg-code-panel__body .cm { color: #5c6370; font-style: italic; }
-    .gg-code-panel__body .num { color: #d19a66; }
-    .gg-code-panel__body .bool { color: #d19a66; }
-
-    .gg-result {
-      margin-top: 0.75rem;
-      padding-top: 0.75rem;
-      border-top: 1px dashed var(--gg-border);
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      animation: fadeSlideIn 0.5s ease 1.5s both;
-    }
-    .gg-result__icon {
-      width: 18px; height: 18px;
-      background: var(--gg-success);
-      border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 11px; color: #fff;
-      flex-shrink: 0;
-    }
-    .gg-result__text { color: var(--gg-success); font-size: 0.78rem; }
-    .gg-result__score {
-      margin-left: auto;
-      background: rgba(34,197,94,0.12);
-      color: var(--gg-success);
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 0.72rem;
-      font-weight: 700;
-    }
-
-    /* ── Divider ── */
-    .gg-divider {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 0 1.5rem;
-    }
-    .gg-divider hr {
-      border: none;
-      border-top: 1px solid var(--gg-border);
-    }
-
-    /* ── Section shell ── */
-    .gg-sec {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 4rem 1.5rem;
-    }
-    .gg-sec__header {
-      text-align: center;
-      margin-bottom: 2.5rem;
-    }
-    .gg-sec__header h2 {
-      font-family: var(--gg-font-sans);
-      font-size: 1.8rem;
-      font-weight: 700;
-      color: var(--gg-text);
-      margin: 0 0 0.5rem;
-    }
-    .gg-sec__header p {
-      font-family: var(--gg-font-sans);
-      color: var(--site-text-body);
-      font-size: 1rem;
-      line-height: 1.6;
-      max-width: 640px;
-      margin: 0 auto;
-    }
-    .gg-sec__tag {
-      font-family: var(--gg-font-sans);
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: var(--gg-primary) !important;
-      margin-bottom: 0.75rem !important;
-    }
-
-    /* ── Shared section system ──
-       One header style, one card style, one icon style.
-       Sections differ by background (base / band) and layout only. */
-    .gg-sec__header { margin-bottom: 3rem; }
-    .gg-sec__header h2 { font-size: 2.2rem; line-height: 1.2; letter-spacing: -0.01em; }
-    .gg-sec__header p { color: var(--gg-text); font-size: 1.05rem; max-width: 560px; }
-    @media (max-width: 600px) { .gg-sec__header h2 { font-size: 1.75rem; } }
-
-    .gg-band {
-      background: var(--gg-surface);
-      border-top: 1px solid var(--gg-bg-300);
-      border-bottom: 1px solid var(--gg-bg-300);
-    }
-    .gg-band .gg-sec { padding: 5rem 1.5rem; }
-
-    .gg-card {
-      background: var(--gg-surface);
-      border: 1px solid var(--gg-bg-300);
-      border-radius: 16px;
-      padding: 1.75rem;
-    }
-    .gg-icon {
-      display: flex; align-items: center; justify-content: center;
-      width: 2.75rem; height: 2.75rem;
-      border-radius: 50%;
-      border: 1.5px solid var(--gg-primary);
-      color: var(--gg-primary);
-      font-family: var(--gg-font-sans);
-      font-weight: 700;
-      font-size: 1.05rem;
-      margin-bottom: 1rem;
-    }
-    .gg-icon svg { width: 20px; height: 20px; }
-    .gg-sec h3, .gg-sec h4 {
-      font-family: var(--gg-font-sans);
-      font-size: 1.1rem;
-      font-weight: 700;
-      line-height: 1.35;
-      color: var(--gg-text);
-      margin: 0 0 0.5rem;
-    }
-    .gg-sec .gg-card p, .gg-point p, .gg-step p {
-      font-family: var(--gg-font-sans);
-      font-size: 0.97rem;
-      line-height: 1.6;
-      color: var(--gg-text);
-      margin: 0;
-    }
-
-    /* ── Sound familiar: three equal cards ── */
-    .gg-pains {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1.25rem;
-    }
-    @media (max-width: 900px) { .gg-pains { grid-template-columns: 1fr; } }
-    .gg-pain__quote {
-      font-family: var(--gg-font-sans);
-      font-size: 1rem;
-      font-style: italic;
-      line-height: 1.55;
-      color: var(--gg-text);
-      padding-bottom: 1.25rem;
-      margin-bottom: 1.25rem;
-      border-bottom: 1px solid var(--gg-bg-300);
-    }
-    .gg-pain__src {
-      display: block;
-      margin-top: 0.6rem;
-      font-size: 0.85rem;
-      font-style: normal;
-    }
-    .gg-pain__src i { display: block; opacity: 0.8; }
-    .gg-pain h3 { color: var(--gg-primary); }
-
-    /* ── Standards as code: four open columns on the band ── */
-    .gg-points {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 2rem;
-      text-align: center;
-    }
-    .gg-point .gg-icon { margin: 0 auto 1rem; }
-    @media (max-width: 900px) { .gg-points { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 560px) { .gg-points { grid-template-columns: 1fr; } }
-
-    /* ── How it compares: one joined block, GitGrit column highlighted ── */
-    .gg-vs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      border: 1px solid var(--gg-bg-300);
-      border-radius: 16px;
-      overflow: hidden;
-    }
-    @media (max-width: 800px) { .gg-vs { grid-template-columns: 1fr; } }
-    .gg-vs__item {
-      background: var(--gg-surface);
-      padding: 1.75rem;
-    }
-    .gg-vs__item + .gg-vs__item { border-left: 1px solid var(--gg-bg-300); }
-    @media (max-width: 800px) {
-      .gg-vs__item + .gg-vs__item { border-left: none; border-top: 1px solid var(--gg-bg-300); }
-    }
-    .gg-vs__item h3 { display: flex; align-items: center; gap: 0.55rem; }
-    .gg-vs__item h3 svg { width: 20px; height: 20px; flex: none; }
-    .gg-vs__item p {
-      font-family: var(--gg-font-sans);
-      font-size: 0.97rem;
-      line-height: 1.6;
-      color: var(--gg-text);
-      margin: 0;
-    }
-    .gg-vs__item--us {
-      background: linear-gradient(150deg, rgba(6, 182, 212, 0.16), var(--gg-surface));
-    }
-    .gg-vs__item--us h3 { color: var(--gg-primary); }
-
-    /* ── Get started: three centred steps on the band ── */
-    .gg-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      margin-top: 1rem;
-      padding: 0.3rem 0.85rem;
-      border: 1px solid var(--gg-primary);
-      border-radius: 999px;
-      font-family: var(--gg-font-sans);
-      font-size: 0.9rem;
-      color: var(--gg-text);
-    }
-    .gg-badge b { color: var(--gg-primary); }
-    .gg-steps {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 2rem;
-      text-align: center;
-    }
-    .gg-step .gg-icon { margin: 0 auto 1rem; }
-    .gg-step p { max-width: 300px; margin: 0 auto; }
-    .gg-step p b { color: var(--gg-primary); }
-    @media (max-width: 800px) { .gg-steps { grid-template-columns: 1fr; } }
-
-    /* ── Homepage FAQ: short cards, left-aligned so the answers stay readable ── */
-    .gg-faq__list {
-      max-width: 44rem;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .gg-faq__item {
-      background: var(--gg-surface);
-      border: 1px solid var(--gg-bg-300);
-      border-radius: 16px;
-      padding: 1.15rem 1.35rem;
-      text-align: left;
-    }
-    /* Collapsed by default: the question is the toggle, a chevron turns when open.
-       Answers stay in the HTML (and the FAQPage JSON-LD) for search. */
-    .gg-faq__item summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      cursor: pointer;
-      list-style: none;
-    }
-    .gg-faq__item summary::-webkit-details-marker { display: none; }
-    .gg-faq__item summary::after {
-      content: '';
-      flex: none;
-      width: 0.55rem;
-      height: 0.55rem;
-      border-right: 2px solid var(--gg-primary);
-      border-bottom: 2px solid var(--gg-primary);
-      transform: rotate(45deg) translateY(-25%);
-      transition: transform 0.2s;
-    }
-    .gg-faq__item[open] summary::after { transform: rotate(225deg) translateY(-25%); }
-    .gg-faq__item summary:hover h3,
-    .gg-faq__item summary:focus-visible h3 { color: var(--gg-primary); }
-    .gg-faq__item h3 { font-size: 1.05rem; margin: 0; transition: color 0.2s; }
-    .gg-faq__item[open] h3 { margin-bottom: 0.6rem; }
-    .gg-faq__item p {
-      font-family: var(--gg-font-sans);
-      font-size: 0.97rem;
-      line-height: 1.55;
-      margin: 0;
-    }
-    @media (max-width: 600px) {
-      .gg-faq__item { padding: 1rem; }
-      .gg-faq__item h3 { font-size: 1rem; }
-      .gg-faq__item p { font-size: 0.95rem; line-height: 1.5; }
-    }
-
-    /* ── Display headings: light lead-in + heavy key words ── */
-    .gg-sec__header h2 { font-size: 2.9rem; font-weight: 800; letter-spacing: -0.02em; }
-    .gg-sec__header h2 .lite { font-weight: 300; }
-    .gg-sec__header h2 em { font-style: normal; color: var(--gg-primary); }
-    @media (max-width: 600px) { .gg-sec__header h2 { font-size: 2rem; } }
-
-    /* Curved top edge + soft glow on band sections */
-    .gg-band {
-      border-top: none;
-      border-radius: 50% 50% 0 0 / 70px 70px 0 0;
-      background:
-        radial-gradient(ellipse 50% 220px at 50% 0, oklch(63% 0.158 200 / 0.14), transparent 80%),
-        var(--gg-surface);
-    }
-    .gg-band .gg-sec { padding-top: 6rem; }
-    @media (max-width: 600px) { .gg-band { border-radius: 50% 50% 0 0 / 28px 28px 0 0; } }
-
-    /* Giant faint watermark behind the comparison heading */
-    .gg-sec--vs .gg-sec__header { position: relative; }
-    .gg-sec--vs .gg-sec__header::before {
-      content: 'VS';
-      position: absolute;
-      left: 50%; top: 50%;
-      transform: translate(-50%, -55%);
-      font-family: var(--gg-font-sans);
-      font-size: 15rem;
-      font-weight: 800;
-      line-height: 1;
-      color: transparent;
-      -webkit-text-stroke: 1.5px oklch(63% 0.158 200 / 0.14);
-      pointer-events: none;
-      z-index: 0;
-    }
-    .gg-sec--vs .gg-sec__header > * { position: relative; z-index: 1; }
-    @media (max-width: 600px) { .gg-sec--vs .gg-sec__header::before { font-size: 8rem; } }
-
-    /* Bold keywords carry the scan; the rest stays regular */
-    .gg-sec .gg-card p b, .gg-point p b, .gg-vs__item p b { font-weight: 700; color: var(--gg-text); }
-
-    /* Cards rise in one after another on scroll */
-    .gg-rise { opacity: 0; transform: translateY(28px); transition: opacity 0.6s ease, transform 0.6s ease; transition-delay: calc(var(--i, 0) * 120ms); }
-    .gg-rise.is-in { opacity: 1; transform: none; }
-    @media (prefers-reduced-motion: reduce) { .gg-rise { opacity: 1; transform: none; transition: none; } }
-
-    .gg-hero__sub b, .gg-sec__header p b, .gg-cta p b, .gg-pain__quote b { font-weight: 700; color: var(--gg-text); }
-
-
-    /* ── Story images: one picture style, one row pattern (image beside content, alternating) ── */
-    .gg-pic {
-      display: block;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 1;
-      object-fit: cover;
-      border-radius: 20px;
-      border: 1px solid var(--gg-bg-300);
-      box-shadow: 0 20px 60px oklch(0% 0 0 / 0.45), 0 0 50px oklch(63% 0.158 200 / 0.12);
-    }
-    .gg-pic--wide { aspect-ratio: 16 / 7; object-position: center 45%; }
-    .gg-rows { display: flex; flex-direction: column; gap: 4rem; }
-    .gg-row {
-      display: grid;
-      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
-      gap: 3.5rem;
-      align-items: center;
-    }
-    .gg-row--flip > .gg-pic { order: 2; }
-    @media (max-width: 860px) {
-      .gg-row { grid-template-columns: 1fr; gap: 1.75rem; }
-      .gg-row--flip > .gg-pic { order: 0; }
-      .gg-rows { gap: 3rem; }
-    }
-    .gg-row .gg-points { grid-template-columns: 1fr 1fr; gap: 2rem 1.75rem; }
-    @media (max-width: 560px) { .gg-row .gg-points { grid-template-columns: 1fr; } }
-    .gg-row .gg-vs { grid-template-columns: 1fr; }
-    .gg-row .gg-vs__item + .gg-vs__item { border-left: none; border-top: 1px solid var(--gg-bg-300); }
-    .gg-cta__box.gg-row { text-align: left; padding: 2.5rem; }
-    .gg-cta__box.gg-row .gg-cta__actions { justify-content: flex-start; }
-    .gg-cta__box.gg-row h2 { font-size: 3rem; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 1.25rem; }
-    @media (max-width: 600px) { .gg-cta__box.gg-row h2 { font-size: 2.2rem; } }
-    .gg-cta__box h2 .lite { font-weight: 300; }
-    .gg-cta__box h2 em { font-style: normal; color: var(--gg-primary); }
-    @media (max-width: 860px) {
-      .gg-cta__box.gg-row { text-align: center; padding: 1.5rem; }
-      .gg-cta__box.gg-row .gg-cta__actions { justify-content: center; }
-    }
-
-    /* ── Sound familiar: problems with pictures, then the three answers together ── */
-    .gg-problem {
-      position: relative;
-      font-family: var(--gg-font-sans);
-      font-size: 1.45rem;
-      font-weight: 500;
-      line-height: 1.5;
-      color: var(--gg-text);
-      padding-left: 2.25rem;
-    }
-    .gg-problem::before {
-      content: '\201C';
-      position: absolute;
-      left: 0; top: -0.6rem;
-      font-size: 3.5rem;
-      font-weight: 800;
-      line-height: 1;
-      color: var(--gg-primary);
-    }
-    .gg-problem b { font-weight: 800; }
-    .gg-problem .gg-pain__src { display: block; margin-top: 1rem; font-size: 0.95rem; font-weight: 400; line-height: 1.5; }
-    .gg-problem .gg-pain__src i { display: block; opacity: 0.8; }
-    @media (max-width: 600px) { .gg-problem { font-size: 1.2rem; } }
-    .gg-sec__header--sub { margin: 5rem 0 2.5rem; }
-    .gg-solutions {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1.25rem;
-      text-align: center;
-    }
-    @media (max-width: 860px) { .gg-solutions { grid-template-columns: 1fr; } }
-    .gg-solution {
-      background: var(--gg-surface);
-      border: 1px solid var(--gg-bg-300);
-      border-radius: 20px;
-      padding: 2.25rem 1.75rem;
-    }
-    .gg-solution .gg-icon { width: 4rem; height: 4rem; margin: 0 auto 1.25rem; background: var(--gg-primary-glow); box-shadow: 0 0 30px oklch(63% 0.158 200 / 0.25); }
-    .gg-solution .gg-icon svg { width: 26px; height: 26px; }
-    .gg-solution h3 { color: var(--gg-primary); font-size: 1.2rem; }
-    .gg-solution p { font-family: var(--gg-font-sans); font-size: 0.97rem; line-height: 1.6; color: var(--gg-text); margin: 0; }
-    .gg-solution p b { font-weight: 700; }
-
-    /* ── Hero: headline on dark, Clark's world rising out of it below, curved bottom ── */
-    .gg-hero {
-      position: relative;
-      max-width: none;
-      padding: 3.5rem 0 0;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      border-radius: 0 0 50% 50% / 0 0 90px 90px;
-      box-shadow: 0 30px 80px oklch(63% 0.158 200 / 0.12);
-    }
-    .gg-hero__inner { position: relative; z-index: 1; max-width: 1000px; padding: 0 1.5rem; text-align: center; }
-    .gg-hero__bg {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 7;
-      max-height: 72vh;
-      margin-top: -5rem;  /* starts behind the buttons; the top of the image is masked out */
-      object-fit: cover;
-      object-position: center 50%;
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 35%);
-              mask-image: linear-gradient(to bottom, transparent 0%, #000 35%);
-      animation: gg-hero-zoom 16s ease-out both;
-    }
-    @keyframes gg-hero-zoom { from { transform: scale(1.1); } to { transform: scale(1); } }
-    @media (prefers-reduced-motion: reduce) { .gg-hero__bg { animation: none; } }
-    .gg-hero h1 {
-      font-size: clamp(2.5rem, 5.5vw, 4rem);
-      line-height: 1.05;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      margin-bottom: 1.25rem;
-    }
-    .gg-hero h1 .lite { font-weight: 300; }
-    .gg-hero__sub { font-size: 1.3rem; max-width: 640px; margin: 0 auto 0.85rem; }
-    .gg-def {
-      font-family: var(--gg-font-sans);
-      font-size: 1.08rem;
-      font-weight: 500;
-      line-height: 1.55;
-      color: var(--gg-text);
-      max-width: 38rem;
-      margin: 0 auto 1.75rem;
-      text-wrap: balance;
-    }
-    @media (max-width: 800px) {
-      .gg-def { font-size: 1rem; line-height: 1.5; margin-bottom: 1.5rem; }
-    }
-    @media (max-width: 800px) {
-      .gg-hero { padding-top: 2.5rem; border-radius: 0 0 50% 50% / 0 0 36px 36px; }
-      .gg-hero__bg { aspect-ratio: 1 / 1; margin-top: -3rem; object-position: center 60%; }
-      .gg-hero__sub { font-size: 1.1rem; }
-    }
-
-    /* ── The gap: three equal cards joined by arrows ── */
-    .gg-flow {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr auto 1fr;
-      align-items: stretch;
-      gap: 0.75rem;
-      margin: 5rem 0 3rem;
-    }
-    .gg-flow__card {
-      background: var(--gg-surface);
-      border: 1px solid var(--gg-bg-300);
-      border-radius: 20px;
-      padding: 1.6rem 1.25rem;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .gg-flow__card h3 { font-size: 1.15rem; margin-bottom: 1.1rem; }
-    .gg-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem 0.4rem; }
-    .gg-chips li {
-      margin: 0;
-      font-family: var(--gg-font-sans);
-      font-size: 0.88rem;
-      color: var(--gg-text);
-      background: var(--gg-bg-100);
-      border-radius: 999px;
-      padding: 0.35rem 0.75rem;
-      white-space: nowrap;
-    }
-    .gg-flow__card--gap { border-color: oklch(65% 0.2 27 / 0.45); background: linear-gradient(160deg, oklch(65% 0.2 27 / 0.12), var(--gg-surface) 70%); }
-    .gg-flow__card--gap h3 { color: #fca5a5; }
-    .gg-flow__card--gap .gg-chips li { background: oklch(65% 0.2 27 / 0.16); color: #fee2e2; }
-    .gg-flow__card--us { border-color: var(--gg-primary); background: linear-gradient(160deg, oklch(63% 0.158 200 / 0.18), var(--gg-surface) 70%); box-shadow: 0 0 40px oklch(63% 0.158 200 / 0.15); }
-    .gg-flow__card--us h3 { color: var(--gg-primary); }
-    .gg-flow__big { font-family: var(--gg-font-sans); font-size: 1.3rem; font-weight: 700; line-height: 1.35; color: var(--gg-text); margin: 0 0 0.5rem; }
-    .gg-flow__card--us p:not(.gg-flow__big) { font-family: var(--gg-font-sans); font-size: 1rem; color: var(--gg-text); margin: 0; }
-    .gg-flow__arrow { display: flex; align-items: center; color: var(--gg-primary); }
-    .gg-flow__arrow svg { width: 28px; height: 28px; }
-    @media (max-width: 900px) {
-      .gg-flow { grid-template-columns: 1fr; margin-top: 3.5rem; }
-      .gg-flow__arrow { justify-content: center; }
-      .gg-flow__arrow svg { transform: rotate(90deg); }
-    }
-
-    /* GitGrit badger placed in the glowing orb of frame 5 */
-    .gg-pic-wrap { position: relative; }
-    .gg-orb-logo {
-      position: absolute;
-      left: 62.3%;
-      top: 15.4%;
-      width: 15%;
-      transform: translate(-50%, -50%);
-      filter: drop-shadow(0 0 10px oklch(63% 0.158 200 / 0.9)) drop-shadow(0 0 22px oklch(63% 0.158 200 / 0.6));
-      pointer-events: none;
-    }
-
-    /* GitGrit comparison card: a complete, rounded, glowing card inside the block */
-    .gg-vs .gg-vs__item.gg-vs__item--us {
-      border: 1.5px solid var(--gg-primary);
-      border-radius: 14px;
-      margin: 0.6rem;
-      box-shadow: 0 0 18px oklch(63% 0.158 200 / 0.35);
-    }
-
-    .gg-shot {
-      max-width: 900px;
-      margin: 0 auto;
-    }
-    .gg-shot__cap {
-      text-align: center;
-      font-family: var(--gg-font-sans);
-      font-size: 0.85rem;
-      color: var(--site-text-body);
-      margin-top: 0.85rem;
-    }
-
-    .gg-cta__who {
-      margin-top: 1.25rem;
-      font-family: var(--gg-font-sans);
-      font-size: 0.85rem;
-      color: var(--site-text-body);
-    }
-    .gg-cta__actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
-
-    /* ── CTA ── */
-    .gg-cta {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 4rem 1.5rem 5rem;
-      text-align: center;
-    }
-    .gg-cta__box {
-      background: var(--gg-surface);
-      border: 1px solid var(--gg-border);
-      border-radius: 12px;
-      padding: 3rem 2rem;
-      position: relative;
-      overflow: hidden;
-    }
-    .gg-cta__box::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 50%;
-      transform: translateX(-50%);
-      width: 300px; height: 1px;
-      background: linear-gradient(90deg, transparent, var(--gg-primary), transparent);
-    }
-    .gg-cta h2 {
-      font-family: var(--gg-font-sans);
-      font-size: 1.6rem;
-      font-weight: 700;
-      color: var(--gg-text);
-      margin: 0 0 0.75rem;
-    }
-    .gg-cta p {
-      font-family: var(--gg-font-sans);
-      color: var(--site-text-body);
-      margin: 0 0 1.5rem;
-      font-size: 1rem;
-    }
-
-    /* ── Animations ── */
-    @keyframes fadeSlideIn {
-      from { opacity: 0; transform: translateY(16px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .gg-reveal {
-      animation: fadeSlideIn 0.6s ease both;
-    }
-    .gg-reveal:nth-child(2) { animation-delay: 0.15s; }
-    .gg-reveal:nth-child(3) { animation-delay: 0.3s; }
-    .gg-reveal:nth-child(4) { animation-delay: 0.45s; }
-    /* ── App tour: flip through real screens ── */
-    .gg-tour { max-width: 960px; margin: 0 auto; outline: none; }
-    .gg-tour__frame {
-      border-radius: 20px;
-      border: 1px solid var(--gg-bg-300);
-      background: var(--gg-bg-base);
-      overflow: hidden;
-      box-shadow: 0 20px 60px oklch(0% 0 0 / 0.45), 0 0 50px oklch(63% 0.158 200 / 0.12);
-    }
-    .gg-tour__bar {
-      display: flex; align-items: center; gap: 0.45rem;
-      padding: 0.7rem 1rem;
-      background: var(--gg-surface);
-      border-bottom: 1px solid var(--gg-bg-300);
-    }
-    .gg-tour__bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--gg-bg-300); }
-    .gg-tour__url {
-      margin: 0 auto; padding: 0.2rem 1rem; border-radius: 999px;
-      background: var(--gg-bg-base); color: var(--gg-text);
-      font: 500 0.8rem var(--gg-font-mono);
-    }
-    .gg-tour__stage {
-      position: relative; overflow: hidden;
-      aspect-ratio: 16 / 10;
-      touch-action: pan-y; user-select: none; -webkit-user-select: none;
-      cursor: grab;
-    }
-    .gg-tour__stage.is-dragging { cursor: grabbing; }
-    .gg-tour__track { display: flex; height: 100%; transition: transform 0.55s cubic-bezier(.22,.8,.24,1); }
-    .gg-tour__stage.is-dragging .gg-tour__track { transition: none; }
-    .gg-tour__slide {
-      flex: 0 0 100%; height: 100%;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .gg-tour__slide img {
-      width: 100%; height: 100%; object-fit: cover; object-position: top center;
-      pointer-events: none;
-    }
-    /* Side zones: hover a side and its button floats up; click to flip */
-    .gg-tour__side {
-      position: absolute; top: 0; bottom: 0; width: 28%;
-      display: flex; align-items: center;
-      background: none; border: 0; padding: 0 1.25rem; margin: 0;
-      cursor: pointer; color: var(--gg-text);
-      z-index: 2;
-    }
-    .gg-tour__side--prev { left: 0; justify-content: flex-start; }
-    .gg-tour__side--next { right: 0; justify-content: flex-end; }
-    .gg-tour__side--prev:hover { background: linear-gradient(90deg, oklch(0% 0 0 / 0.35), transparent); }
-    .gg-tour__side--next:hover { background: linear-gradient(270deg, oklch(0% 0 0 / 0.35), transparent); }
-    .gg-tour__side span {
-      width: 52px; height: 52px; border-radius: 50%;
-      display: grid; place-items: center;
-      background: var(--gg-primary); color: var(--gg-bg-base);
-      box-shadow: 0 8px 24px oklch(0% 0 0 / 0.5), 0 0 24px oklch(63% 0.158 200 / 0.45);
-      opacity: 0; transform: translateY(14px) scale(0.85);
-      transition: opacity 0.25s ease, transform 0.25s ease;
-    }
-    .gg-tour__side span svg { width: 24px; height: 24px; }
-    .gg-tour__side:hover span, .gg-tour__side:focus-visible span { opacity: 1; transform: none; }
-    .gg-tour__side:focus-visible { outline: none; }
-    .gg-tour__side[hidden] { display: none; }
-    @media (hover: none) {
-      .gg-tour__side { width: 22%; padding: 0 0.6rem; }
-      .gg-tour__side span { opacity: 0.9; transform: none; width: 40px; height: 40px; }
-    }
-    .gg-tour__caption { text-align: center; margin-top: 1.75rem; min-height: 5.5rem; }
-    .gg-tour__caption h3 { font-size: 1.35rem; margin: 0 0 0.4rem; color: var(--gg-text); }
-    .gg-tour__caption h3 .gg-tour__num { color: var(--gg-primary); font-weight: 800; margin-right: 0.5rem; }
-    .gg-tour__caption p { color: var(--gg-text); font-size: 1.05rem; max-width: 560px; margin: 0 auto; }
-    .gg-tour__caption p b { font-weight: 700; color: var(--gg-text); }
-    .gg-tour__dots { display: flex; justify-content: center; gap: 0.55rem; margin-top: 1.25rem; }
-    .gg-tour__dots button {
-      width: 10px; height: 10px; padding: 0; border-radius: 999px; border: 0;
-      background: var(--gg-bg-300); cursor: pointer;
-      transition: width 0.3s ease, background 0.3s ease;
-    }
-    .gg-tour__dots button[aria-current="true"] { width: 28px; background: var(--gg-primary); }
-    @media (max-width: 600px) {
-      .gg-tour__side { padding: 0 0.35rem; }
-      .gg-tour__side span { width: 34px; height: 34px; }
-      .gg-tour__side span svg { width: 18px; height: 18px; }
-      .gg-tour__caption h3 { font-size: 1.15rem; }
-      .gg-tour__caption p { font-size: 1rem; }
-    }
-    @media (prefers-reduced-motion: reduce) { .gg-tour__track, .gg-tour__side span { transition: none; } }
-  </style>
-
-  <div class="gg-page">
-
-    <!-- Hero -->
-    <section class="gg-hero">
-      <div class="gg-hero__inner">
-        <h1><span class="lite">Engineering best practices can become</span> <em>everyday reality.</em></h1>
-        <p class="gg-def">GitGrit is an open-source engineering standards platform: it turns your standards into code, checks every GitHub and GitLab repo on every push, and grades each one from A+ to F.</p>
-        <div class="gg-hero__actions">
-          <a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-btn gg-btn--primary gg-demo"><svg class="gg-demo__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>Book a demo</a>
-          <a href="https://app.gitgrit.dev" class="gg-btn gg-btn--ghost">Get started &rarr;</a>
-        </div>
-      </div>
-      <img class="gg-hero__bg" src="images/story/frame-1.webp" alt="Clark the badger working happily with two teammates at one table" width="1254" height="1254">
-    </section>
-
-    <!-- Sound familiar -->
-    <section class="gg-sec gg-reveal">
-      <div class="gg-sec__header">
-        <h2><span class="lite">Does any of these sound</span> familiar?</h2>
-      </div>
-<div class="gg-rows">
-      <div class="gg-row">
-        <img class="gg-pic" src="images/story/frame-2.webp" alt="New teammates walk in as desks fill up and a growth chart rises" loading="lazy" width="1254" height="1254">
-        <div class="gg-problem gg-rise">As teams grow, the full picture comes in pieces, from dailies and status updates, and you have to <b>hold it all in your head</b>.</div>
-      </div>
-      <div class="gg-row gg-row--flip">
-        <img class="gg-pic" src="images/story/frame-3.webp" alt="Every developer has an AI helper, and changes pile up into a tower while Clark stares in awe" loading="lazy" width="1254" height="1254">
-        <div class="gg-problem gg-rise">AI ships code faster than I can trust it.
-            <span class="gg-pain__src"><b>Almost half of developers</b> don't trust the accuracy of AI-written code.<i>Stack Overflow Developer Survey 2025</i></span></div>
-      </div>
-      <div class="gg-row">
-        <img class="gg-pic" src="images/story/frame-4.webp" alt="Clark sweats under a tower of tasks among conflicting screens, a packed calendar, arguing teammates and bugs" loading="lazy" width="1254" height="1254">
-        <div class="gg-problem gg-rise">Other teams seem to have it all figured out: the right practices, the right tools, the right culture. And you wonder if you're <b>the only one still figuring it out</b>.</div>
-      </div>
-      </div>
-
-      <!-- The gap: why the chaos happens, and the way out -->
-      <div class="gg-flow">
-        <div class="gg-flow__card">
-          <h3>Standards today</h3>
-          <ul class="gg-chips"><li>the wiki</li><li>a senior's head</li><li>review comments</li><li>per-repo linters</li><li>CLAUDE.md files</li><li>old Slack threads</li></ul>
-        </div>
-        <div class="gg-flow__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-        <div class="gg-flow__card gg-flow__card--gap">
-          <h3>The gap</h3>
-          <ul class="gg-chips"><li>3 AM on-call incidents</li><li>unhappy customers</li><li>slow progress</li></ul>
-        </div>
-        <div class="gg-flow__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-        <div class="gg-flow__card gg-flow__card--us">
-          <h3>With GitGrit</h3>
-          <p class="gg-flow__big">One set of standards, as running code.</p>
-          <p>Checked on <b>every repository</b>, on <b>every push</b>.</p>
-        </div>
-      </div>
-      <div class="gg-solutions">
-        <div class="gg-solution gg-rise">
-          <div class="gg-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 13l3-3 2 2 5-5"/></svg></div>
-          <h3>Feel in control, never in the dark.</h3>
-          <p><b>One screen</b> shows every repository's grade and exactly why. You know where things stand <b>before anyone has to tell you</b>, and you lead your team with confidence.</p>
-        </div>
-        <div class="gg-solution gg-rise">
-          <div class="gg-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
-          <h3>Move fast with AI, on solid ground.</h3>
-          <p>Your agents read the same standards through GitGrit, and <b>every change, human or AI, is checked</b> against them. A stable foundation you can rely on, no matter who, or what, writes the code.</p>
-        </div>
-        <div class="gg-solution gg-rise">
-          <div class="gg-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></div>
-          <h3>Keep up, without chasing every trend.</h3>
-          <p>GitGrit puts engineering best practices in one place, simply: <b>pick ready-made standards</b> and see how far each repository is from them. <b>Close the gap one repo at a time.</b></p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Standards as code -->
-    <div class="gg-band">
-      <section class="gg-sec gg-reveal">
-        <div class="gg-sec__header">
-          <h2><span class="lite">Standards as</span> <em>code.</em></h2>
-          <p>Your rules live in <b>one place</b>, as <b>readable code</b>.</p>
-        </div>
-        <div class="gg-row">
-          <div class="gg-pic-wrap"><img class="gg-pic" src="images/story/frame-5.webp" alt="Clark clicks install and the GitGrit badger rises from the screen in turquoise light" loading="lazy" width="1254" height="1254"><img class="gg-orb-logo" src="images/logo.svg" alt="" aria-hidden="true"></div>
-        <div class="gg-points">
-          <div class="gg-point gg-rise">
-            <div class="gg-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.5"/></svg></div>
-            <h3>Accurate, in real time</h3>
-            <p>Every check is code that gives <b>the same answer every time</b>, on every push.</p>
-          </div>
-          <div class="gg-point gg-rise">
-            <div class="gg-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></div>
-            <h3>You decide what runs where</h3>
-            <p><b>Which standards apply</b> to each project, on which branches and events, and how much each one matters.</p>
-          </div>
-          <div class="gg-point gg-rise">
-            <div class="gg-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></div>
-            <h3>Readable and trackable</h3>
-            <p>Short, human-readable rules, <b>versioned like code</b>. See how they evolved, and how every repo's grade changed.</p>
-          </div>
-          <div class="gg-point gg-rise">
-            <div class="gg-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
-            <h3>Evolves safely</h3>
-            <p><b>Dry-run a change</b>, then roll it out everywhere at once. Every check runs in an isolated sandbox.</p>
-          </div>
-        </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- How it compares -->
-    <section class="gg-sec gg-sec--vs gg-reveal">
-      <div class="gg-sec__header">
-        <h2><span class="lite">AI reviewers suggest.</span> <em>GitGrit verifies.</em></h2>
-        <p>Not <b>one model's opinion</b> on one pull request, and not <b>scripts copied</b> across dozens of CI pipelines.</p>
-      </div>
-      <div class="gg-row gg-row--flip">
-        <img class="gg-pic" src="images/story/frame-6.webp" alt="A dashboard with a green check by every repo, one issue flagged in yellow, and changes passing through a gate of checks" loading="lazy" width="1254" height="1254">
-      <div class="gg-vs">
-        <div class="gg-vs__item gg-rise">
-          <h3>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
-            AI review agents
-          </h3>
-          <p>Comment on <b>one pull request at a time</b>, and may answer differently each run.</p>
-        </div>
-                <div class="gg-vs__item gg-rise">
-          <h3>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
-            CI workflows
-          </h3>
-          <p><b>YAML copied repo by repo</b>, drifting apart, with no view across them.</p>
-        </div>
-                <div class="gg-vs__item gg-vs__item--us gg-rise">
-          <h3>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
-            GitGrit
-          </h3>
-          <p><b>One set of readable rules</b>, checked everywhere, with one view of where you stand.</p>
-        </div>
-      </div>
-      </div>
-    </section>
-
-    <!-- Get started -->
-    <div class="gg-band">
-    <section class="gg-sec gg-reveal">
-      <div class="gg-sec__header">
-        <h2><span class="lite">GitGrit, the</span> engineering standards <em>platform.</em></h2>
-        <span class="gg-badge">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--gg-primary);"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M10 2h4"/></svg>
-          Get started in <b>minutes</b>
-        </span>
-      </div>
-      <div class="gg-steps">
-        <div class="gg-step gg-rise">
-          <span class="gg-icon">1</span>
-          <h4>Connect your repositories</h4>
-          <p>With <b>the click of a button</b>, from GitHub or GitLab. You can <b>start with just one repo</b>.</p>
-        </div>
-        <div class="gg-step gg-rise">
-          <span class="gg-icon">2</span>
-          <h4>Pick your standards</h4>
-          <p><b>Ready-made packs</b> in one click, or your own. Mark each one <b>Required, Major or Minor</b>.</p>
-        </div>
-        <div class="gg-step gg-rise">
-          <span class="gg-icon">3</span>
-          <h4>Stay in control</h4>
-          <p>A clear grade for every repo, <b>from A+ to F</b>, and <b>the exact reason</b> when something fails.</p>
-        </div>
-      </div>
-    </section>
-    </div>
-
-    <!-- App tour -->
-    <section class="gg-sec gg-reveal">
-      <div class="gg-sec__header">
-        <h2><span class="lite">See it</span> <em>in the app.</em></h2>
-        <p>Real screens from GitGrit. <b>Flip through</b> to see a repo go from <b>connected to graded</b>.</p>
-      </div>
-      <div class="gg-tour" id="gg-tour" role="region" aria-roledescription="carousel" aria-label="GitGrit app screens" tabindex="0">
-        <div class="gg-tour__frame">
-          <div class="gg-tour__bar" aria-hidden="true"><i></i><i></i><i></i><span class="gg-tour__url">app.gitgrit.dev</span></div>
-          <div class="gg-tour__stage">
-            <div class="gg-tour__track">
-              <figure class="gg-tour__slide" data-title="Pick from ready-made packs" data-text="Start from <b>standard packs</b> for Python, Node.js, Docker, security and more, or <b>write your own</b>.">
-                <img src="images/tour/marketplace.webp" alt="The Standard Marketplace with packs for agentic, Docker, documentation, Git, Node.js, Python and security standards" width="2160" height="1350" loading="lazy" draggable="false">
-              </figure>
-              <figure class="gg-tour__slide" data-title="Install in one click" data-text="Install just the standards you need, or <b>the whole pack</b> at once.">
-                <img src="images/tour/pack.webp" alt="The Repository Hygiene pack with five standards, each with labels, a version and an Installed badge" width="2160" height="1350" loading="lazy" draggable="false">
-              </figure>
-              <figure class="gg-tour__slide" data-title="Every standard is readable code" data-text="A few clear lines that give <b>the same answer every time</b>, <b>versioned</b> like the rest of your work.">
-                <img src="images/tour/standard-code.webp" alt="The CODEOWNERS File standard shown as a short Python function, with its labels, version and pack" width="2160" height="1350" loading="lazy" draggable="false">
-              </figure>
-              <figure class="gg-tour__slide" data-title="A grade for every repo" data-text="See <b>all your repositories at a glance</b>, graded <b>from A+&nbsp;to&nbsp;F</b>.">
-                <img src="images/tour/projects.webp" alt="The projects list with a grade, delivery speed, lead time and stack for each repository" width="2160" height="1350" loading="lazy" draggable="false">
-              </figure>
-              <figure class="gg-tour__slide" data-title="One page per project" data-text="Its <b>grade</b>, its <b>standards by importance</b> and <b>how fast it ships</b>, side by side.">
-                <img src="images/tour/project.webp" alt="A project page with grade B, thirteen attached standards by importance, delivery numbers and project details" width="2160" height="1350" loading="lazy" draggable="false">
-              </figure>
-              <figure class="gg-tour__slide" data-title="The exact reason" data-text="Every commit shows <b>what passed, what failed and why</b>, so the fix is obvious.">
-                <img src="images/tour/results.webp" alt="Results for the latest commit, listing the failed and passed standards with the reason for each" width="2160" height="1350" loading="lazy" draggable="false">
-              </figure>
-              <figure class="gg-tour__slide" data-title="The whole picture in one look" data-text="One dashboard tells you <b>what needs attention</b>, <b>how fast you ship</b> and where every project stands.">
-                <img src="images/tour/dashboard.webp" alt="The GitGrit dashboard with workspace health, delivery speed, AI budget and the projects that need attention" width="2160" height="1350" loading="lazy" draggable="false">
-              </figure>
-            </div>
-            <button type="button" class="gg-tour__side gg-tour__side--prev" aria-label="Previous screen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></span></button>
-            <button type="button" class="gg-tour__side gg-tour__side--next" aria-label="Next screen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
-          </div>
-        </div>
-        <div class="gg-tour__caption" aria-live="polite"><h3><span class="gg-tour__num"></span><span class="gg-tour__title"></span></h3><p class="gg-tour__text"></p></div>
-        <div class="gg-tour__dots"></div>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section class="gg-sec gg-faq gg-reveal" aria-labelledby="faq">
-      <div class="gg-sec__header">
-        <h2 id="faq"><span class="lite">Common</span> questions</h2>
-      </div>
-      <div class="gg-faq__list">
-        <details class="gg-faq__item">
-          <summary><h3>What is GitGrit?</h3></summary>
-          <p>GitGrit is an open-source engineering standards platform. You write each standard as short, readable code (or pick ready-made packs), and GitGrit checks every GitHub and GitLab repository against them on every push, pull request and tag. Each repository gets a grade from A+ to F, with the exact reason when something fails.</p>
-        </details>
-        <details class="gg-faq__item">
-          <summary><h3>How is GitGrit different from an AI code reviewer like CodeRabbit?</h3></summary>
-          <p>An AI reviewer comments on one pull request at a time. GitGrit checks the whole repository against the same standards everywhere, including repositories nobody is changing, and shows every repository's grade on one screen. Many teams use both.</p>
-        </details>
-        <details class="gg-faq__item">
-          <summary><h3>How is GitGrit different from Port, OpsLevel or Backstage scorecards?</h3></summary>
-          <p>Developer portals grade services in a catalog you first have to build and maintain. GitGrit works straight from your repositories: connect GitHub or GitLab, pick standards, and see grades in minutes. Each check is code, so it gives the same answer every time.</p>
-        </details>
-        <details class="gg-faq__item">
-          <summary><h3>Can AI coding agents use GitGrit?</h3></summary>
-          <p>Yes. Agents read the same standards through GitGrit, and every change, human or AI, is checked against them.</p>
-        </details>
-        <details class="gg-faq__item">
-          <summary><h3>Is GitGrit open source? Can I self-host it?</h3></summary>
-          <p>Yes. GitGrit is MIT-licensed and can be self-hosted, including air-gapped.</p>
-        </details>
-      </div>
-    </section>
-
-    <!-- CTA -->
-    <section class="gg-cta gg-reveal">
-      <div class="gg-cta__box gg-row">
-        <img class="gg-pic" src="images/story/frame-7.webp" alt="Clark leans back with a coffee as a rocket launches outside the window" loading="lazy" width="1254" height="1254">
-        <div>
-        <h2><span class="lite">More code.</span><br><span class="lite">Faster speed.</span><br><em>Same standards.</em></h2>
-        <p>We'd love to hear <b>what you're facing</b>, and see together if we can help.</p>
-        <div class="gg-cta__actions">
-          <a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-btn gg-btn--primary gg-demo"><svg class="gg-demo__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>Book a demo</a>
-          <a href="https://app.gitgrit.dev" class="gg-btn gg-btn--ghost">Get started &rarr;</a>
-        </div>
-        </div>
-      </div>
-    </section>
-
+<section class="standards" id="standards"><div class="wrap">
+ <div class="top">
+  <h2>Write a standard once. <b>Every repo answers.</b></h2>
+  <p class="lead">Say a Node.js version stops getting updates, and you want to know who still runs it. One short piece of code asks every repo, and each one tells you where it stands and why.</p>
+ </div>
+ <div class="picks" role="group" aria-label="Choose a standard"></div>
+ <div class="bench">
+  <figure class="code"><figcaption><span id="code-name"></span></figcaption><pre tabindex="0" aria-label="The standard's code"><code id="code"></code></pre></figure>
+  <div class="answers">
+   <p class="count" id="count" aria-live="polite"></p>
+   <ul id="answers"></ul>
   </div>
+ </div>
+ <p class="note">Example repos, shortened code. The full standards are in the <a href="{{ 'features/marketplace/' | url }}">Marketplace</a>, with packs for Node.js, Python, Docker, documentation and more. For rules that need judgment, <a href="{{ 'features/ai/' | url }}">an AI model you choose</a> can give the verdict.</p>
+</div></section>
 
+<section class="gate" id="gate">
+ <div class="wrap top">
+  <h2>People and agents <b>go through the same gate.</b></h2>
+  <p class="lead">Whoever wrote the change, it gets the same checks and the same grade. Add one job to your CI, and a change that breaks a Required standard stops before it merges.</p>
+ </div>
+ <div class="scene">
+  <video id="belt" poster="{{ 'images/home/gate.webp' | url }}" width="1920" height="824" muted loop playsinline preload="none" aria-label="Developers and small robots carry code side by side to a conveyor belt. It passes through a glowing turquoise gate where Clark stands with a coffee. Most pieces leave with a check mark, and a robot and a cat look at the one that was set aside."><source src="{{ 'images/home/gate.mp4' | url }}" type="video/mp4"></video>
+  <button type="button" id="belt-btn" aria-label="Pause the animation"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="pa" d="M7 5h4v14H7zM13 5h4v14h-4z"/><path class="pl" d="M8 5v14l11-7z"/></svg></button>
+ </div>
+ <div class="wrap"><ol class="path">
+  <li><h3>A change arrives</h3><p>On a push, a pull request or a tag, from GitHub or GitLab.</p></li>
+  <li><h3>Your standards run</h3><p><code>gitgrit check --wait</code> holds the build until they finish.</p></li>
+  <li><h3>You get the reason</h3><p>What passed, what failed, and exactly what to fix.</p></li>
+ </ol></div>
+</section>
 
+<section class="versus" id="versus"><div class="wrap">
+ <h2>AI reviewers suggest. <b>GitGrit verifies.</b></h2>
+ <p class="lead">Picture 48 repos, one square each. This is what each approach can tell you about them today.</p>
+ <ul class="cover">
+  <li><div><h3>AI code reviewer</h3><p>Comments on the pull request in front of it, and may answer differently next time. Works well next to GitGrit.</p></div><div class="dots" id="d-ai" role="img" aria-label="One of 48 repos is lit"></div></li>
+  <li><div><h3>Copied CI scripts</h3><p>The same YAML pasted repo by repo. Each copy drifts, and there is no view across them.</p></div><div class="dots" id="d-ci" role="img" aria-label="About half of the 48 repos are lit, in many different shades"></div></li>
+  <li class="us"><div><h3>GitGrit</h3><p>One set of standards, the same answer every time, in every repo. Also in the ones nobody is changing.</p></div><div class="dots" id="d-gg" role="img" aria-label="All 48 repos are lit"></div></li>
+ </ul>
+</div></section>
 
-  <script>
-    (function () {
-      var groups = document.querySelectorAll('.gg-rows, .gg-solutions, .gg-points, .gg-vs, .gg-steps');
-      groups.forEach(function (g) {
-        g.querySelectorAll('.gg-rise').forEach(function (el, i) { el.style.setProperty('--i', i); });
-      });
-      var items = document.querySelectorAll('.gg-rise');
-      if (!('IntersectionObserver' in window)) { items.forEach(function (el) { el.classList.add('is-in'); }); return; }
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
-      }, { threshold: 0.15 });
-      items.forEach(function (el) { io.observe(el); });
-    })();
-  </script>
+<section class="app" id="app"><div class="wrap">
+ <h2>Know where you stand <b>before anyone asks.</b></h2>
+ <div class="tabs" role="group" aria-label="App screens"></div>
+ <div class="frame"><div class="reel" tabindex="0" role="region" aria-label="GitGrit app screens">
+   <img src="{{ 'images/tour/projects.webp' | url }}" width="2160" height="1350" loading="lazy" alt="The projects list with a grade, delivery speed and lead time for each repository">
+   <img src="{{ 'images/tour/results.webp' | url }}" width="2160" height="1350" loading="lazy" alt="Results for a commit, with the reason for each failed and passed standard">
+   <img src="{{ 'images/tour/standard-code.webp' | url }}" width="2160" height="1350" loading="lazy" alt="The CODEOWNERS File standard shown as a short Python function">
+   <img src="{{ 'images/tour/marketplace.webp' | url }}" width="2160" height="1350" loading="lazy" alt="The Standard Marketplace with eight packs">
+   <img src="{{ 'images/tour/dashboard.webp' | url }}" width="2160" height="1350" loading="lazy" alt="GitGrit dashboard with a workspace health gauge, delivery speed and AI budget">
+  </div></div>
+ <div class="cap"><p class="lead" id="cap" aria-live="polite"></p><div class="row"><button type="button" class="arrow" id="prev" aria-label="Previous screen">&larr;</button><button type="button" class="arrow" id="next" aria-label="Next screen">&rarr;</button></div></div>
+</div></section>
 
-  <script>
-    (function () {
-      var root = document.getElementById('gg-tour');
-      if (!root) return;
-      var stage = root.querySelector('.gg-tour__stage');
-      var track = root.querySelector('.gg-tour__track');
-      var slides = track.querySelectorAll('.gg-tour__slide');
-      var prev = root.querySelector('.gg-tour__side--prev');
-      var next = root.querySelector('.gg-tour__side--next');
-      var num = root.querySelector('.gg-tour__num');
-      var title = root.querySelector('.gg-tour__title');
-      var text = root.querySelector('.gg-tour__text');
-      var dotsBox = root.querySelector('.gg-tour__dots');
-      var n = slides.length, i = 0;
+<section class="setup" id="setup"><div class="wrap">
+ <div>
+  <h2>First grade in <b>about 10 minutes.</b></h2>
+  <ol>
+   <li><h3>Connect GitHub or GitLab</h3><p>Pick the repos you want to try. One is enough.</p></li>
+   <li><h3>Choose your standards</h3><p>Install a ready-made pack, or write your own. Mark each one Required, Major or Minor.</p></li>
+   <li><h3>See the grade</h3><p>It shows up within a minute, and updates on every push.</p></li>
+  </ol>
+  <a href="{{ 'getting-started/quickstart/' | url }}" class="gg-btn gg-btn--primary">Open the quick start</a>
+ </div>
+ <figure class="code term"><figcaption>Or stay in your terminal</figcaption><pre tabindex="0" aria-label="Terminal example"><code><i>$</i> gitgrit marketplace install repo-hygiene
+<i>$</i> gitgrit project add --all-standards
+<i>$</i> gitgrit health
 
-      slides.forEach(function (s, k) {
-        s.setAttribute('aria-roledescription', 'slide');
-        s.setAttribute('aria-label', (k + 1) + ' of ' + n);
-        var d = document.createElement('button');
-        d.type = 'button';
-        d.setAttribute('aria-label', 'Screen ' + (k + 1) + ': ' + s.dataset.title);
-        d.addEventListener('click', function () { go(k); });
-        dotsBox.appendChild(d);
-      });
-      var dots = dotsBox.querySelectorAll('button');
+auth-service · project health
+Grade <b class="c">C</b> · 3 passed, 2 failed, 0 errored
 
-      function go(k) {
-        i = Math.max(0, Math.min(n - 1, k));
-        track.style.transform = 'translateX(' + (-i * 100) + '%)';
-        slides.forEach(function (s, j) { s.setAttribute('aria-hidden', j === i ? 'false' : 'true'); });
-        dots.forEach(function (d, j) { d.setAttribute('aria-current', j === i ? 'true' : 'false'); });
-        num.textContent = (i + 1) + '/' + n;
-        title.textContent = slides[i].dataset.title;
-        text.innerHTML = slides[i].dataset.text;
-        prev.hidden = i === 0;
-        next.hidden = i === n - 1;
-      }
+<b class="a">✓ passed</b>  100  README Exists
+<b class="a">✓ passed</b>  100  License File
+<b class="a">✓ passed</b>  100  CI Configuration Required
+<b class="f">✗ failed</b>    0  CODEOWNERS File
+           No CODEOWNERS file found
+<b class="f">✗ failed</b>   50  GitGrit Badge in README</code></pre></figure>
+ </div>
+ <div class="wrap"><ul class="trust">
+  <li><h3>Reads, never writes</h3><p>GitGrit only reads your code.</p></li>
+  <li><h3>Closed sandbox</h3><p>Every standard runs in its own isolated container.</p></li>
+  <li><h3>Open source</h3><p>MIT licensed. <a href="https://github.com/praktical-dev/gitgrit">Read all of it</a>.</p></li>
+  <li><h3>Yours to host</h3><p>In our cloud or on your servers, <a href="{{ 'self-hosting/' | url }}">even air-gapped</a>.</p></li>
+ </ul></div>
+</section>
 
-      // Swipe / drag to flip
-      var startX = null, dx = 0, dragged = false;
-      stage.addEventListener('pointerdown', function (e) {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        startX = e.clientX; dx = 0; dragged = false;
-      });
-      window.addEventListener('pointermove', function (e) {
-        if (startX === null) return;
-        dx = e.clientX - startX;
-        if (!dragged && Math.abs(dx) > 8) { dragged = true; stage.classList.add('is-dragging'); }
-        if (dragged) {
-          var edge = (i === 0 && dx > 0) || (i === n - 1 && dx < 0) ? 0.3 : 1;
-          track.style.transform = 'translateX(calc(' + (-i * 100) + '% + ' + (dx * edge) + 'px))';
-        }
-      });
-      window.addEventListener('pointerup', function () {
-        if (startX === null) return;
-        startX = null;
-        stage.classList.remove('is-dragging');
-        if (dragged) {
-          var limit = Math.min(80, stage.offsetWidth * 0.15);
-          go(dx < -limit ? i + 1 : dx > limit ? i - 1 : i);
-        }
-      });
-      window.addEventListener('pointercancel', function () { startX = null; stage.classList.remove('is-dragging'); go(i); });
+<section class="pricing" id="pricing"><div class="wrap">
+ <div class="top"><h2>Pay for projects, <b>not for people.</b></h2>
+ <p class="lead">Unlimited developers and unlimited standards on every plan.</p></div>
+ <ul class="plans">
+  <li data-plan="free"><h3>Free</h3><p class="price">$0</p><p><b>3 projects</b></p><p>3,000 standard executions a month</p><a href="https://app.gitgrit.dev">Start free</a></li>
+  <li data-plan="team"><h3>Team</h3><p class="price">$79 <small>a month</small></p><p><b>15 projects</b></p><p>20,000 standard executions a month</p><a href="https://app.gitgrit.dev">Start 14-day trial</a></li>
+  <li data-plan="business"><h3>Business</h3><p class="price">$249 <small>a month</small></p><p><b>50 projects</b></p><p>100,000 standard executions a month</p><a href="https://app.gitgrit.dev">Start 14-day trial</a></li>
+  <li data-plan="enterprise"><h3>Enterprise</h3><p class="price">Let's talk</p><p><b>Shaped around you</b></p><p>Self-hosting, SSO, security reviews and SLAs</p><a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}'>Book a demo</a></li>
+ </ul>
+ <p class="note">A project is one repo, or one part of a monorepo. One standard checked on one commit is one execution. <a href="{{ 'pricing/' | url }}">Yearly and euro prices</a></p>
+</div></section>
 
-      prev.addEventListener('click', function (e) { if (dragged) { e.preventDefault(); return; } go(i - 1); });
-      next.addEventListener('click', function (e) { if (dragged) { e.preventDefault(); return; } go(i + 1); });
-      root.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowRight') { go(i + 1); e.preventDefault(); }
-        else if (e.key === 'ArrowLeft') { go(i - 1); e.preventDefault(); }
-      });
+<section class="gg-sec gg-faq" aria-labelledby="faq"><div class="wrap">
+ <h2 id="faq">Common <b>questions</b></h2>
+ <div>
+  <details open><summary><h3>What is GitGrit?</h3></summary><p>GitGrit is an open-source engineering standards platform. You write each standard as short, readable code, or pick a ready-made pack. GitGrit checks every GitHub and GitLab repo against them on every push, pull request and tag, and gives each repo a grade from A+ to F.</p></details>
+  <details><summary><h3>How is GitGrit different from an AI code reviewer like CodeRabbit?</h3></summary><p>An AI reviewer comments on one pull request at a time. GitGrit checks the whole repo against the same standards everywhere, including repos nobody is changing, and shows every grade on one screen. You can use both.</p></details>
+  <details><summary><h3>How is GitGrit different from Port, OpsLevel or Backstage scorecards?</h3></summary><p>Developer portals grade services in a catalog that you first build and maintain. GitGrit works straight from your repos: connect GitHub or GitLab, pick standards, and see grades in minutes.</p></details>
+  <details><summary><h3>Can AI coding agents use GitGrit?</h3></summary><p>Yes. Through the command line and the API, an agent can check where a repo stands before it opens a pull request. Its changes are then checked like everyone else's.</p></details>
+  <details><summary><h3>How is the grade worked out?</h3></summary><p>It is the average of the standards' scores. Required and Major standards count twice as much as Minor ones. If a Required standard fails, the repo gets an F, whatever the average.</p></details>
+  <details><summary><h3>Is GitGrit open source? Can I self-host it?</h3></summary><p>Yes. GitGrit is MIT-licensed and can be self-hosted, including air-gapped.</p></details>
+ </div>
+</div></section>
 
-      go(0);
-    })();
-  </script>
+<section class="end">
+ <img src="{{ 'images/home/terrace.webp' | url }}" width="2560" height="1088" loading="lazy" alt="Clark and the team sit on a roof terrace at first light and watch a rocket climb on a turquoise trail.">
+ <div class="wrap"><h2>More code. More speed. <b>Same standards.</b></h2>
+ <p class="lead">Tell us what you're building, and we'll look together at whether GitGrit can help.</p>
+ <div class="row"><a href="https://cal.com/gitgrit-demo/30min" data-cal-link="gitgrit-demo/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view","useSlotsViewOnSmallScreen":"true"}' class="gg-btn gg-btn--primary">Book a demo</a><a href="https://app.gitgrit.dev" class="gg-btn gg-btn--ghost">Get started</a></div></div>
+</section>
+</div>
 
+  {% include "partials/home/script.html" %}
 {% endblock %}
 
 {% block content %}{% endblock %}
