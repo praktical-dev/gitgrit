@@ -432,11 +432,9 @@ class PlatformConnection(models.Model):
 
 
 class LLMProviderType(models.TextChoices):
-    """Provider identifiers that map directly to LiteLLM's provider prefixes.
-
-    A configured model is handed to LiteLLM as ``f"{provider_type}/{model}"``
-    (e.g. ``anthropic/claude-opus-4``, ``litellm_proxy/qwen-coder``), so these
-    values intentionally mirror LiteLLM's provider IDs — no translation layer.
+    """The AI providers a workspace can add. Each has a row of the same name in
+    the LLM client's ``PROVIDERS`` (``sandbox_image/llm_client``), and a model is
+    handed to the client as ``f"{provider_type}/{model}"``.
     """
 
     ANTHROPIC = "anthropic", "Anthropic"
@@ -447,14 +445,19 @@ class LLMProviderType(models.TextChoices):
     GEMINI = "gemini", "Google Gemini"
     MISTRAL = "mistral", "Mistral"
     OLLAMA = "ollama", "Ollama"
+    XAI = "xai", "xAI"
+    DEEPSEEK = "deepseek", "DeepSeek"
+    GROQ = "groq", "Groq"
+    OPENROUTER = "openrouter", "OpenRouter"
     LITELLM_PROXY = "litellm_proxy", "LiteLLM Proxy"
+    OPENAI_COMPATIBLE = "openai_compatible", "Other (OpenAI-compatible)"
 
 
 class LLMProvider(models.Model):
     """A workspace's LLM credential + endpoint. Mirrors PlatformConnection:
     a tenant can have many, including several of the same type with different
     keys. ``available_models`` is populated by discovery or manual entry.
-    Discovery runs on the background worker, which loads the LLM client
+    Discovery runs on the background worker, as it calls every model once
     (``LLMModelDiscovery``); ``models_status`` says whether it is under way."""
 
     class ModelsStatus(models.TextChoices):
@@ -472,7 +475,8 @@ class LLMProvider(models.Model):
     )
     display_name = models.CharField(max_length=255)
     base_url = models.URLField(max_length=2048, blank=True, default="")
-    api_key = EncryptedCharField(max_length=1024)
+    # Long enough for a Google service account's JSON key, encrypted.
+    api_key = EncryptedCharField(max_length=8192)
     available_models = models.JSONField(default=list, blank=True)
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
