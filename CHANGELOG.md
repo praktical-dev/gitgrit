@@ -7,10 +7,13 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.33.0] - 2027-01-01
+
 - Evidence: every result shows the exact lines and files it rests on, read back and verified by GitGrit at the commit the run read
 - Compliance reports: pick standards by label and projects by stack, see results and gaps with their evidence, as of any past day; save copies, PDF and JSON
 - Marketplace standards record evidence: update the ones you installed to get it
 - A run started without a commit (attaching a standard, **Run**) reads the commit its check names, not wherever the branch is by then
+- Delivery metrics: each new version uploaded to an artifact project's default branch counts as a delivery
 - Privacy Policy and DPA: what evidence GitGrit stores, why, and for how long
 
 ## [0.32.1] - 2027-01-01
