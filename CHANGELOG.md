@@ -7,6 +7,9 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.34.0] - 2027-01-01
+
+- AI standards no longer end in an error when the model leaves the verdict out of its answer: it is asked again
 - AI providers are called by GitGrit's own small client instead of LiteLLM, which is gone along with the 30 or so packages it brought
 - AI runs cost fewer tokens on every provider: the model answers in its last turn instead of an extra one, and file lists and contents are sent more compactly. `list_files` takes an optional directory
 - AI runs on Claude read the conversation so far from the prompt cache, at a tenth of the input price or less, and every run records its cached tokens
