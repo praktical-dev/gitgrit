@@ -7,6 +7,10 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- AI providers are called by GitGrit's own small client instead of LiteLLM, which is gone along with the 30 or so packages it brought
+- New AI providers: xAI, DeepSeek, Groq, OpenRouter and any OpenAI-compatible endpoint
+- Google Vertex AI works: it signs in with a service account, whose key stays out of the sandbox
+
 ## [0.32.1] - 2027-01-01
 
 - Dashboard: fits phones and tablets (gauges, tables, AI budgets and the stack map), and nothing on it covers the navbar when it scrolls

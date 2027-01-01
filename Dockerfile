@@ -20,8 +20,8 @@ RUN apt-get update && apt-get upgrade -y && \
 # Install the EXACT versions recorded in uv.lock. `--locked` asserts the
 # lockfile is up to date with pyproject.toml and never re-resolves: an edited
 # dependency spec without a matching `uv lock` fails the build instead of
-# silently floating to a newer version (which is how litellm 1.92 and mcp 2.0
-# shipped broken images). To change versions: `uv lock` and commit uv.lock.
+# silently floating to a newer version (which is how two
+# releases shipped broken images). To change versions: `uv lock` and commit uv.lock.
 COPY pyproject.toml uv.lock ./
 # --no-cache keeps uv's download cache (a second copy of every package) out
 # of the image. pip is only needed to install uv, so it's removed afterwards:

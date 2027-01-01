@@ -10,10 +10,8 @@ class SandboxInput:
     """What one run's sandbox is given.
 
     Only a standard whose ``evaluate`` takes ``llm`` (read from its code, never
-    run) gets the workspace's AI roles. Without them the sandbox never loads
-    the model library, which took about ten seconds and 200 MB on every run of
-    every standard in a workspace with AI set up, and the run gets a plain
-    run's limits. A standard that asks for ``llm`` with no role set up still
+    run) gets the workspace's AI roles. Any other run never sees the
+    workspace's AI keys, and gets a plain run's limits. A standard that asks for ``llm`` with no role set up still
     gets the sandbox's own message saying so."""
 
     config: dict
