@@ -47,13 +47,13 @@ report and a saved copy.{% endcomment %}{% load time_tags %}
     <h2 class="card-title">Overview</h2>
     <div class="overflow-x-auto">
       <table class="table table-sm report-grid">
-        <thead><tr><th class="sticky left-0 z-10 bg-base-100">Standard</th>{% for project in page.projects %}<th class="text-center font-medium" title="{{ project.name }}"><span class="block max-w-28 truncate mx-auto">{{ project.name }}</span></th>{% endfor %}</tr></thead>
+        <thead><tr><th class="sticky left-0 z-10 max-sm:bg-base-100{% if page.projects|length > 6 %} bg-base-100{% endif %}">Standard</th>{% for project in page.projects %}<th class="text-center font-medium" title="{{ project.name }}"><span class="block max-w-28 truncate mx-auto">{{ project.name }}</span></th>{% endfor %}</tr></thead>
         <tbody>
           {% for s in page.standards %}
             <tr>
-              <th scope="row" class="sticky left-0 z-10 bg-base-100 font-medium max-w-40 sm:max-w-64 break-words">{{ s.name }}</th>
+              <th scope="row" class="sticky left-0 z-10 max-sm:bg-base-100{% if page.projects|length > 6 %} bg-base-100{% endif %} font-medium max-w-40 sm:max-w-64 break-words">{{ s.name }}</th>
               {% for cell in s.grid %}
-                <td class="text-center">{% if cell.anchor %}<a href="#{{ cell.anchor }}" class="inline-block px-2 py-0.5 rounded hover:bg-base-200 {{ cell.tone }}" title="{{ cell.project }}: {{ cell.words }}" aria-label="{{ cell.project }}: {{ cell.words }}">{{ cell.symbol }}</a>{% else %}<span class="inline-block px-2 py-0.5 {{ cell.tone }}" title="{{ cell.project }}: {{ cell.words }}" role="img" aria-label="{{ cell.project }}: {{ cell.words }}">{{ cell.symbol }}</span>{% endif %}</td>
+                <td class="text-center">{% if cell.anchor %}<a href="#{{ cell.anchor }}" class="inline-block min-w-8 px-2 py-0.5 text-base font-semibold rounded hover:bg-base-200 {{ cell.tone }}" title="{{ cell.project }}: {{ cell.words }}" aria-label="{{ cell.project }}: {{ cell.words }}">{{ cell.symbol }}</a>{% else %}<span class="inline-block min-w-8 px-2 py-0.5 text-base font-semibold {{ cell.tone }}" title="{{ cell.project }}: {{ cell.words }}" role="img" aria-label="{{ cell.project }}: {{ cell.words }}">{{ cell.symbol }}</span>{% endif %}</td>
               {% endfor %}
             </tr>
           {% endfor %}
@@ -83,7 +83,7 @@ report and a saved copy.{% endcomment %}{% load time_tags %}
         </div>
         <div class="px-1 sm:px-3 pt-1 space-y-1 text-sm">
           {% if s.not_checked %}<p><span class="font-medium">Not checked</span> <span class="opacity-70">on {{ s.not_checked|join:", " }}: the standard is not attached there.</span></p>{% endif %}
-          {% if s.not_run %}<p><span class="font-medium">Not run yet</span> <span class="opacity-70">on {{ s.not_run|join:", " }}.</span></p>{% endif %}
+          {% if s.not_run %}<p><span class="font-medium">{% if page.as_of_day %}No result by then{% else %}Not run yet{% endif %}</span> <span class="opacity-70">on {{ s.not_run|join:", " }}.</span></p>{% endif %}
           {% if s.does_not_apply %}<p class="opacity-60">Does not apply to {{ s.does_not_apply|join:", " }}.</p>{% endif %}
         </div>
       </section>

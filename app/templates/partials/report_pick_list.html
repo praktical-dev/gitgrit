@@ -4,9 +4,9 @@ stack already covers shows a check mark instead of its box (static/app/report-fo
 <div data-pick-list>
   <input type="search" class="input input-bordered input-sm w-full mb-2" placeholder="Search {{ noun }}s" aria-label="Search {{ noun }}s"
          autocomplete="off" data-pick-search onkeydown="if (event.key === 'Enter') event.preventDefault()">
-  <ul class="max-h-80 overflow-y-auto rounded-box border border-base-300 divide-y divide-base-300">
+  <ul class="max-h-80 overflow-y-auto rounded-box border border-base-300">
     {% for option in options %}
-      <li data-pick-option data-groups="{{ option.group_ids }}" data-search="{{ option.search_text }}">
+      <li class="border-b border-base-300 last:border-b-0" data-pick-option data-groups="{{ option.group_ids }}" data-search="{{ option.search_text }}">
         <label class="flex items-start gap-3 px-3 py-2 cursor-pointer hover:bg-base-200">
           <input type="checkbox" class="checkbox checkbox-sm mt-0.5" name="{{ field }}" value="{{ option.id }}"{% if option.picked %} checked{% endif %}>
           <span class="hidden w-5 shrink-0 text-center text-success" data-pick-covered aria-hidden="true">✓</span>

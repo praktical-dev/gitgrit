@@ -21,7 +21,7 @@ Expects `r` (presentation.compliance.ReportRow) with `c` its control; `opened` s
   </summary>
   {% if r.has_result %}
     <div class="px-1 sm:pl-15 sm:pr-3 pb-4 space-y-3">
-      <p class="text-xs opacity-60">{% if c.standard_version %}Standard v{{ c.standard_version }} · {% endif %}{% if c.revision %}commit <code>{{ c.revision|slice:":12" }}</code> · {% endif %}{% local_time c.ran_at "j M Y, H:i" %}{% if r.run_opens %} · <a href="{% url 'standard_execution_detail' c.execution_id %}" class="link link-hover no-print">Open the run &rarr;</a>{% endif %}<span class="print-only"> · run {{ c.execution_id|slice:":8" }}</span></p>
+      <p class="text-xs opacity-60">{% if c.standard_version %}Standard v{{ c.standard_version }} · {% endif %}{% if c.revision %}commit <code>{{ c.revision|slice:":12" }}</code> · {% endif %}{% local_time c.ran_at "j M Y, H:i" %}{% if r.run_opens %}<span class="no-print"> · <a href="{% url 'standard_execution_detail' c.execution_id %}" class="link link-hover">Open the run &rarr;</a></span>{% endif %}<span class="print-only"> · run {{ c.execution_id|slice:":8" }}</span></p>
       {% if r.evidence %}
         {% include "partials/evidence_list.html" with items=r.evidence one_commit=True %}
       {% elif with_evidence %}

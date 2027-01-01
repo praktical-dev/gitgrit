@@ -141,6 +141,7 @@ class WorkspaceReportTests(TestCase):
             response = self.open(report, date=self.day(days_ago))
             self.assertEqual(self.outcomes(response)[pair], expected, days_ago)
         self.assertContains(self.open(report, date=self.day(5)), "Claim from 9 days ago")
+        self.assertContains(self.open(report, date=self.day(20)), "No result by then")
 
     def test_projects_added_later_are_left_out_of_a_past_day(self):
         Project.objects.filter(pk=self.auth.pk).update(created_at=timezone.now())

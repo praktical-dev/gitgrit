@@ -31,7 +31,7 @@ page, its PDF, its JSON and a saved copy always carry the same choice.{% endcomm
   <div class="flex flex-wrap items-center gap-x-5 gap-y-3 mb-6 no-print" hx-target="#workspace-report" hx-select="#workspace-report" hx-swap="outerHTML" hx-push-url="true" data-report-choices>
     <div class="flex items-center gap-2 text-sm">
       <label for="report-date">Results as of</label>
-      <input type="date" id="report-date" name="date" value="{{ when|default:today }}" max="{{ today|date:'Y-m-d' }}"{% if earliest %} min="{{ earliest|date:'Y-m-d' }}"{% endif %} class="input input-bordered input-sm w-auto"
+      <input type="date" id="report-date" name="date" value="{% if when %}{{ when }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" max="{{ today|date:'Y-m-d' }}"{% if earliest %} min="{{ earliest|date:'Y-m-d' }}"{% endif %} class="input input-bordered input-sm w-auto"
              hx-get="?show={{ show }}&evidence={{ evidence }}" hx-trigger="change delay:400ms" data-no-loader>
       {% if when %}<a href="?show={{ show }}&evidence={{ evidence }}" hx-get="?show={{ show }}&evidence={{ evidence }}" data-no-loader class="link">Back to now</a>{% endif %}
     </div>
@@ -52,9 +52,9 @@ page, its PDF, its JSON and a saved copy always carry the same choice.{% endcomm
     <div class="card-body p-5 sm:p-6 gap-4">
       <h2 class="card-title">Saved copies</h2>
       {% if copies %}
-        <ul class="divide-y divide-base-300">
+        <ul>
           {% for copy in copies %}
-            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm" data-report-copy>
+            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-base-300 py-2 text-sm last:border-b-0" data-report-copy>
               <a href="{% url 'report_copy' report.pk copy.pk %}" class="link link-hover font-medium">Results as of {% if copy.as_of_day %}{{ copy.as_of_day|date:"j M Y" }}{% else %}{% local_time copy.as_of "j M Y, H:i" %}{% endif %}</a>
               <span class="opacity-60">saved {% local_time copy.created_at "j M Y, H:i" %}{% if copy.created_by_name %} by {{ copy.created_by_name }}{% endif %}</span>
             </li>
