@@ -13,14 +13,19 @@ class Conclusion(StrEnum):
     CONTESTED = "contested"
     ERROR = "error"
     NOT_RUN = "not_run"
+    NOT_CHECKED = "not_checked"
     HOLDS_UNVERIFIED = "holds_unverified"
     HOLDS = "holds"
     DOES_NOT_APPLY = "does_not_apply"
 
     @classmethod
-    def of(cls, status: str | None, standing: EvidenceStanding, applies: bool = True) -> Conclusion:
+    def of(
+        cls, status: str | None, standing: EvidenceStanding, applies: bool = True, attached: bool = True
+    ) -> Conclusion:
         if not status:
-            return cls.NOT_RUN if applies else cls.DOES_NOT_APPLY
+            if not applies:
+                return cls.DOES_NOT_APPLY
+            return cls.NOT_RUN if attached else cls.NOT_CHECKED
         if standing is EvidenceStanding.CONTESTED:
             return cls.CONTESTED
         if status == "error":
@@ -51,6 +56,7 @@ class Conclusion(StrEnum):
             Conclusion.CONTESTED: "Evidence contradicted",
             Conclusion.ERROR: "Could not be checked",
             Conclusion.NOT_RUN: "Not run",
+            Conclusion.NOT_CHECKED: "Not checked",
             Conclusion.HOLDS_UNVERIFIED: "Holds, evidence incomplete",
             Conclusion.HOLDS: "Holds",
             Conclusion.DOES_NOT_APPLY: "Does not apply",
@@ -63,7 +69,8 @@ class Conclusion(StrEnum):
             Conclusion.CONTESTED: "Cited evidence does not match the files; review before relying on this result.",
             Conclusion.ERROR: "The standard errored, so the project was not checked.",
             Conclusion.NOT_RUN: "Attached, but no result on the project's branch yet.",
+            Conclusion.NOT_CHECKED: "The standard is not attached to this project, so nothing checks it here.",
             Conclusion.HOLDS_UNVERIFIED: "Passed, but not every piece of evidence was verified (or none was recorded).",
             Conclusion.HOLDS: "Passed, and GitGrit verified every piece of evidence against the files.",
-            Conclusion.DOES_NOT_APPLY: "Attached, but it is for languages this project does not use, so it never runs here.",
+            Conclusion.DOES_NOT_APPLY: "It is for languages this project does not use, so it never runs here.",
         }[self]

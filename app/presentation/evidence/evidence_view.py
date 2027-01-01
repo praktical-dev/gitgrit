@@ -17,6 +17,8 @@ class EvidenceView:
     url: str
     # The Git platform ``url`` opens, by name ("GitHub").
     platform: str = ""
+    # Whether its proof can still be opened: a saved report outlives the run.
+    can_open: bool = True
 
     @classmethod
     def all_of(cls, execution) -> list[EvidenceView]:

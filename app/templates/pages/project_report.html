@@ -79,7 +79,7 @@ place; the page, its PDF and its JSON always carry the same choice. Every row op
         <section>
           <h3 class="px-1 sm:px-3 pb-1 text-xs font-semibold uppercase tracking-wider opacity-60" data-report-section>{{ section.heading }} · {{ section.rows|length }}</h3>
           <div class="space-y-1">
-            {% for r in section.rows %}{% include "partials/report_result.html" with c=r.control ex=r.execution opened=section.opened %}{% endfor %}
+            {% for r in section.rows %}{% include "partials/report_result.html" with c=r.control opened=section.opened with_evidence=report.with_evidence %}{% endfor %}
           </div>
         </section>
       {% empty %}

@@ -1,0 +1,25 @@
+{% comment %}What the report form's picks cover right now. Expects `coverage`
+(application.compliance.ReportCoverage).{% endcomment %}
+{% with standards=coverage.scope.standards projects=coverage.scope.projects %}
+<div class="space-y-3 text-sm">
+  <p><span class="font-semibold">{{ standards|length }} standard{{ standards|length|pluralize }}</span> on <span class="font-semibold">{{ projects|length }} project{{ projects|length|pluralize }}</span></p>
+  {% if standards and projects %}
+    {% if coverage.not_checked_count %}
+      <div>
+        <p class="text-warning">{{ coverage.not_checked_count }} of {{ coverage.checks }} checks will show as gaps: the standard is not attached to the project.</p>
+        <ul class="mt-2 max-h-56 overflow-y-auto space-y-2 text-xs">
+          {% for standard, missing in coverage.not_checked %}
+            <li><span class="font-medium">{{ standard.name }}</span><br><span class="opacity-60">{% for project in missing %}{{ project.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% elif coverage.checks %}
+      <p class="opacity-70">Every standard is attached where it applies.</p>
+    {% else %}
+      <p class="text-warning">None of these standards is for the languages these projects use.</p>
+    {% endif %}
+  {% else %}
+    <p class="opacity-70">Pick {% if not standards %}a label or standards{% endif %}{% if not standards and not projects %} and {% endif %}{% if not projects %}a stack or projects{% endif %}.</p>
+  {% endif %}
+</div>
+{% endwith %}

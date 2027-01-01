@@ -30,6 +30,7 @@ from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
 from app.domain.free_plan import FREE_PLAN
+from app.domain.standard_criteria import language_matches
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
@@ -110,6 +111,11 @@ class Tenant(models.Model):
     def plan_limits(self):
         """The free plan's ``PlanLimits`` for a limited workspace, else None."""
         return FREE_PLAN if self.limited else None
+
+    @property
+    def history_days(self) -> int | None:
+        """How many days of results the workspace keeps; None keeps them all."""
+        return self.plan_limits.history_days if self.limited else None
 
 
 class Membership(models.Model):
@@ -875,6 +881,13 @@ class Project(models.Model):
         """True when the project's files arrive as uploaded archives (one
         ``ArtifactCommit`` each) instead of from a Git repository."""
         return self.platform == Platform.ARTIFACT
+
+    def takes(self, standard) -> bool:
+        """Whether ``standard`` is for this project's languages. While its
+        languages are not known yet, every standard may be."""
+        return not self.languages or language_matches(
+            (standard.criteria or {}).get("languages", []), self.languages
+        )
 
     @property
     def location(self) -> RootPath:
@@ -2064,6 +2077,67 @@ class Evidence(models.Model):
         if self.observed_start_line is None:
             return []
         return list(enumerate(self.observed.split("\n"), self.observed_start_line))
+
+
+class Report(models.Model):
+    """A kind of report a workspace keeps, such as "SOC 2": which standards
+    it covers and on which projects (``app.domain.compliance``, rule 6).
+    Labels, stacks and ``all_projects`` stay live; ``standards`` and
+    ``projects`` are the ones picked by hand."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="reports")
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    labels = models.ManyToManyField(StandardLabel, related_name="reports", blank=True)
+    standards = models.ManyToManyField(Standard, related_name="reports", blank=True)
+    all_projects = models.BooleanField(default=False)
+    stacks = models.ManyToManyField(Stack, related_name="reports", blank=True)
+    projects = models.ManyToManyField(Project, related_name="reports", blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "reports"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class ReportCopyIsFinal(Exception):
+    """A saved copy of a report never changes."""
+
+
+class ReportCopy(models.Model):
+    """A report as it was generated, kept whole (rule 9): ``content`` is
+    everything it states and ``fingerprint`` its SHA-256. It points at
+    nothing it needs, so it outlives the runs and projects it is about."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="copies")
+    # The moment its results are from, and the past day picked, if one was.
+    as_of = models.DateTimeField()
+    as_of_day = models.DateField(null=True, blank=True)
+    content = models.JSONField()
+    fingerprint = models.CharField(max_length=64)
+    created_by_name = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "report_copies"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.report} as of {self.as_of:%Y-%m-%d}"
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ReportCopyIsFinal("A saved copy of a report never changes.")
+        super().save(*args, **kwargs)
 
 
 class CommitScore(models.Model):

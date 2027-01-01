@@ -3,13 +3,14 @@ from __future__ import annotations
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from app.application.compliance.evidence_content import EvidenceContent
+from app.application.compliance.project_content import ProjectContent
 from app.application.compliance.project_report import ProjectReport
 from app.application.standard_results import current_results
 from app.domain.compliance import ComplianceReport, ControlResult, ReportSelection
 from app.domain.evidence import EvidenceSummary
 from app.domain.importance import Importance
 from app.domain.models import Evidence, Project, ProjectStandard, StandardExecution
-from app.domain.standard_criteria import language_matches
 
 
 class ProjectReportBuilder:
@@ -43,9 +44,9 @@ class ProjectReportBuilder:
             run = executions.get(key)
             controls.append(self._control(attachment, run))
             if run is not None:
-                appendix[key] = [self._item(e) for e in run.evidence.all()]
+                appendix[key] = [EvidenceContent.of(e) for e in run.evidence.all()]
         report = ComplianceReport(
-            project=self._project(project),
+            project=ProjectContent.of(project),
             generated_at=timezone.now().replace(microsecond=0),
             generated_by=generated_by,
             controls=tuple(controls),
@@ -63,9 +64,7 @@ class ProjectReportBuilder:
                 standard_id=str(standard.pk), standard_name=standard.name,
                 importance=Importance(attachment.importance), status=None, score=None, message="",
                 ran_at=None, revision="", standard_version=None, evidence=EvidenceSummary(),
-                applies=language_matches(
-                    (standard.criteria or {}).get("languages", []), attachment.project.languages or []
-                ),
+                applies=attachment.project.takes(standard),
             )
         check = run.commit_check
         return ControlResult(
@@ -82,43 +81,3 @@ class ProjectReportBuilder:
             evidence=run.evidence_summary,
             execution_id=str(run.pk),
         )
-
-    @staticmethod
-    def _item(evidence: Evidence) -> dict:
-        return {
-            "kind": evidence.kind,
-            "supports": evidence.supports,
-            "claim": evidence.claim,
-            "scope": evidence.scope,
-            "path": evidence.path,
-            "start_line": evidence.start_line,
-            "end_line": evidence.end_line,
-            "start_column": evidence.start_column,
-            "end_column": evidence.end_column,
-            "quote": evidence.quote,
-            "revision": evidence.revision,
-            "verification": {
-                "state": evidence.state,
-                "note": evidence.note,
-                "observed": evidence.observed,
-                "observed_start_line": evidence.observed_start_line,
-                "observed_end_line": evidence.observed_end_line,
-                "observed_start_column": evidence.observed_start_column,
-                "observed_end_column": evidence.observed_end_column,
-                "content_sha256": evidence.content_sha256,
-                "verified_at": evidence.verified_at.isoformat() if evidence.verified_at else None,
-            },
-        }
-
-    @staticmethod
-    def _project(project: Project) -> dict:
-        return {
-            "id": str(project.pk),
-            "name": project.name,
-            "workspace": project.tenant.name,
-            "platform": project.platform,
-            "repository": project.repository_label,
-            "default_branch": project.default_branch,
-            "web_url": project.web_url,
-            "lifecycle": project.lifecycle,
-        }

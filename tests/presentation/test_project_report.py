@@ -60,6 +60,10 @@ class ProjectReportViewTests(TestCase):
         ruby = baker.make("app.Standard", tenant=self.tenant, name="Ruby version", criteria={"languages": ["Ruby"]})
         ProjectStandard.objects.create(project=self.project, standard=ruby)
         url = reverse("project_report", args=[self.project.pk])
+        # Languages not known yet: nothing says the standard is not for it.
+        self.assertNotContains(self.client.get(url), "Does not apply")
+        self.project.languages = ["Python"]
+        self.project.save()
 
         self.assertContains(self.client.get(url), "Does not apply")
         short = self.client.get(url, {"show": "attention", "evidence": "0"})

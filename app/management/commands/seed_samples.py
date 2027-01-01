@@ -3,7 +3,8 @@
 Creates a demo user and the "Acme Samples" workspace, installs marketplace
 standards, and adds three artifact projects whose files are built here (no
 Git platform, no network): one that holds most standards, two that break
-some. Each project's files are uploaded as a commit, which queues its
+some. A "SOC 2" report covers the standards labelled soc2 on every project.
+Each project's files are uploaded as a commit, which queues its
 standards exactly as a push would, so the procrastinate worker runs them in
 the local sandbox and real results (and their evidence) land in the app.
 
@@ -20,7 +21,8 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from app.application import artifact_service, marketplace_service
-from app.domain.models import Membership, Tenant, User
+from app.application.compliance import ReportService
+from app.domain.models import Membership, StandardLabel, Tenant, User
 
 WORKSPACE = "Acme Samples"
 SLUG = "acme-samples"
@@ -139,6 +141,17 @@ class Command(BaseCommand):
                 )
                 for name, spec in PROJECTS.items()
             ]
+            soc2 = StandardLabel.objects.create(tenant=tenant, name="soc2")
+            soc2.standards.set(standard_ids[:6])
+            ReportService.save(
+                tenant,
+                {
+                    "name": "SOC 2",
+                    "description": "What our auditor asks for from the code.",
+                    "labels": [soc2], "standards": [], "all_projects": True, "stacks": [], "projects": [],
+                },
+                by=user,
+            )
         for project, spec in projects:
             artifact_service.upload_commit(
                 project, _zip(spec["files"]), message="Sample build", author="seed_samples", user=user

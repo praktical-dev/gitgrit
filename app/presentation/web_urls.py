@@ -119,6 +119,17 @@ from app.presentation.views.github_app_views import (
 )
 from app.presentation.views.badge_views import project_badge
 from app.presentation.views.report_views import project_report, project_report_json
+from app.presentation.views.workspace_report_views import (
+    create_report,
+    delete_report,
+    delete_report_copy,
+    edit_report,
+    report_copy,
+    report_coverage,
+    report_detail,
+    report_list,
+    save_report_copy,
+)
 from app.presentation.views.evidence_views import evidence_file, evidence_proof
 from app.presentation.views.feedback_views import feedback_history, submit_feedback
 from app.presentation.views.profile_views import (
@@ -433,6 +444,16 @@ urlpatterns = [
         StandardExecutionDetailView.as_view(),
         name="standard_execution_detail",
     ),
+    # Reports
+    path("reports/", report_list, name="report_list"),
+    path("reports/new/", create_report, name="create_report"),
+    path("reports/coverage/", report_coverage, name="report_coverage"),
+    path("reports/<uuid:pk>/", report_detail, name="report_detail"),
+    path("reports/<uuid:pk>/edit/", edit_report, name="edit_report"),
+    path("reports/<uuid:pk>/delete/", delete_report, name="delete_report"),
+    path("reports/<uuid:pk>/copies/", save_report_copy, name="save_report_copy"),
+    path("reports/<uuid:pk>/copies/<uuid:copy_pk>/", report_copy, name="report_copy"),
+    path("reports/<uuid:pk>/copies/<uuid:copy_pk>/delete/", delete_report_copy, name="delete_report_copy"),
     path("evidence/<uuid:pk>/", evidence_proof, name="evidence_proof"),
     path("evidence/<uuid:pk>/file/", evidence_file, name="evidence_file"),
     path(

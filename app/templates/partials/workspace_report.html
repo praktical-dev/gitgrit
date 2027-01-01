@@ -1,0 +1,103 @@
+{% comment %}A workspace report: its summary, the grid (standards down, projects across) and every result
+with its evidence. Expects `page` (presentation.compliance.WorkspaceReportPage); the same for a live
+report and a saved copy.{% endcomment %}{% load time_tags %}
+<div class="card bg-base-100 shadow-xl mb-6" data-report-summary>
+  <div class="card-body p-5 sm:p-6 gap-6">
+    {% if page.as_of_day %}
+      <div class="text-sm space-y-1" data-report-past>
+        <p>Results as they stood at the end of <span class="font-semibold">{{ page.as_of_day|date:"j M Y" }}</span>. The choice of standards and projects is from when the report was made.</p>
+        {% if page.scope.projects_added_later %}<p class="opacity-70">{{ page.scope.projects_added_later }} project{{ page.scope.projects_added_later|pluralize }} added to GitGrit after that day {{ page.scope.projects_added_later|pluralize:"is,are" }} left out.</p>{% endif %}
+        {% if page.history_days %}<p class="text-warning">This workspace keeps {{ page.history_days }} days of results. A check whose result from then was already deleted shows as not run or not checked.</p>{% endif %}
+      </div>
+    {% endif %}
+    {% with summary=page.summary ev=page.summary.evidence %}
+    <div class="flex flex-wrap items-start gap-x-10 gap-y-5">
+      <div class="flex-1 min-w-0 basis-80 space-y-2.5">
+        {% if summary.checks %}
+          <p class="text-lg font-semibold" data-report-headline>{{ summary.standards_met }} of {{ summary.standards }} standard{{ summary.standards|pluralize }} met on every project</p>
+          <div class="flex h-2 w-full max-w-lg gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+            {% for tally in page.tallies %}{% if tally.count %}<span class="{% if tally.tone == 'success' %}bg-success{% elif tally.tone == 'error' %}bg-error{% elif tally.tone == 'warning' %}bg-warning{% else %}bg-base-content/30{% endif %}" style="flex: {{ tally.count }}"></span>{% endif %}{% endfor %}
+          </div>
+          <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{% for tally in page.tallies %}<span class="whitespace-nowrap"><span class="inline-block h-2 w-2 rounded-full {% if tally.tone == 'success' %}bg-success{% elif tally.tone == 'error' %}bg-error{% elif tally.tone == 'warning' %}bg-warning{% else %}bg-base-content/30{% endif %}"></span> {{ tally.count }} {{ tally.label }}</span>{% endfor %}<span class="opacity-60">of {{ summary.checks }} check{{ summary.checks|pluralize }}</span></p>
+        {% else %}
+          <p class="text-sm opacity-70">Nothing to check: no standard in this report is for these projects.</p>
+        {% endif %}
+      </div>
+      <div class="basis-64 grow sm:grow-0 space-y-1 text-sm" data-report-evidence>
+        <p class="font-medium">{% if ev.total %}{{ ev.verified }} of {{ ev.total }} piece{{ ev.total|pluralize }} of evidence verified{% else %}No evidence recorded{% endif %}</p>
+        {% if ev.total %}<p class="text-xs opacity-60">GitGrit re-read each cited location itself after the run.</p>{% endif %}
+        {% if ev.mismatched %}<p class="text-xs text-error">{{ ev.mismatched }} contradicted by the files</p>{% endif %}
+        {% if ev.unverifiable %}<p class="text-xs text-warning">{{ ev.unverifiable }} could not be read back</p>{% endif %}
+        {% if summary.conclusions.holds_unverified %}<p class="text-xs opacity-60">{{ summary.conclusions.holds_unverified }} met without full evidence</p>{% endif %}
+      </div>
+    </div>
+    {% endwith %}
+    <dl class="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+      <div><dt class="text-xs opacity-60">Workspace</dt><dd>{{ page.workspace }}</dd></div>
+      <div class="min-w-0"><dt class="text-xs opacity-60">Standards</dt><dd class="break-words">{{ page.standards|length }}{% if page.scope.labels %}, labelled {{ page.scope.labels|join:", " }}{% endif %}</dd></div>
+      <div class="min-w-0"><dt class="text-xs opacity-60">Projects</dt><dd class="break-words">{{ page.projects|length }}{% if page.scope.all_projects %}, the whole workspace{% elif page.scope.stacks %}, from {{ page.scope.stacks|join:", " }}{% endif %}</dd></div>
+      <div><dt class="text-xs opacity-60">Prepared by</dt><dd>{{ page.generated_by|default:"—" }}, {% local_time page.generated_at "j M Y, H:i" %}</dd></div>
+    </dl>
+  </div>
+</div>
+
+{% if page.standards and page.projects %}
+<div class="card bg-base-100 shadow-xl mb-6{% if not page.grid_fits_paper %} no-print{% endif %}" data-report-grid>
+  <div class="card-body p-5 sm:p-6 gap-4">
+    <h2 class="card-title">Overview</h2>
+    <div class="overflow-x-auto">
+      <table class="table table-sm report-grid">
+        <thead><tr><th class="sticky left-0 z-10 bg-base-100">Standard</th>{% for project in page.projects %}<th class="text-center font-medium" title="{{ project.name }}"><span class="block max-w-28 truncate mx-auto">{{ project.name }}</span></th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for s in page.standards %}
+            <tr>
+              <th scope="row" class="sticky left-0 z-10 bg-base-100 font-medium max-w-40 sm:max-w-64 break-words">{{ s.name }}</th>
+              {% for cell in s.grid %}
+                <td class="text-center">{% if cell.anchor %}<a href="#{{ cell.anchor }}" class="inline-block px-2 py-0.5 rounded hover:bg-base-200 {{ cell.tone }}" title="{{ cell.project }}: {{ cell.words }}" aria-label="{{ cell.project }}: {{ cell.words }}">{{ cell.symbol }}</a>{% else %}<span class="inline-block px-2 py-0.5 {{ cell.tone }}" title="{{ cell.project }}: {{ cell.words }}" role="img" aria-label="{{ cell.project }}: {{ cell.words }}">{{ cell.symbol }}</span>{% endif %}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="flex flex-wrap gap-x-4 gap-y-1 text-xs opacity-70"><span><span class="text-success">✓</span> met</span><span><span class="text-error">✗</span> failed</span><span><span class="text-error">⚠</span> evidence contradicted</span><span><span class="text-warning">!</span> errored</span><span>○ not checked</span><span>– does not apply</span></p>
+  </div>
+</div>
+{% endif %}
+
+<div class="card bg-base-100 shadow-xl">
+  <div class="card-body p-5 sm:p-6 gap-5">
+    <h2 class="card-title">Results</h2>
+    {% if page.included.results == "attention" or not page.included.evidence %}
+      <p class="text-sm opacity-70" data-report-included>{% if page.included.results == "attention" %}Only what needs attention: {{ page.included.listed }} of {{ page.summary.checks }} check{{ page.summary.checks|pluralize }}.{% endif %}{% if not page.included.evidence %} Evidence left out.{% endif %}</p>
+    {% endif %}
+    {% for s in page.listed %}
+      <section id="{{ s.anchor }}" class="scroll-mt-20" data-report-standard>
+        <div class="flex items-baseline justify-between gap-3 px-1 sm:px-3 pb-1" data-report-section>
+          <h3 class="font-semibold min-w-0 break-words">{{ s.name }}</h3>
+          <span class="shrink-0 text-sm {% if s.is_met %}text-success{% else %}opacity-70{% endif %}">{% if s.expected %}{{ s.met }} of {{ s.expected }} met{% else %}Does not apply{% endif %}</span>
+        </div>
+        {% if s.description %}<p class="px-1 sm:px-3 pb-1 text-xs opacity-60">{{ s.description|truncatechars:240 }}</p>{% endif %}
+        <div class="space-y-1">
+          {% for r in s.rows %}{% include "partials/report_result.html" with c=r.control opened=False with_evidence=page.included.evidence %}{% endfor %}
+        </div>
+        <div class="px-1 sm:px-3 pt-1 space-y-1 text-sm">
+          {% if s.not_checked %}<p><span class="font-medium">Not checked</span> <span class="opacity-70">on {{ s.not_checked|join:", " }}: the standard is not attached there.</span></p>{% endif %}
+          {% if s.not_run %}<p><span class="font-medium">Not run yet</span> <span class="opacity-70">on {{ s.not_run|join:", " }}.</span></p>{% endif %}
+          {% if s.does_not_apply %}<p class="opacity-60">Does not apply to {{ s.does_not_apply|join:", " }}.</p>{% endif %}
+        </div>
+      </section>
+    {% empty %}
+      <p class="text-sm">{% if page.summary.checks %}Nothing needs attention: every standard is met on every project.{% else %}No results to list.{% endif %}</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="mt-6 text-xs opacity-60 space-y-1">
+  <p>Covers what GitGrit checks in code. Policies, access reviews and other work done by people need their own evidence.</p>
+  <p class="break-all">Fingerprint (SHA-256): <code>{{ page.fingerprint }}</code></p>
+  <details class="no-print"><summary class="cursor-pointer">Check a copy against it</summary>
+    <p class="mt-1 break-all">It is the SHA-256 of the downloaded JSON, without its <code>fingerprint</code> key: <code>jq -jcS 'del(.fingerprint)' report.json | shasum -a 256</code></p>
+  </details>
+</div>
+{{ page.download|json_script:"report-json" }}

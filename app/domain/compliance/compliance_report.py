@@ -98,4 +98,4 @@ class ComplianceReport:
         return ReportFingerprint.of(self.content())
 
     def to_dict(self) -> dict:
-        return {**self.content(), "fingerprint": {"algorithm": "sha256", "value": self.fingerprint}}
+        return ReportFingerprint.signed(self.content())

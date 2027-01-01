@@ -27,6 +27,13 @@ class EvidenceSummary:
             pending=counts[State.PENDING],
         )
 
+    @classmethod
+    def from_counts(cls, counts: dict) -> EvidenceSummary:
+        """The summary a report wrote down: whatever is not in its other
+        counts was pending."""
+        known = (counts["verified"], counts["mismatched"], counts["unverifiable"])
+        return cls(*known, pending=counts["total"] - sum(known))
+
     @property
     def total(self) -> int:
         return self.verified + self.mismatched + self.unverifiable + self.pending

@@ -15,6 +15,7 @@ HEADINGS = {
     Conclusion.CONTESTED: "Evidence contradicted by the files",
     Conclusion.ERROR: "Errored",
     Conclusion.NOT_RUN: "Not run yet",
+    Conclusion.NOT_CHECKED: "Not checked",
     Conclusion.HOLDS_UNVERIFIED: "Passed",
     Conclusion.HOLDS: "Passed",
     Conclusion.DOES_NOT_APPLY: "Does not apply",
@@ -39,6 +40,6 @@ class ReportSection:
             for control in controls:
                 run = built.executions.get(control.standard_id)
                 shown = EvidenceView.all_of(run) if run is not None and report.with_evidence else []
-                rows.append(ReportRow(control, run, shown))
+                rows.append(ReportRow(control, control.standard_name, f"control-{control.standard_id}", shown))
             sections.append(cls(heading, rows, rows[0].control.is_exception))
         return sections
