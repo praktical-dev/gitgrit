@@ -7,6 +7,8 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Dashboard: fits phones and tablets (gauges, tables, AI budgets and the stack map), and nothing on it covers the navbar when it scrolls
+
 ## [0.31.1] - 2026-12-21
 
 - gitgrit.dev: "Built by Praktical" in the footer, from @praktical/site-kit 0.2.0 ([#268](https://github.com/praktical-dev/gitgrit/pull/268))
