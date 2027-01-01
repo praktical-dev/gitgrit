@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 def resolve_llm_roles(tenant) -> dict:
     """Resolve a tenant's configured LLM roles into a flat map the sandbox can
     consume: role name -> {model, base_url, api_key}. The model string is
-    LiteLLM-formatted (``provider_type/model``). Empty when nothing is set.
+    ``provider_type/model``, as the LLM client takes it. Empty when nothing is set.
 
     Shared by the StandardEngine (real runs) and the standard editor's test run.
     """

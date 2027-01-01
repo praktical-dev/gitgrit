@@ -3053,7 +3053,12 @@ components:
       - gemini
       - mistral
       - ollama
+      - xai
+      - deepseek
+      - groq
+      - openrouter
       - litellm_proxy
+      - openai_compatible
       type: string
       description: |-
         * `anthropic` - anthropic
@@ -3064,7 +3069,12 @@ components:
         * `gemini` - gemini
         * `mistral` - mistral
         * `ollama` - ollama
+        * `xai` - xai
+        * `deepseek` - deepseek
+        * `groq` - groq
+        * `openrouter` - openrouter
         * `litellm_proxy` - litellm_proxy
+        * `openai_compatible` - openai_compatible
     LLMRole:
       type: object
       properties:

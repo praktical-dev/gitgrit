@@ -62,8 +62,10 @@ BODY_MAX = 200
 # person. Raw error text never reaches a notification: it stays on the page
 # the notification links to (the run's details, the project, settings).
 _PLAIN_REASONS = (
-    (("credit balance", "insufficient_quota"), "The AI provider account is out of credit."),
+    (("credit balance", "insufficient_quota", "out of quota", "credits are depleted"), "The AI provider account is out of credit."),
     (("invalid x-api-key", "invalid api key", "api key"), "The AI provider rejected the API key."),
+    # Before the repository's own 401, 403 and 404 below.
+    (("refused the request (http 4",), "The AI provider refused the request."),
     (("bad credentials", "401", "unauthorized"), "GitHub or GitLab refused GitGrit's access token."),
     (("403", "forbidden"), "GitGrit is not allowed to read this repository."),
     (("404", "not found"), "The branch or repository no longer exists, or GitGrit can't see it."),

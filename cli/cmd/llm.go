@@ -149,7 +149,7 @@ func llmProviderAdd() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&kind, "type", "", "anthropic, openai, azure, bedrock, vertex_ai, gemini, mistral, ollama or litellm_proxy")
+	f.StringVar(&kind, "type", "", "anthropic, openai, azure, bedrock, vertex_ai, gemini, mistral, ollama, xai, deepseek, groq, openrouter, litellm_proxy or openai_compatible")
 	f.StringVar(&key, "key", "", "the API key (prefer --key-stdin: flags end up in shell history)")
 	f.BoolVar(&keyStdin, "key-stdin", false, "read the API key from stdin")
 	f.StringVar(&name, "name", "", `display name (default: the type, e.g. "Anthropic")`)
