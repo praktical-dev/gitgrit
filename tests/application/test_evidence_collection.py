@@ -88,7 +88,7 @@ class FakeClient:
     def __init__(self, files, fail=False):
         self.files, self.fail, self.calls = files, fail, []
 
-    def get_tree(self, full_path, ref=""):
+    def get_tree(self, full_path, ref="", *, whole=False):
         self.calls.append(("tree", full_path, ref))
         if self.fail:
             raise requests.ConnectionError("down")

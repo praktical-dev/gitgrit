@@ -3,6 +3,7 @@ from __future__ import annotations
 import requests
 
 from app.domain.evidence import SourceUnreadable
+from app.infrastructure.incomplete_tree import IncompleteTree
 
 
 class PlatformSource:
@@ -18,8 +19,8 @@ class PlatformSource:
     def files(self) -> list[str]:
         if self._files is None:
             try:
-                self._files = list(self._client.get_tree(self._full_path, ref=self._revision))
-            except requests.RequestException as exc:
+                self._files = list(self._client.get_tree(self._full_path, ref=self._revision, whole=True))
+            except (requests.RequestException, IncompleteTree) as exc:
                 raise SourceUnreadable(f"Could not list the repository's files: {exc}") from None
         return self._files
 
