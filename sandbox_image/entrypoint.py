@@ -14,7 +14,7 @@ the project; a parameter named ``llm`` receives the LLM object, and one named
     evaluate(project, llm, log)
 
 stdout is the result channel: the host parses it as a single JSON document.
-Anything else written there (standard prints, or LLM libraries like litellm that
+Anything else written there (standard prints, or libraries that
 emit banners to stdout) would corrupt that channel, so we redirect stdout to
 stderr during execution and emit only the final JSON on the real stdout. The
 captured log is attached to the result as ``logs`` (even on error).
@@ -75,7 +75,7 @@ def _run(config, logger):
     project = ProjectContext(provider, repository=repository)
     logger.info("project context ready")
 
-    # Only pull in the LLM stack (litellm) when the workspace has roles
+    # Only pull in the LLM stack when the workspace has roles
     # configured — deterministic standards stay fast and dependency-free.
     llm = None
     standard_globals = {}

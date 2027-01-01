@@ -18,16 +18,9 @@ from __future__ import annotations
 
 import inspect
 import json
-import time
 
-import litellm
+from llm_client import FinalAnswer, LLMClient
 from pydantic import BaseModel
-
-try:
-    from litellm.exceptions import RateLimitError as _RateLimitError
-except Exception:  # litellm is stubbed in unit tests
-    class _RateLimitError(Exception):
-        pass
 
 # Hard guardrails. A confused model must not loop forever or run up a bill.
 # These also seed the future per-workspace token-budget feature. The caps also
@@ -37,7 +30,6 @@ MAX_ITERATIONS = 12  # model round-trips per evaluate()
 MAX_TOOL_CALLS = 20  # total tool executions per evaluate()
 _CAP_NOTICE = f"Tool-call limit ({MAX_TOOL_CALLS}) reached; this call was not executed. Answer with what you have."
 MAX_TOOL_RESULT_CHARS = 6000  # cap each tool result fed back to the model
-RATE_LIMIT_RETRIES = 3  # retry transient 429s with linear backoff
 
 _SYSTEM_PROMPT = (
     "You are evaluating a software repository against an engineering standard. "
@@ -179,12 +171,11 @@ class _RoleRunner:
     def __init__(self, role_name, model, base_url, api_key, project, usage, logger, provider_id=None, model_name=None):
         self._role_name = role_name
         self._model = model
+        self._client = LLMClient(model, api_key=api_key, base_url=base_url)
         # Who the host bills this role's tokens to: its provider and the
-        # model's own name (``model`` is LiteLLM's "provider_type/name").
+        # model's own name (``model`` is "provider_type/name").
         self._provider_id = provider_id
         self._model_name = model_name or model
-        self._base_url = base_url or None
-        self._api_key = api_key or None
         self._project = project
         self._usage = usage
         self._logger = logger
@@ -193,36 +184,16 @@ class _RoleRunner:
         if self._logger is not None:
             self._logger.info(message)
 
+    def _warn(self, message):
+        if self._logger is not None:
+            self._logger.warning(message)
+
     def _complete(self, messages, **kwargs):
-        attempt = 0
-        while True:
-            try:
-                resp = litellm.completion(
-                    model=self._model,
-                    messages=messages,
-                    api_base=self._base_url,
-                    api_key=self._api_key,
-                    **kwargs,
-                )
-                break
-            except _RateLimitError:
-                attempt += 1
-                if attempt > RATE_LIMIT_RETRIES:
-                    raise
-                wait = 20 * attempt
-                if self._logger is not None:
-                    self._logger.warning(
-                        f"rate limited by provider; retrying in {wait}s "
-                        f"(attempt {attempt}/{RATE_LIMIT_RETRIES})"
-                    )
-                time.sleep(wait)
-        u = getattr(resp, "usage", None)
-        prompt = (getattr(u, "prompt_tokens", 0) or 0) if u else 0
-        completion = (getattr(u, "completion_tokens", 0) or 0) if u else 0
-        if u:
-            self._usage["prompt_tokens"] += prompt
-            self._usage["completion_tokens"] += completion
-            self._usage["total_tokens"] += getattr(u, "total_tokens", 0) or 0
+        reply = self._client.complete(messages, on_retry=self._warn, **kwargs)
+        prompt, completion = reply.usage.input, reply.usage.output
+        self._usage["prompt_tokens"] += prompt
+        self._usage["completion_tokens"] += completion
+        self._usage["total_tokens"] += reply.usage.total
         self._usage["calls"] += 1
         # Per model too: roles can use different models, priced apart.
         per_model = self._usage.setdefault("by_model", {}).setdefault(
@@ -233,7 +204,7 @@ class _RoleRunner:
         per_model["prompt_tokens"] += prompt
         per_model["completion_tokens"] += completion
         per_model["calls"] += 1
-        return resp
+        return reply
 
     def evaluate(self, instructions, response_model=StandardVerdict):
         """Run the loop, then return a validated ``response_model`` instance."""
@@ -247,19 +218,15 @@ class _RoleRunner:
         tool_calls_made = 0
         capped = False
         for i in range(MAX_ITERATIONS):
-            resp = self._complete(messages, tools=tool_schemas, tool_choice="auto")
-            msg = resp.choices[0].message
-            tool_calls = getattr(msg, "tool_calls", None) or []
-            if not tool_calls:
+            reply = self._complete(messages, tools=tool_schemas)
+            if not reply.tool_calls:
                 self._emit(f"iteration {i + 1}: model finished gathering evidence")
                 break
 
             # Record the assistant turn that requested the tools.
-            messages.append(
-                msg.model_dump() if hasattr(msg, "model_dump") else dict(msg)
-            )
+            messages.append(reply.as_message())
 
-            for call in tool_calls:
+            for call in reply.tool_calls:
                 if tool_calls_made >= MAX_TOOL_CALLS:
                     # Still answer the call: a tool_use left without a
                     # tool_result makes Anthropic reject the next request
@@ -272,27 +239,24 @@ class _RoleRunner:
                         {
                             "role": "tool",
                             "tool_call_id": call.id,
+                            "name": call.name,
                             "content": json.dumps(_CAP_NOTICE),
                         }
                     )
                     continue
                 tool_calls_made += 1
-                name = call.function.name
+                fn = dispatch.get(call.name)
                 try:
-                    args = json.loads(call.function.arguments or "{}")
-                except json.JSONDecodeError:
-                    args = {}
-                fn = dispatch.get(name)
-                try:
-                    result = fn(**args) if fn else f"Unknown tool: {name}"
+                    result = fn(**call.arguments) if fn else f"Unknown tool: {call.name}"
                 except Exception as exc:  # tool errors are fed back, not fatal
                     result = f"Tool error: {exc}"
-                arg_str = ", ".join(f"{k}={v!r}" for k, v in args.items())
-                self._emit(f"tool: {name}({arg_str}) → {_summarize(result)}")
+                arg_str = ", ".join(f"{k}={v!r}" for k, v in call.arguments.items())
+                self._emit(f"tool: {call.name}({arg_str}) → {_summarize(result)}")
                 messages.append(
                     {
                         "role": "tool",
                         "tool_call_id": call.id,
+                        "name": call.name,
                         "content": json.dumps(_truncate_for_model(result)),
                     }
                 )
@@ -300,16 +264,9 @@ class _RoleRunner:
             if tool_calls_made >= MAX_TOOL_CALLS:
                 break
 
-        # Force a structured final answer (no tools on this call).
-        messages.append(
-            {
-                "role": "user",
-                "content": "Provide your final verdict now as the structured response.",
-            }
+        verdict = FinalAnswer(response_model).ask(
+            self._complete, messages, tool_schemas, on_rejected=self._warn
         )
-        final = self._complete(messages, response_format=response_model)
-        content = final.choices[0].message.content
-        verdict = response_model.model_validate_json(content)
         passed = getattr(verdict, "passed", None)
         self._emit(
             f"llm.{self._role_name}: verdict passed={passed} "

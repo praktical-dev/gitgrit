@@ -125,6 +125,22 @@ class TestLLMProviderViews(TestCase):
         assert resp.status_code == 302
         assert LLMProvider.objects.count() == 0
 
+    def test_add_and_edit_say_what_a_provider_needs(self):
+        _, tenant = self._admin()
+        for kind, needs in {
+            "azure": "needs a base URL", "openai_compatible": "needs a base URL", "vertex_ai": "service account",
+        }.items():
+            resp = self.client.post(ADD_URL, {"provider_type": kind, "api_key": "k"}, follow=True)
+            assert needs in resp.content.decode(), kind
+        assert LLMProvider.objects.count() == 0
+
+        provider = baker.make("app.LLMProvider", tenant=tenant, provider_type="azure", api_key="k",
+                              base_url="https://acme.openai.azure.com")
+        resp = self.client.post(f"/tenants/llm/providers/{provider.id}/edit/", {"base_url": ""}, follow=True)
+        assert "needs a base URL" in resp.content.decode()
+        provider.refresh_from_db()
+        assert provider.base_url == "https://acme.openai.azure.com"
+
     def test_remove_provider_cascades_roles(self):
         _, tenant = self._admin()
         provider = self._provider(tenant)

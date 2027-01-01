@@ -22,6 +22,7 @@ from django.conf import settings
 from app.domain.standard_runner import StandardRunner
 from app.infrastructure.sandbox.docker_environment import DockerEnvironment
 from app.infrastructure.sandbox.limits_in_force import limits_in_force
+from app.infrastructure.vertex_sign_in import VertexSignIn
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,7 @@ class SandboxRunner(StandardRunner):
 
         try:
             standard_path.write_text(standard_code)
-            input_path.write_text(json.dumps(input_config))
+            input_path.write_text(json.dumps(self._signed_in(input_config)))
 
             # gVisor can't use Docker's embedded DNS (127.0.0.11) on custom
             # networks, so we provide a resolv.conf pointing to real DNS.
@@ -180,6 +181,15 @@ class SandboxRunner(StandardRunner):
             for p in (standard_path, input_path, Path(tmp_dir) / "resolv.conf"):
                 p.unlink(missing_ok=True)
             Path(tmp_dir).rmdir()
+
+    @staticmethod
+    def _signed_in(input_config: dict) -> dict:
+        """The input with its AI roles ready to call. Vertex AI's service
+        account key stays on the host; the sandbox gets a one-hour token."""
+        roles = input_config.get("llm_roles")
+        if not roles:
+            return input_config
+        return {**input_config, "llm_roles": {name: VertexSignIn.prepare(role) for name, role in roles.items()}}
 
     def _get_runtime(self) -> str | None:
         """Use runsc if available, fall back to default with warning."""

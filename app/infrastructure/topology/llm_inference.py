@@ -35,6 +35,7 @@ from app.domain.architecture.topology import (
 from app.domain.projects import SuggestedProject
 from app.infrastructure.llm_agent import LLMAgent
 from app.infrastructure.topology.toolbox import RepoToolbox
+from app.infrastructure.vertex_sign_in import VertexSignIn
 
 ROLE = "reasoning"
 
@@ -228,10 +229,11 @@ class LLMTopologyInference:
         return self._config.get("model_name") or self._config.get("model", "")
 
     def _default_agent(self, log):
+        config = VertexSignIn.prepare(self._config)
         return LLMAgent(
-            model=self._config["model"],
-            api_key=self._config.get("api_key"),
-            base_url=self._config.get("base_url"),
+            model=config["model"],
+            api_key=config.get("api_key"),
+            base_url=config.get("base_url"),
             log=log,
         )
 

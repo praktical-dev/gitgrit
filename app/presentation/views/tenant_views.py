@@ -634,13 +634,17 @@ def edit_llm_provider(request, provider_id):
         return deny
 
     provider = get_object_or_404(LLMProvider, id=provider_id, tenant=tenant)
-    LLMProviderService.edit(
-        provider,
-        display_name=request.POST.get("display_name", ""),
-        base_url=request.POST.get("base_url", ""),
-        api_key=request.POST.get("api_key", ""),
-        models=request.POST.get("models", ""),
-    )
+    try:
+        LLMProviderService.edit(
+            provider,
+            display_name=request.POST.get("display_name", ""),
+            base_url=request.POST.get("base_url", ""),
+            api_key=request.POST.get("api_key", ""),
+            models=request.POST.get("models", ""),
+        )
+    except LLMProviderError as exc:
+        messages.error(request, str(exc))
+        return redirect("tenant_settings")
     messages.success(request, f'Provider "{provider.display_name}" updated.')
     return redirect("tenant_settings")
 
