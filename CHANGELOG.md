@@ -7,6 +7,8 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.1] - 2027-01-01
+
 - Dashboard: fits phones and tablets (gauges, tables, AI budgets and the stack map), and nothing on it covers the navbar when it scrolls
 
 ## [0.31.1] - 2026-12-21
