@@ -22,6 +22,7 @@ from datetime import datetime
 
 from django.core.cache import caches
 from django.db import transaction
+from django.db.models import Prefetch, prefetch_related_objects
 from django.utils.dateparse import parse_datetime
 
 from app.application.standard_engine import StandardEngine
@@ -29,7 +30,7 @@ from app.application.scoring import check_run, commit_branch, commit_history
 from app.domain import scoring
 from app.domain.scoring import CommitScoreOutcome
 from app.application.standard_results import current_results
-from app.domain.models import CommitCheck, Project, Standard, StandardExecution
+from app.domain.models import CommitCheck, Evidence, Project, Standard, StandardExecution
 
 logger = logging.getLogger(__name__)
 
@@ -95,14 +96,17 @@ def pin_head_commits(project, executions) -> None:
     manual or coverage-change run) to its branch's head commit, before the
     runs read the repository. A check the platform cannot resolve stays
     unpinned and its runs read the branch."""
-    checks = {e.commit_check for e in executions if e.commit_check and not e.commit_check.commit_sha}
-    for check in checks:
+    unpinned = [e.commit_check for e in executions if e.commit_check and not e.commit_check.commit_sha]
+    for check in set(unpinned):
         head = resolve_head_commit(project, check.branch)
         if head.get("sha"):
             CommitCheck.objects.filter(pk=check.pk, commit_sha="").update(
                 commit_sha=head["sha"],
                 committed_at=parse_datetime(head["date"]) if head.get("date") else None,
             )
+    # Each run holds its own copy of its check, and reads the commit there.
+    for check in unpinned:
+        check.refresh_from_db(fields=["commit_sha", "committed_at"])
 
 
 @dataclass
@@ -507,6 +511,11 @@ def _attach_checks(project, rows, branch: str) -> None:
     never_ran_ids = {i for run in runs for i in run.never_ran_ids}
     standards = (
         {str(s.pk): s for s in Standard.all_objects.filter(pk__in=never_ran_ids)} if never_ran_ids else {}
+    )
+    # How each result's evidence holds up, without loading the quotes.
+    prefetch_related_objects(
+        [ex for run in runs for ex in run.executions],
+        Prefetch("evidence", queryset=Evidence.objects.only("execution_id", "state")),
     )
     for run in runs:
         for ex in run.executions:

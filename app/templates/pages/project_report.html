@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load static score_tags time_tags %}
+
+{% block title %}Compliance report — {{ project.name }} — GitGrit{% endblock %}
+
+{% block extra_head %}<link href="{% static 'app/report.css' %}" rel="stylesheet" type="text/css" />{% endblock %}
+
+{% block content %}
+{% comment %}A project's results as a document to hand over: the same grade, bar and words as the
+project page, then each standard with its evidence. What it lists is picked above it and swapped in
+place; the page, its PDF and its JSON always carry the same choice. Every row opens when printed.{% endcomment %}
+<div id="compliance-report" data-compliance-report-page>
+  <div class="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-6">
+    <div class="min-w-0">
+      <a href="{% url 'project_detail' project.pk %}" class="text-sm opacity-70 hover:opacity-100 no-print">&larr; {{ project.name }}</a>
+      <h1 class="text-3xl font-bold">Compliance report</h1>
+      <p class="text-sm opacity-70 mt-1">{{ project.name }} against its {{ report.applicable }} standard{{ report.applicable|pluralize }} on <code>{{ report.project.default_branch }}</code>, as of {% local_time report.generated_at "j M Y, H:i" %}</p>
+    </div>
+    <div class="flex flex-wrap sm:flex-nowrap shrink-0 gap-2 no-print">
+      <button type="button" class="btn btn-sm btn-outline" data-download-report
+              data-filename="{{ project.name|slugify }}-compliance-{{ report.generated_at|date:'Ymd-Hi' }}.json"
+              title="The same report for a tool to read, with its fingerprint">Download JSON</button>
+      <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print / save PDF</button>
+    </div>
+  </div>
+
+  {% if project_has_score %}{% score_tone compliance_score project_score.failed as tone %}{% endif %}
+  <div class="card bg-base-100 shadow-xl mb-6 gg-tone-card {% if project_has_score %}gg-tone-card-{{ tone }}{% else %}gg-tone-card-unknown{% endif %}" data-report-summary>
+    <div class="card-body p-5 sm:p-6 gap-6">
+      <div class="flex flex-wrap items-center gap-x-10 gap-y-5">
+        <div class="flex items-center gap-5 flex-1 min-w-0 basis-80">
+          {% if project_has_score %}<div class="shrink-0">{% score compliance_score failed=project_score.failed size="xl" %}</div>{% endif %}
+          {% if counts.total %}{% include "partials/health_breakdown.html" with align="start" %}{% else %}<p class="text-sm opacity-70">No results on {{ report.project.default_branch }} yet.</p>{% endif %}
+        </div>
+        {% with ev=report.evidence_totals conclusions=report.counts %}
+        <div class="basis-64 grow sm:grow-0 space-y-1 text-sm" data-report-evidence>
+          <p class="font-medium">{% if ev.total %}{{ ev.verified }} of {{ ev.total }} piece{{ ev.total|pluralize }} of evidence verified{% else %}No evidence recorded{% endif %}</p>
+          {% if ev.total %}<p class="text-xs opacity-60">GitGrit re-read each cited location itself after the run.</p>{% endif %}
+          {% if ev.mismatched %}<p class="text-xs text-error">{{ ev.mismatched }} contradicted by the files</p>{% endif %}
+          {% if ev.unverifiable %}<p class="text-xs text-warning">{{ ev.unverifiable }} could not be read back</p>{% endif %}
+          {% if conclusions.holds_unverified %}<p class="text-xs opacity-60">{{ conclusions.holds_unverified }} passed without full evidence</p>{% endif %}
+          {% if conclusions.not_run %}<p class="text-xs opacity-60">{{ conclusions.not_run }} not run yet</p>{% endif %}
+          {% if conclusions.does_not_apply %}<p class="text-xs opacity-60">{{ conclusions.does_not_apply }} more attached, but not for this project</p>{% endif %}
+        </div>
+        {% endwith %}
+      </div>
+      <dl class="flex flex-wrap gap-x-8 gap-y-3 text-sm">
+        <div><dt class="text-xs opacity-60">Workspace</dt><dd>{{ report.project.workspace }}</dd></div>
+        <div class="min-w-0"><dt class="text-xs opacity-60">{% if project.is_artifact %}Source{% else %}Repository{% endif %}</dt><dd class="break-words">{% if project.is_artifact %}Uploaded builds{% elif project.web_url %}<a class="link link-hover" href="{{ project.web_url }}" target="_blank" rel="noopener">{{ report.project.repository }}</a> <span class="opacity-60">({{ project.get_platform_display }})</span>{% else %}{{ report.project.repository }}{% endif %}</dd></div>
+        <div><dt class="text-xs opacity-60">Lifecycle</dt><dd>{{ project.get_lifecycle_display }}</dd></div>
+        <div><dt class="text-xs opacity-60">Prepared by</dt><dd>{{ report.generated_by|default:"—" }}</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card bg-base-100 shadow-xl">
+    <div class="card-body p-5 sm:p-6 gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="card-title">Results</h2>
+        {% comment %}Each choice is a link, so it can be shared and works without scripts.{% endcomment %}
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 no-print" hx-target="#compliance-report" hx-select="#compliance-report" hx-swap="outerHTML" hx-push-url="true" data-report-choices>
+          <div class="join" role="group" aria-label="Results to include">
+            {% for choice in selections %}
+              <a href="?show={{ choice.value }}{% if not report.with_evidence %}&evidence=0{% endif %}" hx-get="?show={{ choice.value }}{% if not report.with_evidence %}&evidence=0{% endif %}" data-no-loader
+                 class="join-item btn btn-sm {% if choice == report.selection %}btn-primary{% endif %}"{% if choice == report.selection %} aria-current="true"{% endif %}>{{ choice.label }}</a>
+            {% endfor %}
+          </div>
+          <label class="label gap-2 text-sm cursor-pointer">
+            <input type="checkbox" class="toggle toggle-sm toggle-primary"{% if report.with_evidence %} checked{% endif %}
+                   hx-get="?show={{ report.selection.value }}{% if report.with_evidence %}&evidence=0{% endif %}" hx-trigger="change" data-no-loader>
+            Include evidence
+          </label>
+        </div>
+      </div>
+      {% if report.selection == "attention" or not report.with_evidence %}
+        <p class="text-sm opacity-70" data-report-included>{% if report.selection == "attention" %}Only what needs attention: {{ report.selected|length }} of {{ report.applicable }} standard{{ report.applicable|pluralize }}.{% endif %}{% if not report.with_evidence %} Evidence left out.{% endif %}</p>
+      {% endif %}
+      {% for section in sections %}
+        <section>
+          <h3 class="px-1 sm:px-3 pb-1 text-xs font-semibold uppercase tracking-wider opacity-60" data-report-section>{{ section.heading }} · {{ section.rows|length }}</h3>
+          <div class="space-y-1">
+            {% for r in section.rows %}{% include "partials/report_result.html" with c=r.control opened=section.opened with_evidence=report.with_evidence %}{% endfor %}
+          </div>
+        </section>
+      {% empty %}
+        <p class="text-sm">{% if report.controls %}Nothing needs attention: every standard that applies has passed.{% else %}No standards are attached yet. <a class="link link-primary no-print" href="{% url 'project_detail' project.pk %}#standards">Attach standards</a>{% endif %}</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="mt-6 text-xs opacity-60 break-all">
+    <p>Fingerprint (SHA-256): <code>{{ fingerprint }}</code></p>
+    <details class="mt-1 no-print"><summary class="cursor-pointer">Check a copy against it</summary>
+      <p class="mt-1">It is the SHA-256 of the downloaded JSON, without its <code>fingerprint</code> key: <code>jq -jcS 'del(.fingerprint)' report.json | shasum -a 256</code></p>
+    </details>
+  </div>
+  {{ report.to_dict|json_script:"report-json" }}
+</div>
+
+{% include "partials/evidence_proof_dialog.html" %}
+<script src="{% static 'app/report.js' %}"></script>
+{% endblock %}

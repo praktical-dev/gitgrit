@@ -84,13 +84,31 @@ class OverviewPageTests(TestCase):
         configure.return_value.defer.assert_called_once()
         self.assertContains(response, "Syncing from")
 
-    def test_an_uploaded_build_has_no_delivery(self):
-        project = baker.make("app.Project", tenant=self.tenant, platform=Platform.ARTIFACT)
+    def test_an_uploaded_build_without_versions_shows_an_empty_delivery(self):
+        project = baker.make("app.Project", tenant=self.tenant, platform=Platform.ARTIFACT, default_branch="main")
+        DeliverySettings.objects.create(project=project, refreshed_at=timezone.now())
 
         response = self.client.get(reverse("project_detail", args=[project.pk]))
 
-        self.assertNotContains(response, "data-overview-delivery")
+        self.assertContains(response, "data-overview-delivery")
+        self.assertContains(response, "data-overview-delivery-empty")
+        self.assertContains(response, "Each version uploaded to main counts as a delivery.")
         self.assertContains(response, "data-overview-activity")
+
+    def test_an_uploaded_build_shows_its_latest_version(self):
+        project = baker.make("app.Project", tenant=self.tenant, platform=Platform.ARTIFACT, default_branch="main")
+        DeliverySettings.objects.create(
+            project=project, detected_strategy=DeploymentStrategy.UPLOADS, refreshed_at=timezone.now()
+        )
+        baker.make(Deployment, project=project, strategy=DeploymentStrategy.UPLOADS, sha="ab12cd34" * 5,
+                   external_id="ab12cd34" * 5, ref="main", deployed_at=timezone.now())
+
+        response = self.client.get(reverse("project_detail", args=[project.pk]))
+
+        self.assertContains(response, "Latest version")
+        self.assertContains(response, "ab12cd3")
+        self.assertNotContains(response, "data-overview-delivery-empty")
+        self.assertNotContains(response, "data-overview-pull-requests")
 
 
 class StandardsSummaryTests(TestCase):

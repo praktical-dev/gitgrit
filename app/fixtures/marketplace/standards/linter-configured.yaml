@@ -13,7 +13,28 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  import fnmatch
+
+
+  def _cite_absent(evidence, files, broad, narrow, claim):
+      """Cite that no file matches ``broad``, or, when some file does (one
+      the check does not count), each ``narrow`` pattern no file matches.
+      GitGrit re-checks each pattern against the file list with fnmatch."""
+      def unmatched(pattern):
+          return not any(fnmatch.fnmatchcase(f, pattern) for f in files)
+
+      for pattern in [broad] if unmatched(broad) else narrow:
+          if unmatched(pattern):
+              evidence.absent(pattern, claim=claim, supports="fail")
+
+
+  def _line_of(content, text):
+      """The number (from 1) of the first line holding ``text``, or None."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      return next((n for n, line in enumerate(lines, 1) if text in line), None)
+
+
+  def evaluate(project, evidence):
       files = project.list_files()
       basenames = {f.rsplit("/", 1)[-1] if "/" in f else f for f in files}
 
@@ -32,14 +53,22 @@ code: |
       for linter, configs in linter_configs.items():
           if any(c in basenames for c in configs):
               found.append(linter)
+              path = next(f for f in files if f.rsplit("/", 1)[-1] in configs)
+              evidence.present(path, claim=f"{path} configures {linter}", supports="pass")
 
+      pyproject = None
       if not found:
           pyproject = project.get_file_content("pyproject.toml")
           if pyproject:
-              if "[tool.ruff]" in pyproject:
-                  found.append("Ruff (pyproject.toml)")
-              if "[tool.flake8]" in pyproject:
-                  found.append("Flake8 (pyproject.toml)")
+              for section, linter in (("[tool.ruff]", "Ruff"), ("[tool.flake8]", "Flake8")):
+                  if section in pyproject:
+                      found.append(f"{linter} (pyproject.toml)")
+                      line = _line_of(pyproject, section)
+                      claim = f"pyproject.toml configures {linter} in its {section} section"
+                      if line:
+                          evidence.quote("pyproject.toml", line, claim=claim, supports="pass")
+                      else:
+                          evidence.present("pyproject.toml", claim=claim, supports="pass")
 
       if found:
           return {
@@ -49,6 +78,15 @@ code: |
               "details": {"linters": found},
           }
 
+      for linter, configs in linter_configs.items():
+          for name in configs:
+              _cite_absent(evidence, files, f"*{name}", [name, f"*/{name}"], claim=f"No {name} ({linter}) is committed in any directory")
+      if "pyproject.toml" not in files:
+          evidence.absent("pyproject.toml", claim="No pyproject.toml that could configure Ruff or Flake8", supports="fail")
+      elif pyproject is None:
+          evidence.present("pyproject.toml", claim="pyproject.toml could not be read, so no Ruff or Flake8 section was found", supports="fail")
+      else:
+          evidence.present("pyproject.toml", claim="pyproject.toml has no [tool.ruff] or [tool.flake8] section", supports="fail")
       return {
           "passed": False,
           "score": 0,

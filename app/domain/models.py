@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from app.domain import importance as importance_domain
+from app.domain import evidence as evidence_domain
 from app.domain import dependency_map, schedules
 from app.domain.delivery import (
     DeploymentEvent,
@@ -29,6 +30,7 @@ from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
 from app.domain.free_plan import FREE_PLAN
+from app.domain.standard_criteria import language_matches
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
@@ -109,6 +111,11 @@ class Tenant(models.Model):
     def plan_limits(self):
         """The free plan's ``PlanLimits`` for a limited workspace, else None."""
         return FREE_PLAN if self.limited else None
+
+    @property
+    def history_days(self) -> int | None:
+        """How many days of results the workspace keeps; None keeps them all."""
+        return self.plan_limits.history_days if self.limited else None
 
 
 class Membership(models.Model):
@@ -878,6 +885,13 @@ class Project(models.Model):
         """True when the project's files arrive as uploaded archives (one
         ``ArtifactCommit`` each) instead of from a Git repository."""
         return self.platform == Platform.ARTIFACT
+
+    def takes(self, standard) -> bool:
+        """Whether ``standard`` is for this project's languages. While its
+        languages are not known yet, every standard may be."""
+        return not self.languages or language_matches(
+            (standard.criteria or {}).get("languages", []), self.languages
+        )
 
     @property
     def location(self) -> RootPath:
@@ -1856,6 +1870,10 @@ class StandardExecution(models.Model):
     # How long the sandbox took on this run (wall time). Empty for runs that
     # never reached the sandbox and for runs from before it was measured.
     duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    # What the run looked at (``app.domain.evidence``): how many files it
+    # listed and which it read, so a result shows the population it covered,
+    # not only the items it cited. Empty for runs from before it was kept.
+    examined = models.JSONField(default=dict, blank=True, db_default={})
     # When its sandbox started: queued at ``created_at``, so the gap is the
     # time it waited in line (for a worker, then for sandbox memory). Empty
     # for runs that never reached the sandbox and runs from before it was
@@ -1947,6 +1965,216 @@ class StandardExecution(models.Model):
         every other standard has a result
         (``scoring.StandardRunResult.fails_the_commit``)."""
         return self._run_result().fails_the_commit
+
+    @property
+    def evidence_summary(self) -> evidence_domain.EvidenceSummary:
+        """Its evidence counted by what the verifier found. Reads the
+        prefetched ``evidence`` when there is one."""
+        return evidence_domain.EvidenceSummary.of(e.state for e in self.evidence.all())
+
+
+class FileListing(models.Model):
+    """The files of a project at some commit, kept because evidence says one
+    is absent from them (``evidence_domain.FileList``). One row per distinct
+    list in a workspace: most commits change no file's name, so many runs
+    share it. Saved report copies hold on to theirs."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="file_listings")
+    sha256 = models.CharField(max_length=64)
+    total = models.PositiveIntegerField()
+    # One path a line, sorted; at most ``LIMITS.max_listed_files`` of them.
+    paths = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "file_listings"
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "sha256"], name="uniq_file_listing_tenant_sha256"),
+        ]
+
+    def __str__(self):
+        return f"{self.total} files ({self.sha256[:12]})"
+
+    @property
+    def shown(self) -> int:
+        return len(self.paths.splitlines())
+
+
+class Evidence(models.Model):
+    """One evidence item of a run (``app.domain.evidence``): a claim the
+    standard made about the files, and what GitGrit found when it read the
+    location back itself, at the commit the run read."""
+
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    execution = models.ForeignKey(
+        StandardExecution, on_delete=models.CASCADE, related_name="evidence"
+    )
+    ordinal = models.PositiveIntegerField(default=0)
+    kind = models.CharField(
+        max_length=20, choices=[(k.value, k.label) for k in evidence_domain.EvidenceKind]
+    )
+    supports = models.CharField(
+        max_length=10, choices=[(v.value, v.label) for v in evidence_domain.Supports]
+    )
+    scope = models.CharField(max_length=20, default=evidence_domain.PathScope.PROJECT.value)
+    path = models.CharField(max_length=1024)
+    claim = models.TextField(blank=True, default="")
+    quote = models.TextField(blank=True, default="")
+    start_line = models.PositiveIntegerField(null=True, blank=True)
+    end_line = models.PositiveIntegerField(null=True, blank=True)
+    # The cited span's cursors (``TextSpan``: 1-based, end exclusive), when
+    # the quote pinned one.
+    start_column = models.PositiveIntegerField(null=True, blank=True)
+    end_column = models.PositiveIntegerField(null=True, blank=True)
+    # The commit (or, without one, the branch) the run and the verifier read.
+    revision = models.CharField(max_length=255, blank=True, default="")
+    state = models.CharField(
+        max_length=20,
+        choices=[(v.value, v.label) for v in evidence_domain.VerificationState],
+        default=evidence_domain.VerificationState.PENDING.value,
+    )
+    note = models.TextField(blank=True, default="")
+    # What the location really holds, as the verifier read it.
+    observed = models.TextField(blank=True, default="")
+    observed_start_line = models.PositiveIntegerField(null=True, blank=True)
+    observed_end_line = models.PositiveIntegerField(null=True, blank=True)
+    # The exact span within those lines, as the verifier found it.
+    observed_start_column = models.PositiveIntegerField(null=True, blank=True)
+    observed_end_column = models.PositiveIntegerField(null=True, blank=True)
+    # The lines around the quote when it was verified: its proof, kept so it
+    # can be shown even after the repository changes.
+    context = models.TextField(blank=True, default="")
+    context_start_line = models.PositiveIntegerField(null=True, blank=True)
+    content_sha256 = models.CharField(max_length=64, blank=True, default="")
+    # The files looked through, when it found none matching.
+    listing = models.ForeignKey(
+        FileListing, on_delete=models.SET_NULL, null=True, blank=True, related_name="evidence"
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "evidence"
+        ordering = ["execution", "ordinal"]
+        verbose_name_plural = "evidence"
+
+    def __str__(self):
+        return f"{self.path} {self.item.lines_label} ({self.state})"
+
+    @property
+    def item(self) -> evidence_domain.EvidenceItem:
+        return evidence_domain.EvidenceItem(
+            kind=evidence_domain.EvidenceKind(self.kind),
+            supports=evidence_domain.Supports(self.supports),
+            path=self.path,
+            claim=self.claim,
+            quote=self.quote,
+            start_line=self.start_line,
+            end_line=self.end_line,
+            scope=evidence_domain.PathScope(self.scope),
+            start_column=self.start_column,
+            end_column=self.end_column,
+        )
+
+    @property
+    def span(self) -> evidence_domain.TextSpan | None:
+        """Where the quote really sits: the verifier's span, else the cited one."""
+        if self.observed_start_line is not None and self.observed_start_column is not None:
+            return evidence_domain.TextSpan(
+                self.observed_start_line, self.observed_start_column,
+                self.observed_end_line, self.observed_end_column,
+            )
+        return self.item.span
+
+    @property
+    def location(self) -> str:
+        """``path:3:5-3:17`` (start and end cursor) when the span is known,
+        else ``path:L3-L4`` as cited."""
+        if self.span is not None:
+            return f"{self.path}:{self.span.label}"
+        lines = self.item.lines_label
+        return f"{self.path}:{lines}" if lines else self.path
+
+    @property
+    def cursor(self) -> str:
+        """``path:line:column`` of the start cursor: what an editor opens
+        (``code -g``, ``cursor -g``)."""
+        span = self.span
+        if span is not None:
+            return f"{self.path}:{span.start_line}:{span.start_column}"
+        line = self.observed_start_line or self.start_line
+        return f"{self.path}:{line}" if line else self.path
+
+    @property
+    def observed_lines(self) -> list[tuple[int, str]]:
+        """The verifier's reading of a quote's lines, numbered."""
+        if self.observed_start_line is None:
+            return []
+        return list(enumerate(self.observed.split("\n"), self.observed_start_line))
+
+
+class Report(models.Model):
+    """A kind of report a workspace keeps, such as "SOC 2": which standards
+    it covers and on which projects (``app.domain.compliance``, rule 6).
+    Labels, stacks and ``all_projects`` stay live; ``standards`` and
+    ``projects`` are the ones picked by hand."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="reports")
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    labels = models.ManyToManyField(StandardLabel, related_name="reports", blank=True)
+    standards = models.ManyToManyField(Standard, related_name="reports", blank=True)
+    all_projects = models.BooleanField(default=False)
+    stacks = models.ManyToManyField(Stack, related_name="reports", blank=True)
+    projects = models.ManyToManyField(Project, related_name="reports", blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "reports"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class ReportCopyIsFinal(Exception):
+    """A saved copy of a report never changes."""
+
+
+class ReportCopy(models.Model):
+    """A report as it was generated, kept whole (rule 9): ``content`` is
+    everything it states and ``fingerprint`` its SHA-256. It holds on to the
+    file lists its evidence cites and needs nothing else, so it outlives the runs and projects it is about."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="copies")
+    # The moment its results are from, and the past day picked, if one was.
+    as_of = models.DateTimeField()
+    as_of_day = models.DateField(null=True, blank=True)
+    content = models.JSONField()
+    fingerprint = models.CharField(max_length=64)
+    file_listings = models.ManyToManyField(FileListing, related_name="report_copies", blank=True)
+    created_by_name = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "report_copies"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.report} as of {self.as_of:%Y-%m-%d}"
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ReportCopyIsFinal("A saved copy of a report never changes.")
+        super().save(*args, **kwargs)
 
 
 class CommitScore(models.Model):

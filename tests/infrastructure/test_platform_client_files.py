@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase
 
+from app.infrastructure.incomplete_tree import IncompleteTree
 from app.infrastructure.platform_client import GitHubClient
 from tests.support import MonkeyPatchMixin
 
@@ -54,6 +55,13 @@ class GitHubClientFileReadTests(MonkeyPatchMixin, SimpleTestCase):
         self.assertEqual(
             _client().get_tree("org/repo", "main"), ["go.mod", "src/main.go"]
         )
+
+    def test_a_list_github_cut_short_is_refused_when_all_of_it_is_needed(self):
+        cut = {"truncated": True, "tree": [{"path": "go.mod", "type": "blob"}]}
+        self._patch_get(lambda url, **kw: _Resp(json_data=cut))
+        self.assertEqual(_client().get_tree("org/repo", "main"), ["go.mod"])
+        with self.assertRaises(IncompleteTree):
+            _client().get_tree("org/repo", "main", whole=True)
 
     def test_get_file_content_decodes_base64(self):
         payload = base64.b64encode(b"hello: world\n").decode()

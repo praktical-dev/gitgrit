@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('app', '0078_llm_provider_models_status'),
+        ('app', '0083_file_listings'),
     ]
 
     operations = [

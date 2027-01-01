@@ -51,8 +51,24 @@ class DeliverySettingsForm(forms.ModelForm):
         self.fields["strategy"].widget.attrs["data-strategy-select"] = ""
         # Left out of a post, the start stays as it was.
         self.fields["lead_time_start"].required = False
+        self._fit_platform()
+
+    def _fit_platform(self) -> None:
+        """Uploaded builds count their versions (or what is reported) and
+        have no repository settings to read; a Git project cannot count
+        uploads."""
+        project = self.instance.project
+        if project.is_artifact:
+            allowed = DeploymentStrategy.for_uploads()
+            for name in [*self.FIELDS_FOR, "lead_time_start"]:
+                del self.fields[name]
+        else:
+            allowed = tuple(s for s in DeploymentStrategy if s is not DeploymentStrategy.UPLOADS)
+        self.fields["strategy"].choices = [(s.value, s.label) for s in allowed]
 
     def clean_lead_time_start(self):
+        if "lead_time_start" not in self.fields:
+            return self.instance.lead_time_start
         return self.cleaned_data.get("lead_time_start") or self.instance.lead_time_start or LeadTimeStart.COMMIT
 
     def clean(self):

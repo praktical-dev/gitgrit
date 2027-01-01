@@ -12,6 +12,7 @@ from app.domain.models import (  # noqa: F401
     StandardExecution,
     Project,
     DeliverySettings,
+    Evidence,
     Deployment,
     PullRequest,
     ShippedCommit,

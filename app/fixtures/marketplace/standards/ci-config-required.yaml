@@ -12,7 +12,7 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       files = project.list_files()
       ci_patterns = {
           "GitHub Actions": ".github/workflows/",
@@ -30,6 +30,8 @@ code: |
 
       if found:
           providers = list(found.keys())
+          for name, matches in found.items():
+              evidence.present(matches[0], claim=f"{matches[0]} configures {name}", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -37,6 +39,8 @@ code: |
               "details": {"providers": found},
           }
 
+      for name, pattern in ci_patterns.items():
+          evidence.absent(pattern + "*", claim=f"No {name} configuration ({pattern}) is committed", supports="fail")
       return {
           "passed": False,
           "score": 0,

@@ -5,6 +5,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 from model_bakery import baker
 
+from app.infrastructure.incomplete_tree import IncompleteTree
 from app.infrastructure.platform_client import GitLabClient
 
 
@@ -47,3 +48,10 @@ class GitLabTreeTests(SimpleTestCase):
         self.get.return_value = _response([])
         self.client_.get_tree("acme/shop")
         self.assertNotIn("ref", self.get.call_args.kwargs["params"])
+
+    def test_stopping_at_the_page_limit_is_refused_when_all_of_it_is_needed(self):
+        self.get.return_value = _response([{"path": f"f{i}", "type": "blob"} for i in range(100)])
+        with mock.patch.object(type(self.client_), "MAX_TREE_PAGES", 2):
+            self.assertEqual(len(self.client_.get_tree("acme/shop")), 200)
+            with self.assertRaises(IncompleteTree):
+                self.client_.get_tree("acme/shop", whole=True)

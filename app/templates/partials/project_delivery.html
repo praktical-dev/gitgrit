@@ -2,7 +2,9 @@
 what runs in production, what waits to ship and how delivery is measured (sync, Refresh, settings);
 one row of four metric cards (the DORA pair, deployment frequency and lead time for changes, then
 pull requests merged and open, and how long they stay open), each with a small weekly chart; then
-open pull requests beside the latest deployments. While a sync runs, the tab polls itself every 2
+open pull requests beside the latest deployments. A project of uploaded builds ships what it
+uploads: it shows its latest version, how often it uploads one and the latest versions, or an
+empty state before the first. While a sync runs, the tab polls itself every 2
 seconds.{% endcomment %}
 {% with frequency=report.frequency tier=report.frequency.tier lead=report.lead_time flow=report.pull_requests %}
 <div id="project-delivery" class="flex flex-col gap-4"
@@ -13,7 +15,7 @@ seconds.{% endcomment %}
     <div class="card-body p-4 gap-3 [&_p]:grow-0">
       <div class="flex flex-wrap items-center gap-x-8 gap-y-3">
         <div class="min-w-0">
-          <p class="text-[11px] uppercase tracking-wide opacity-60">Running in production</p>
+          <p class="text-[11px] uppercase tracking-wide opacity-60">{% if project.is_artifact %}Latest version{% else %}Running in production{% endif %}</p>
           {% with running=report.running %}
             {% if running %}
               <p class="flex items-baseline gap-2 flex-wrap">
@@ -25,12 +27,12 @@ seconds.{% endcomment %}
                   <span class="text-xl font-bold" data-running-version>{{ running.label }}</span>
                 {% endif %}
                 {% if running.version %}<span class="font-mono text-xs opacity-60">{{ running.short_sha }}</span>{% endif %}
-                <span class="text-xs opacity-70" title="{{ running.deployed_at }}">deployed {{ running.deployed_at|ago }}{% if running.environment %} · {{ running.environment }}{% endif %}</span>
+                <span class="text-xs opacity-70" title="{{ running.deployed_at }}">{% if project.is_artifact %}uploaded{% else %}deployed{% endif %} {{ running.deployed_at|ago }}{% if running.environment %} · {{ running.environment }}{% endif %}</span>
               </p>
             {% elif settings.refreshing %}
-              <p class="text-base opacity-60">Looking for deployments…</p>
+              <p class="text-base opacity-60">{% if project.is_artifact %}Counting uploaded versions…{% else %}Looking for deployments…{% endif %}</p>
             {% else %}
-              <p class="text-base opacity-60">No deployment in the last 13 weeks</p>
+              <p class="text-base opacity-60">{% if project.is_artifact %}No version uploaded in the last 13 weeks{% else %}No deployment in the last 13 weeks{% endif %}</p>
             {% endif %}
           {% endwith %}
         </div>
@@ -55,8 +57,8 @@ seconds.{% endcomment %}
             <span title="{{ report.strategy.description }}">Counted by <span class="font-semibold" data-strategy-in-use="{{ report.strategy }}">{{ report.strategy.label }}</span>{% if settings.strategy == "auto" %} <span class="badge badge-ghost badge-xs">detected</span>{% endif %}</span>
           {% endif %}
           <span class="opacity-60 flex items-center gap-1.5">
-            {% if settings.refreshing %}<span class="loading loading-spinner loading-xs"></span> Syncing from {{ project.get_platform_display }}…
-            {% elif settings.refreshed_at %}<span data-synced>Synced {{ settings.refreshed_at|ago }} · {{ freshness.slot_text }}</span>{% if freshness.stale %}<span class="badge badge-warning badge-xs" title="Older than twice the sync interval ({{ freshness.interval_minutes }} min): a sync was missed.">possibly stale</span>{% endif %}{% endif %}
+            {% if settings.refreshing %}<span class="loading loading-spinner loading-xs"></span> {% if project.is_artifact %}Counting uploads…{% else %}Syncing from {{ project.get_platform_display }}…{% endif %}
+            {% elif settings.refreshed_at %}{% if project.is_artifact %}<span data-synced>Counted {{ settings.refreshed_at|ago }} · on every upload</span>{% else %}<span data-synced>Synced {{ settings.refreshed_at|ago }} · {{ freshness.slot_text }}</span>{% if freshness.stale %}<span class="badge badge-warning badge-xs" title="Older than twice the sync interval ({{ freshness.interval_minutes }} min): a sync was missed.">possibly stale</span>{% endif %}{% endif %}{% endif %}
           </span>
           <form hx-post="{% url 'project_delivery_refresh' project.pk %}" hx-target="#project-delivery" hx-swap="outerHTML">
             <button type="submit" class="btn btn-xs btn-ghost border border-base-content/20 font-normal"
@@ -93,6 +95,9 @@ seconds.{% endcomment %}
     </div>
   </div>
 
+  {% if project.is_artifact %}
+    {% include "partials/uploaded_delivery.html" %}
+  {% else %}
   {# Four metrics, each with its weekly chart #}
   <div class="grid grid-cols-1 min-[701px]:grid-cols-2 min-[1201px]:grid-cols-4 gap-4">
     <div class="card bg-base-100 shadow-xl min-w-0" data-deployment-frequency>
@@ -210,6 +215,7 @@ seconds.{% endcomment %}
       </div>
     </div>
   </div>
+  {% endif %}
 
   <script>
     (function () {
@@ -225,7 +231,8 @@ seconds.{% endcomment %}
       panel.querySelector("[data-delivery-settings-cancel]").addEventListener("click", function () {
         var form = panel.querySelector("form");
         form.reset();
-        form.querySelector("[data-strategy-select]").dispatchEvent(new Event("change"));
+        var select = form.querySelector("[data-strategy-select]");
+        if (select) select.dispatchEvent(new Event("change"));
         show(false);
         toggle.focus();
       });

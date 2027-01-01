@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static time_tags %}
+
+{% block title %}{{ report.name }} — Reports — GitGrit{% endblock %}
+
+{% block extra_head %}<link href="{% static 'app/report.css' %}" rel="stylesheet" type="text/css" />{% endblock %}
+
+{% block content %}
+{% comment %}A report as of now or a past day. What it shows is picked above it and swapped in place; the
+page, its PDF, its JSON and a saved copy always carry the same choice.{% endcomment %}
+<div id="workspace-report">
+  <div class="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-3 mb-4">
+    <div class="min-w-0">
+      <a href="{% url 'report_list' %}" class="text-sm opacity-70 hover:opacity-100 no-print">&larr; Reports</a>
+      <h1 class="text-3xl font-bold break-words">{{ report.name }}</h1>
+      {% if report.description %}<p class="text-sm opacity-70 mt-1">{{ report.description }}</p>{% endif %}
+    </div>
+    <div class="flex flex-wrap shrink-0 gap-2 no-print">
+      <a href="{% url 'edit_report' report.pk %}" class="btn btn-sm btn-ghost">Edit</a>
+      <button type="button" class="btn btn-sm btn-outline" data-download-report data-filename="{{ page.name|slugify|default:"report" }}-{{ page.as_of|date:'Y-m-d' }}.json">Download JSON</button>
+      <button type="button" class="btn btn-sm btn-outline" onclick="window.print()">Print / save PDF</button>
+      <form method="post" action="{% url 'save_report_copy' report.pk %}">
+        {% csrf_token %}
+        {% for name, value in choices.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <button type="submit" class="btn btn-sm btn-primary" title="Keep this report as it is now. A copy never changes.">Save a copy</button>
+      </form>
+    </div>
+  </div>
+
+  {% with when=choices.date evidence=choices.evidence show=choices.show %}
+  <div class="flex flex-wrap items-center gap-x-5 gap-y-3 mb-6 no-print" hx-target="#workspace-report" hx-select="#workspace-report" hx-swap="outerHTML" hx-push-url="true" data-report-choices>
+    <div class="flex items-center gap-2 text-sm">
+      <label for="report-date">Results as of</label>
+      <input type="date" id="report-date" name="date" value="{% if when %}{{ when }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" max="{{ today|date:'Y-m-d' }}"{% if earliest %} min="{{ earliest|date:'Y-m-d' }}"{% endif %} class="input input-bordered input-sm w-auto"
+             hx-get="?show={{ show }}&evidence={{ evidence }}" hx-trigger="change delay:400ms" data-no-loader>
+      {% if when %}<a href="?show={{ show }}&evidence={{ evidence }}" hx-get="?show={{ show }}&evidence={{ evidence }}" data-no-loader class="link">Back to now</a>{% endif %}
+    </div>
+    <div class="join" role="group" aria-label="Results to include">
+      {% for choice in selections %}<a href="?date={{ when }}&show={{ choice.value }}&evidence={{ evidence }}" hx-get="?date={{ when }}&show={{ choice.value }}&evidence={{ evidence }}" data-no-loader class="join-item btn btn-sm {% if choice == show %}btn-primary{% endif %}"{% if choice == show %} aria-current="true"{% endif %}>{{ choice.label }}</a>{% endfor %}
+    </div>
+    <label class="label gap-2 text-sm cursor-pointer">
+      <input type="checkbox" class="toggle toggle-sm toggle-primary"{% if evidence == "1" %} checked{% endif %}
+             hx-get="?date={{ when }}&show={{ show }}&evidence={% if evidence == '1' %}0{% else %}1{% endif %}" hx-trigger="change" data-no-loader>
+      Include evidence
+    </label>
+  </div>
+  {% endwith %}
+
+  {% include "partials/workspace_report.html" %}
+
+  <section class="card bg-base-100 shadow-xl mt-6 no-print" id="copies">
+    <div class="card-body p-5 sm:p-6 gap-4">
+      <h2 class="card-title">Saved copies</h2>
+      {% if copies %}
+        <ul>
+          {% for copy in copies %}
+            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-base-300 py-2 text-sm last:border-b-0" data-report-copy>
+              <a href="{% url 'report_copy' report.pk copy.pk %}" class="link link-hover font-medium">Results as of {% if copy.as_of_day %}{{ copy.as_of_day|date:"j M Y" }}{% else %}{% local_time copy.as_of "j M Y, H:i" %}{% endif %}</a>
+              <span class="opacity-60">saved {% local_time copy.created_at "j M Y, H:i" %}{% if copy.created_by_name %} by {{ copy.created_by_name }}{% endif %}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm opacity-70">None yet. <span class="font-medium">Save a copy</span> keeps the report with its evidence exactly as it is, whatever happens later to the projects or standards.</p>
+      {% endif %}
+      <button type="button" class="btn btn-sm btn-ghost text-error self-end" onclick="document.getElementById('delete_report_modal').showModal()">Delete report</button>
+    </div>
+  </section>
+  <dialog id="delete_report_modal" class="modal">
+    <div class="modal-box">
+      <h3 class="font-bold text-lg">Delete {{ report.name }}?</h3>
+      <p class="py-3 text-sm">{% if copies %}Its {{ copies|length }} saved cop{{ copies|length|pluralize:"y,ies" }} go{{ copies|length|pluralize:"es," }} with it and can't be brought back. {% endif %}Projects, standards and results stay.</p>
+      <div class="modal-action">
+        <form method="dialog"><button class="btn btn-ghost btn-sm">Cancel</button></form>
+        <form method="post" action="{% url 'delete_report' report.pk %}">{% csrf_token %}<button type="submit" class="btn btn-error btn-sm">Delete</button></form>
+      </div>
+    </div>
+  </dialog>
+</div>
+
+{% include "partials/evidence_proof_dialog.html" %}
+<script src="{% static 'app/report.js' %}"></script>
+{% endblock %}
