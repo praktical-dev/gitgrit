@@ -1,0 +1,32 @@
+{% comment %}One result in a compliance report, as a Results-tab row that opens to its evidence.
+Expects `r` (presentation.compliance.ReportRow) with `c` its control; `opened` shows it open;
+`with_evidence`: whether the report carries evidence.{% endcomment %}{% load score_tags time_tags %}
+<details class="group/row rounded-xl open:bg-base-200/50 scroll-mt-20 report-control" id="{{ r.anchor }}"{% if opened and r.has_result and with_evidence %} open{% endif %}>
+  <summary class="flex items-center gap-3 px-1 sm:px-3 py-2.5 rounded-xl list-none {% if r.has_result %}cursor-pointer hover:bg-base-200{% else %}pointer-events-none{% endif %}"{% if not r.has_result %} tabindex="-1"{% endif %}>
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 opacity-50 transition-transform group-open/row:rotate-90 no-print{% if not r.has_result %} invisible{% endif %}" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+    <span class="h-2 w-2 rounded-full shrink-0 {% if c.status == 'passed' %}bg-success{% elif c.status == 'failed' %}bg-error{% elif c.status == 'error' %}bg-warning{% else %}bg-base-content/30{% endif %}"
+          role="img" aria-label="{{ c.conclusion.label }}" title="{{ c.conclusion.description }}"></span>
+    <span class="flex-1 min-w-0">
+      <span class="flex flex-wrap items-baseline gap-x-2">
+        <span class="text-sm font-medium">{{ r.title }}</span>
+        {% if r.has_result %}{% include "partials/importance_run_chip.html" with ex=r %}{% endif %}
+      </span>
+      <span class="block text-xs opacity-60 break-words">{% if r.has_result %}{{ c.message|truncatechars:400 }}{% else %}{{ c.conclusion.description }}{% endif %}</span>
+      {% if r.has_result %}<span class="sm:hidden block mt-1">{% include "partials/evidence_standing_badge.html" with summary=c.evidence size="badge-sm" %}</span>{% endif %}
+    </span>
+    {% if r.has_result %}
+      <span class="hidden sm:inline shrink-0">{% include "partials/evidence_standing_badge.html" with summary=c.evidence size="badge-sm" %}</span>
+      <span class="w-12 text-right text-sm font-semibold shrink-0">{% if c.status == "error" %}<span class="text-xs font-normal opacity-60">error</span>{% else %}{% standard_result_score c.score size="sm" toned=False %}{% endif %}</span>
+    {% endif %}
+  </summary>
+  {% if r.has_result %}
+    <div class="px-1 sm:pl-15 sm:pr-3 pb-4 space-y-3">
+      <p class="text-xs opacity-60">{% if c.standard_version %}Standard v{{ c.standard_version }} · {% endif %}{% if c.revision %}commit <code>{{ c.revision|slice:":12" }}</code> · {% endif %}{% local_time c.ran_at "j M Y, H:i" %}{% if r.run_opens %}<span class="no-print"> · <a href="{% url 'standard_execution_detail' c.execution_id %}" class="link link-hover">Open the run &rarr;</a></span>{% endif %}<span class="print-only"> · run {{ c.execution_id|slice:":8" }}</span></p>
+      {% if r.evidence %}
+        {% include "partials/evidence_list.html" with items=r.evidence one_commit=True %}
+      {% elif with_evidence %}
+        <p class="text-sm opacity-70">No evidence recorded: this result rests on the standard's word alone.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</details>

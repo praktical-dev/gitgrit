@@ -1,0 +1,56 @@
+{% load time_tags %}{% comment %}The Delivery tab's body for a project of uploaded builds, which ships what it
+uploads: how often a version is uploaded beside the latest versions, or, before the first, an empty
+state that says how delivery will be counted. A version's SHA opens its files, as in Results.{% endcomment %}
+{% with frequency=report.frequency tier=report.frequency.tier %}
+{% if not report.recent and not settings.refreshing %}
+  <div class="card bg-base-100 shadow-xl" data-delivery-empty>
+    <div class="card-body items-center text-center py-12 gap-3">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+      </svg>
+      <h2 class="card-title">No versions in the last 13 weeks</h2>
+      <p class="opacity-70 max-w-md">Each new version uploaded to {{ project.default_branch }} counts as a delivery. Upload one and GitGrit tracks how often this project ships.</p>
+      <button type="button" class="btn btn-primary btn-sm mt-2" onclick="document.getElementById('upload_modal').showModal()" data-delivery-upload>Upload commit</button>
+    </div>
+  </div>
+{% else %}
+  <div class="grid grid-cols-1 min-[1001px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-4 items-start">
+    <div class="card bg-base-100 shadow-xl min-w-0" data-deployment-frequency>
+      <div class="card-body p-4 gap-2 [&_p]:grow-0">
+        <div class="flex items-start justify-between gap-2">
+          <h2 class="text-sm font-semibold">Deployment frequency</h2>
+          <span class="badge badge-sm {% if tier == 'elite' %}badge-success{% elif tier == 'high' %}badge-info{% elif tier == 'medium' %}badge-warning{% elif tier == 'low' %}badge-error{% else %}badge-ghost{% endif %}" data-dora-tier="{{ tier }}" title="DORA performance band: {{ tier.cadence }}">{{ tier.label }}</span>
+        </div>
+        <p><span class="text-2xl font-bold tabular-nums" data-per-week>{{ frequency.per_week|floatformat:1 }}</span> <span class="text-xs opacity-70">versions a week</span></p>
+        <p class="text-xs opacity-60 -mt-1">{{ frequency.total }} version{{ frequency.total|pluralize }} shipped in 13 weeks</p>
+        {% include "partials/delivery_week_chart.html" with chart=deploy_chart bar="bg-primary" height="h-12" label="Versions uploaded per week over the last 13 weeks" noun="" %}
+      </div>
+    </div>
+
+    <div class="card bg-base-100 shadow-xl min-w-0" data-latest-deployments>
+      <div class="card-body p-4 gap-2">
+        <h2 class="text-sm font-semibold">Latest versions</h2>
+        {% if report.recent %}
+          <div class="overflow-x-auto">
+            <table class="table table-xs">
+              <thead><tr><th>Uploaded</th><th>Version</th><th>Branch</th></tr></thead>
+              <tbody>
+                {% for deployment in report.recent %}
+                  <tr>
+                    <td class="whitespace-nowrap" title="{{ deployment.deployed_at }}">{{ deployment.deployed_at|ago }}</td>
+                    <td class="font-mono"><button type="button" class="link link-hover" title="See this version's files"
+                        data-commit-files-url="{% url 'commit_files' project.pk %}?sha={{ deployment.sha }}">{{ deployment.sha|slice:":7" }}</button></td>
+                    <td class="font-mono truncate max-w-48">{{ deployment.environment|default:deployment.ref|default:"—" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-sm opacity-60">Counting uploaded versions…</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endwith %}

@@ -8,6 +8,7 @@ from urllib.parse import quote
 import requests
 
 from app.domain.models import AuthMethod, Platform, PlatformConnection, ArtifactCommit
+from app.infrastructure.incomplete_tree import IncompleteTree
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +45,10 @@ class PlatformClient(ABC):
         """Return list of topic/tag names for a project. Override per platform."""
         return []
 
-    def get_tree(self, full_path: str, ref: str = "") -> list[str]:
-        """Return repo file paths (blobs only). Read-only. Override per platform."""
+    def get_tree(self, full_path: str, ref: str = "", *, whole: bool = False) -> list[str]:
+        """Return repo file paths (blobs only). Read-only. Override per platform.
+        A very large repository's list may be cut short; with ``whole``,
+        that raises ``IncompleteTree`` instead."""
         return []
 
     def get_file_content(self, full_path: str, path: str, ref: str = "") -> str | None:
@@ -183,7 +186,7 @@ class GitHubClient(PlatformClient):
         resp.raise_for_status()
         return resp.json().get("default_branch", "main")
 
-    def get_tree(self, full_path: str, ref: str = "") -> list[str]:
+    def get_tree(self, full_path: str, ref: str = "", *, whole: bool = False) -> list[str]:
         branch = ref or self._default_branch(full_path)
         resp = requests.get(
             f"{self.base_url}/repos/{full_path}/git/trees/{branch}",
@@ -192,9 +195,12 @@ class GitHubClient(PlatformClient):
             timeout=20,
         )
         resp.raise_for_status()
+        listing = resp.json()
+        if whole and listing.get("truncated"):
+            raise IncompleteTree("GitHub listed only part of this very large repository's files.")
         return [
             item["path"]
-            for item in resp.json().get("tree", [])
+            for item in listing.get("tree", [])
             if item.get("type") == "blob"
         ]
 
@@ -407,7 +413,7 @@ class GitLabClient(PlatformClient):
     # 100 files a page: a repository of up to 20,000 files is listed whole.
     MAX_TREE_PAGES = 200
 
-    def get_tree(self, full_path: str, ref: str = "") -> list[str]:
+    def get_tree(self, full_path: str, ref: str = "", *, whole: bool = False) -> list[str]:
         """Every file path in the repository (blobs only), for a project
         rooted inside a monorepo: its languages and the root-path
         suggestions. GitLab reads the default branch when no ref is given."""
@@ -427,7 +433,25 @@ class GitLabClient(PlatformClient):
             files += [item["path"] for item in batch if item.get("type") == "blob"]
             if len(batch) < 100:
                 break
+        else:
+            if whole:
+                raise IncompleteTree("This repository has more files than GitGrit lists on GitLab.")
         return files
+
+    def get_file_content(self, full_path: str, path: str, ref: str = "") -> str | None:
+        """A file's text at ``ref`` (the default branch when empty), or None
+        when there is no such file."""
+        resp = requests.get(
+            f"{self._api_base}/projects/{quote(full_path, safe='')}/repository/files/"
+            f"{quote(path, safe='')}/raw",
+            headers=self._headers,
+            params={"ref": ref or "HEAD"},
+            timeout=15,
+        )
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        return resp.content.decode("utf-8", "replace")
 
     def list_branches(self, external_id: str, full_path: str) -> list[str]:
         names: list[str] = []

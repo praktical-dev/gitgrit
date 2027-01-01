@@ -1,0 +1,14 @@
+{# Numbered lines with the evidence span marked. #}
+{# Usage: {% include "partials/evidence_code.html" with lines=ev.proof_lines mismatch=ev.mismatch %} #}
+<div class="rounded bg-base-200 text-xs font-mono overflow-x-auto {{ extra_class|default:'' }}" data-evidence-code role="figure" aria-label="Source lines with the evidence marked">
+  <table class="w-full border-collapse">
+    <tbody>
+      {% for l in lines %}
+        <tr class="{% if l.in_span %}{% if mismatch %}bg-error/10{% else %}bg-primary/10{% endif %}{% endif %}"{% if l.in_span %}data-span-line{% endif %}>
+          <td class="select-none text-right align-top pl-2 pr-3 py-px opacity-40 w-1 whitespace-nowrap {% if l.in_span %}opacity-80 font-semibold{% endif %}">{{ l.number }}</td>
+          <td class="align-top pr-3 py-px whitespace-pre">{{ l.before }}{% if l.marked %}<mark class="rounded-sm" style="color:inherit;background:color-mix(in oklab, var(--color-{% if mismatch %}error{% else %}primary{% endif %}) 38%, transparent);box-shadow:0 0 0 1px color-mix(in oklab, var(--color-{% if mismatch %}error{% else %}primary{% endif %}) 70%, transparent)">{{ l.marked }}</mark>{% endif %}{{ l.after }}{% if not l.before and not l.marked and not l.after %}&#8203;{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

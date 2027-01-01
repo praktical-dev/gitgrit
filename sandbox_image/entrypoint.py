@@ -6,12 +6,18 @@ ProjectContext, loads /standard.py and calls evaluate(...), then writes the JSON
 result to stdout.
 
 Standard signature is resolved by parameter name: the first parameter is always
-the project; a parameter named ``llm`` receives the LLM object, and one named
-``log`` receives the run's StandardLogger. So all of these are valid:
+the project; a parameter named ``llm`` receives the LLM object, one named
+``log`` receives the run's StandardLogger, and one named ``evidence`` the
+run's EvidenceRecorder. So all of these are valid:
     evaluate(project)
     evaluate(project, llm)
     evaluate(project, log)
-    evaluate(project, llm, log)
+    evaluate(project, evidence)
+    evaluate(project, llm, log, evidence)
+
+Evidence (recorded, or returned as the result's ``evidence`` list, and the
+models' citations) goes back as the result's ``evidence``, and what the run
+read as ``examined``; GitGrit verifies the evidence after the run.
 
 stdout is the result channel: the host parses it as a single JSON document.
 Anything else written there (standard prints, or LLM libraries like litellm that
@@ -26,6 +32,7 @@ import sys
 import time
 import traceback
 
+from evidence import EvidenceRecorder
 from standard_log import StandardLogger
 from project_context import ProjectContext
 from providers.factory import create_project_provider
@@ -53,7 +60,7 @@ def _status_word(result):
     return "passed" if result.get("passed") else "failed"
 
 
-def _run(config, logger):
+def _run(config, logger, recorder):
     platform = config.get("platform", "mock")
     target = config.get("full_path") or config.get("project_id") or ""
     root_path = config.get("root_path") or ""
@@ -73,6 +80,7 @@ def _run(config, logger):
         mock_data=config.get("mock_data"),
     )
     project = ProjectContext(provider, repository=repository)
+    recorder.attach(project)
     logger.info("project context ready")
 
     # Only pull in the LLM stack (litellm) when the workspace has roles
@@ -82,7 +90,7 @@ def _run(config, logger):
     if config.get("llm_roles"):
         from llm import LLM, StandardVerdict
 
-        llm = LLM(config["llm_roles"], project, logger=logger)
+        llm = LLM(config["llm_roles"], project, logger=logger, evidence=recorder)
         standard_globals["StandardVerdict"] = StandardVerdict
 
     with open("/standard.py") as f:
@@ -106,6 +114,8 @@ def _run(config, logger):
             kwargs["llm"] = llm
         elif name == "log":
             kwargs["log"] = logger
+        elif name == "evidence":
+            kwargs["evidence"] = recorder
 
     signature = ", ".join(["project", *kwargs])
     logger.info(f"calling evaluate({signature})")
@@ -114,6 +124,10 @@ def _run(config, logger):
     elapsed_ms = int((time.monotonic() - started) * 1000)
 
     if isinstance(result, dict):
+        returned = result.pop("evidence", None)
+        for item in returned if isinstance(returned, list) else []:
+            if isinstance(item, dict):
+                recorder.cite(item)
         logger.info(f"{_describe_result(result)} in {elapsed_ms} ms")
     else:
         logger.error(f"{_describe_result(result)} in {elapsed_ms} ms")
@@ -129,12 +143,13 @@ def _run(config, logger):
 
 def main():
     logger = StandardLogger()
+    recorder = EvidenceRecorder()
     real_stdout = sys.stdout
     sys.stdout = sys.stderr  # keep standard/LLM chatter off the result channel
     try:
         with open("/input.json") as f:
             config = json.load(f)
-        result = _run(config, logger)
+        result = _run(config, logger, recorder)
     except Exception:
         tb = traceback.format_exc()
         logger.error(f"standard execution raised an exception\n{tb}")
@@ -147,6 +162,12 @@ def main():
     finally:
         sys.stdout = real_stdout
 
+    if isinstance(result, dict):
+        if recorder.dropped:
+            logger.warning(f"evidence: kept the first {len(recorder.items)} items, dropped {recorder.dropped}")
+        logger.info(f"evidence: {len(recorder.items)} item(s) recorded for GitGrit to verify")
+        result["evidence"] = recorder.to_list()
+        result["examined"] = recorder.examined()
     logger.info(f"run finished: {_status_word(result)}")
     if isinstance(result, dict):
         result.setdefault("logs", logger.entries)

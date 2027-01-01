@@ -12,7 +12,27 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  import fnmatch
+
+
+  def _any_case(name):
+      """An fnmatch pattern for ``name`` in any letter case."""
+      return "".join(f"[{c.upper()}{c.lower()}]" if c.isalpha() else c for c in name)
+
+
+  def _cite_absent(evidence, files, broad, narrow, claim):
+      """Cite that no file matches ``broad``, or, when some file does (one
+      the check does not count), each ``narrow`` pattern no file matches.
+      GitGrit re-checks each pattern against the file list with fnmatch."""
+      def unmatched(pattern):
+          return not any(fnmatch.fnmatchcase(f, pattern) for f in files)
+
+      for pattern in [broad] if unmatched(broad) else narrow:
+          if unmatched(pattern):
+              evidence.absent(pattern, claim=claim, supports="fail")
+
+
+  def evaluate(project, evidence):
       files = project.list_files()
       changelog_names = {"changelog", "changes", "history", "news"}
       changelog_files = [
@@ -21,6 +41,8 @@ code: |
       ]
 
       if changelog_files:
+          for path in changelog_files[:20]:
+              evidence.present(path, claim=f"{path} is a changelog", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -28,6 +50,12 @@ code: |
               "details": {"files": changelog_files},
           }
 
+      for name in sorted(changelog_names):
+          stem = _any_case(name)
+          _cite_absent(
+              evidence, files, f"*{stem}*", [stem, f"{stem}.*", f"*/{stem}", f"*/{stem}.*"],
+              claim=f"No {name.upper()} file (any case or extension, in any directory) is committed",
+          )
       return {
           "passed": False,
           "score": 0,

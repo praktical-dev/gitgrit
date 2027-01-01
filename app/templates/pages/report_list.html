@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load time_tags %}
+
+{% block title %}Reports — GitGrit{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-6">
+  <h1 class="text-3xl font-bold">Reports</h1>
+  <a href="{% url 'create_report' %}" class="btn btn-primary btn-sm">New Report</a>
+</div>
+
+{% if rows %}
+  <div class="card bg-base-100 shadow-xl">
+    <div class="card-body">
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead>
+            <tr><th>Report</th><th>Standards met</th><th class="text-right">Gaps</th><th>Covers</th><th>Last copy</th></tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with report=row.report summary=row.generated.summary scope=row.generated.scope %}
+              <tr data-report-row>
+                <td class="max-w-sm min-w-40">
+                  <a href="{% url 'report_detail' report.pk %}" class="link link-hover font-medium break-words">{{ report.name }}</a>
+                  {% if report.description %}<p class="text-xs opacity-60 line-clamp-2">{{ report.description }}</p>{% endif %}
+                </td>
+                <td class="whitespace-nowrap">{% if summary.standards %}{{ summary.standards_met }} of {{ summary.standards }}{% else %}<span class="opacity-40">Nothing to check</span>{% endif %}</td>
+                <td class="text-right tabular-nums">{{ summary.gaps }}</td>
+                <td class="whitespace-nowrap text-sm opacity-70">{{ scope.standards|length }} standard{{ scope.standards|length|pluralize }} on {{ scope.projects|length }} project{{ scope.projects|length|pluralize }}</td>
+                <td class="whitespace-nowrap text-sm">{% if row.last_copy %}<a class="link link-hover" href="{% url 'report_copy' report.pk row.last_copy.pk %}">{% local_time row.last_copy.created_at "j M Y" %}</a>{% else %}<span class="opacity-40">None saved</span>{% endif %}</td>
+              </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="card bg-base-100 shadow-xl">
+    <div class="card-body items-center text-center py-12">
+      <h2 class="card-title">No reports yet</h2>
+      <p class="opacity-70 mb-4 max-w-xl">Pick the standards that matter for something, such as SOC 2, and the projects it covers. The report shows how each one holds, with the evidence.</p>
+      <a href="{% url 'create_report' %}" class="btn btn-primary">New Report</a>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

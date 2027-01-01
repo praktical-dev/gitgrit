@@ -13,7 +13,12 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def _any_case(name):
+      """An fnmatch pattern for ``name`` in any letter case."""
+      return "".join(f"[{c.upper()}{c.lower()}]" if c.isalpha() else c for c in name)
+
+
+  def evaluate(project, evidence):
       files = project.list_files()
 
       binary_extensions = {
@@ -32,8 +37,12 @@ code: |
           ext = "." + f.rsplit(".", 1)[-1].lower() if "." in f else ""
           if ext in binary_extensions:
               violations.append(f)
+              if len(violations) <= 20:
+                  evidence.present(f, claim=f"{f} is a {ext} binary committed to Git", supports="fail")
 
       if not violations:
+          for ext in sorted(binary_extensions):
+              evidence.absent(f"*{_any_case(ext)}", claim=f"No {ext} file (any case) is committed", supports="pass")
           return {
               "passed": True,
               "score": 100,

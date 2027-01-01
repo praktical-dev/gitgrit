@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if report %}Edit {{ report.name }}{% else %}New Report{% endif %} — GitGrit{% endblock %}
+
+{% block content %}
+{% comment %}One page to say what a report covers: standards by label or by hand, projects by stack or
+by hand. The panel beside it keeps saying what the picks cover (partials/report_coverage.html).{% endcomment %}
+{% if report %}{% url 'report_detail' report.pk as back %}{% else %}{% url 'report_list' as back %}{% endif %}
+<a href="{{ back }}" class="text-sm opacity-70 hover:opacity-100">&larr; {% if report %}{{ report.name }}{% else %}Reports{% endif %}</a>
+<h1 class="text-3xl font-bold mb-6">{% if report %}Edit report{% else %}New Report{% endif %}</h1>
+
+<form method="post" id="report-form" class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
+  {% csrf_token %}
+  <div class="space-y-6 min-w-0">
+    <section class="card bg-base-100 shadow-xl">
+      <div class="card-body p-5 sm:p-6 gap-4">
+        <div>
+          <label class="block text-sm mb-1" for="id_name">Name</label>
+          <input type="text" name="name" id="id_name" required maxlength="255" class="input input-bordered w-full" placeholder="e.g. SOC 2" value="{{ form.name.value|default_if_none:'' }}"{% if not report %} autofocus{% endif %}>
+          {% for error in form.name.errors %}<p class="mt-1 text-sm text-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label class="block text-sm mb-1" for="id_description">Description <span class="opacity-60">(optional)</span></label>
+          <textarea name="description" id="id_description" rows="2" class="textarea textarea-bordered w-full" placeholder="What it is for and who reads it">{{ form.description.value|default_if_none:'' }}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="card bg-base-100 shadow-xl" data-picks>
+      <div class="card-body p-5 sm:p-6 gap-4">
+        <h2 class="card-title">Standards</h2>
+        {% for error in form.standards.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
+        {% if picks.labels %}
+          <div>
+            <p class="text-sm mb-2">By label <span class="opacity-60">· standards that get the label later join by themselves</span></p>
+            <div class="flex flex-wrap gap-2">
+              {% for label in picks.labels %}<input type="checkbox" class="btn btn-sm" name="labels" value="{{ label.id }}" aria-label="{{ label.name }} · {{ label.size }}" data-pick-by{% if label.picked %} checked{% endif %}>{% endfor %}
+            </div>
+          </div>
+        {% else %}
+          <p class="text-sm opacity-70">Label standards on the <a class="link" href="{% url 'standard_list' %}">Standards page</a> to pick them together.</p>
+        {% endif %}
+        <div>
+          <p class="text-sm mb-2">{% if picks.labels %}Or one by one{% else %}Pick standards{% endif %}</p>
+          {% include "partials/report_pick_list.html" with options=picks.standards field="standards" noun="standard" %}
+        </div>
+      </div>
+    </section>
+
+    <section class="card bg-base-100 shadow-xl" data-picks>
+      <div class="card-body p-5 sm:p-6 gap-4">
+        <h2 class="card-title">Projects</h2>
+        {% for error in form.projects.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
+        <div class="join" role="group" aria-label="Which projects">
+          <input type="radio" class="join-item btn btn-sm" name="projects_from" value="all" aria-label="Every project"{% if picks.all_projects %} checked{% endif %}>
+          <input type="radio" class="join-item btn btn-sm" name="projects_from" value="picked" aria-label="Choose"{% if not picks.all_projects %} checked{% endif %}>
+        </div>
+        <div class="space-y-4{% if picks.all_projects %} hidden{% endif %}" data-picked-projects>
+          {% if picks.stacks %}
+            <div>
+              <p class="text-sm mb-2">By stack <span class="opacity-60">· projects added to the stack later join by themselves</span></p>
+              <div class="flex flex-wrap gap-2">
+                {% for stack in picks.stacks %}<input type="checkbox" class="btn btn-sm" name="stacks" value="{{ stack.id }}" aria-label="{{ stack.name }} · {{ stack.size }}" data-pick-by{% if stack.picked %} checked{% endif %}>{% endfor %}
+              </div>
+            </div>
+          {% endif %}
+          <div>
+            <p class="text-sm mb-2">{% if picks.stacks %}Or one by one{% else %}Pick projects{% endif %}</p>
+            {% include "partials/report_pick_list.html" with options=picks.projects field="projects" noun="project" %}
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="card bg-base-100 shadow-xl lg:sticky lg:top-24">
+    <div class="card-body p-5 gap-4">
+      <h2 class="card-title text-base">This report covers</h2>
+      <div hx-post="{% url 'report_coverage' %}" hx-trigger="load, change from:#report-form delay:150ms" hx-include="#report-form" hx-sync="this:replace" data-no-loader aria-live="polite" data-report-coverage>
+        <p class="text-sm opacity-60">Counting…</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <a href="{{ back }}" class="btn btn-ghost btn-sm">Cancel</a>
+        <button type="submit" class="btn btn-primary btn-sm">{% if report %}Save{% else %}Create report{% endif %}</button>
+      </div>
+    </div>
+  </aside>
+</form>
+<script src="{% static 'app/report-form.js' %}"></script>
+{% endblock %}

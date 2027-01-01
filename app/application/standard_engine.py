@@ -23,6 +23,7 @@ from app.infrastructure import archives, upload_storage
 from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 from app.infrastructure.sandbox.runner import SANDBOX_TMP, SandboxRunner
 from app.application.ai_usage import BudgetWatch, UsageRecorder
+from app.application.evidence import EvidenceCollector, EvidenceSources
 from app.application.event_bus import publish
 from app.domain.llm_standard import asks_for_llm
 from app.domain.sandbox_runs import SandboxInput
@@ -62,6 +63,7 @@ class StandardEngine:
         # Artifact projects: commit SHA -> host directory holding that commit's
         # extracted files, shared by every run of the job (see close()).
         self._commit_dirs: dict[str, str] = {}
+        self._evidence_sources = EvidenceSources()
         # A job's runs may go at once (``run_standards``): one extracts a
         # commit's files while the others wait for them.
         self._commit_dirs_lock = threading.Lock()
@@ -163,15 +165,20 @@ class StandardEngine:
             skip_event_check=skip_event_check,
         )
 
+    @staticmethod
+    def _artifact_commit(project: Project, read_at: str):
+        """The artifact project's commit a run reads: the one whose SHA
+        ``read_at`` is, else the latest on the branch it names."""
+        commits = project.artifact_commits.order_by("-created_at")
+        commit = commits.filter(sha=read_at).first() if read_at else None
+        return commit or commits.filter(branch=read_at or project.default_branch).first()
+
     def _commit_dir(self, project: Project, read_at: str) -> str | None:
         """The host directory holding the files of the artifact project's
         commit a run reads: the commit whose SHA ``read_at`` is, else the
         latest one on the branch it names. None when there is none.
         Extracted once per job, under the directory the sandbox can mount."""
-        commits = project.artifact_commits.order_by("-created_at")
-        commit = commits.filter(sha=read_at).first() if read_at else None
-        if commit is None:
-            commit = commits.filter(branch=read_at or project.default_branch).first()
+        commit = self._artifact_commit(project, read_at)
         if commit is None:
             return None
         with self._commit_dirs_lock:
@@ -265,6 +272,23 @@ class StandardEngine:
             trigger=execution.event_type, run_ms=execution.duration_ms,
         ))
 
+    def _record_evidence(self, execution: StandardExecution, result: dict, read_at: str) -> None:
+        """Verify the run's evidence against the files it read, outside the
+        sandbox, and keep it on the run (``EvidenceCollector``). Never
+        fails the run: evidence that cannot be checked is unverifiable."""
+        project = execution.project
+        revision = read_at or project.default_branch
+        if project.is_artifact and (commit := self._artifact_commit(project, read_at)):
+            revision = commit.sha  # pinned, even when the run named a branch
+        raw = result.pop("evidence", None) or []
+        examined = result.pop("examined", None) or {}
+        try:
+            commit_dir = self._commit_dir(project, read_at) if project.is_artifact and raw else None
+            sources = self._evidence_sources.for_run(project, revision, commit_dir) if raw else {}
+            EvidenceCollector().record(execution, raw, examined, sources, revision)
+        except Exception:
+            logger.exception("Recording the evidence of execution %s", execution.pk)
+
     def run_execution(self, execution: StandardExecution, input_config: dict) -> dict:
         """Run one already-created ``StandardExecution`` and record its result.
 
@@ -325,6 +349,7 @@ class StandardEngine:
         execution.peak_memory_kb = resources.get("peak_memory_kb")
         execution.cpu_ms = resources.get("cpu_ms")
         execution.save()
+        self._record_evidence(execution, result, read_at)
         UsageRecorder.record_standard_run(
             execution, (result.get("details") or {}).get("llm_usage") or {}, input_config.get("llm_roles") or {}
         )

@@ -80,6 +80,8 @@ nav:
     - Stacks & the Stack Map: features/stacks.md
     - AI Standards & Budgets: features/ai.md
     - Scheduled Standards: features/schedules.md
+    - Evidence: features/evidence.md
+    - Compliance Reports: features/reports.md
     - Notifications: features/notifications.md
     - Standard Marketplace: features/marketplace.md
     - Standard Versioning: features/versioning.md
