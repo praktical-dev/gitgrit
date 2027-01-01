@@ -212,16 +212,16 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         """The Overview summarises every tab: the score and its results, and
-        for a Git project its delivery (a first visit starts its first sync)."""
+        its delivery (a first visit starts its first sync; uploaded builds
+        deliver the versions they upload)."""
         context = super().get_context_data(**kwargs)
         project = self.object
         context.update(results_context(project))
-        delivery = None
-        if not project.is_artifact:
-            settings, _ = DeliverySettings.objects.get_or_create(project=project)
-            if settings.refreshed_at is None and settings.refresh_requested_at is None:
-                DeliverySyncRequest.send(project)
-            delivery = DeliveryReport.for_project(project)
+        settings, _ = DeliverySettings.objects.get_or_create(project=project)
+        if settings.refreshed_at is None and settings.refresh_requested_at is None:
+            DeliverySyncRequest.send(project)
+        delivery = DeliveryReport.for_project(project)
+        if not project.is_artifact:  # uploads are counted as they arrive, not synced on a schedule
             context["delivery_freshness"] = DeliveryFreshness.of_project(project, delivery.settings.refreshed_at)
         context["delivery"] = delivery
         context["overview"] = ProjectOverview(project, context, delivery)

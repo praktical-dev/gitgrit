@@ -30,6 +30,7 @@ _MENU = StepGuide(
             "<li><b>Projects</b> are the code GitGrit checks.</li>"
             "<li><b>Standards</b> are the checks.</li>"
             "<li><b>Stacks</b> group projects into one system.</li>"
+            "<li><b>Reports</b> show an auditor or a customer that your standards hold.</li>"
             "<li><b>Marketplace</b> has standards ready to use.</li>"
             "</ul>",
         ),
@@ -170,8 +171,23 @@ def _result(title: str) -> StepGuide:
                 "project_detail",
                 "[data-results-link]",
                 "See why",
-                "For every commit: which standards passed or failed, and a message that says what "
-                "to change.",
+                "Open <b>Results</b>. For every commit: which standards passed or failed, and a "
+                "message that says what to change.",
+                until="[data-project-tabs] input[data-tab=results]:checked",
+            ),
+            TourSpot(
+                "project_detail",
+                "#project-history [data-commits] > li, #project-history",
+                "Every result comes with evidence",
+                "Open a result to see the exact lines and files it rests on. GitGrit reads each one "
+                "again at that commit, so nobody has to take the result on trust.",
+            ),
+            TourSpot(
+                "standard_execution_detail",
+                "#evidence",
+                "The evidence",
+                "What this result rests on. <b>Verified</b> means GitGrit read the file again at "
+                "this commit and it says what the standard claims.",
             ),
         ),
     )
@@ -194,7 +210,7 @@ _WRITE = StepGuide(
             "create_standard",
             "[data-tour=standard-code]",
             "The check is one function",
-            "GitGrit calls <code>evaluate(project)</code>."
+            "GitGrit calls <code>evaluate</code> with your project."
             "<ul>"
             "<li><code>project.list_files()</code> lists the files.</li>"
             "<li><code>project.get_file_content(path)</code> reads one.</li>"
@@ -202,6 +218,19 @@ _WRITE = StepGuide(
             "</ul>"
             'The <a class="link" href="?example=runbook">runbook example</a> passes when '
             "<code>docs/runbook.md</code> exists. Change it to fit your team.",
+        ),
+        TourSpot(
+            "create_standard",
+            "[data-tour=standard-code]",
+            "Record the evidence",
+            "Add <code>evidence</code> and say what the result rests on."
+            "<ul>"
+            "<li><code>evidence.present(path)</code>: the file is there.</li>"
+            "<li><code>evidence.absent(path)</code>: it is missing.</li>"
+            "<li><code>evidence.quote(path, line)</code>: what a line says.</li>"
+            "</ul>"
+            "For what code cannot judge, like whether a README explains the setup, add "
+            "<code>llm</code> and ask an AI model.",
         ),
         TourSpot(
             "create_standard",
@@ -244,6 +273,47 @@ _ATTACH = StepGuide(
             "#project-standards",
             "Turn it on for this project",
             "Find your standard, turn on <b>Attached</b>, then press <b>Save</b>. It runs right away.",
+        ),
+    ),
+)
+
+_REPORT = StepGuide(
+    title="Make a compliance report",
+    body="It shows how your standards hold across your projects, with the evidence.",
+    link="Create a report",
+    url=_page("create_report"),
+    spots=(
+        TourSpot(
+            "report_list",
+            "[data-tour=new-report]",
+            "Make your first report",
+            "One report for each question you get asked, like SOC 2 or a customer's security review.",
+        ),
+        TourSpot(
+            "create_report",
+            "[data-tour=report-name]",
+            "Name it after the question",
+            "One report for each question you get asked, like SOC 2 or a customer's security review. "
+            "For now, <b>Our baseline</b> will do.",
+        ),
+        TourSpot(
+            "create_report",
+            "[data-tour=report-standards]",
+            "Pick the standards",
+            "By label or one by one. A standard that gets the label later joins the report by itself.",
+        ),
+        TourSpot(
+            "create_report",
+            "[data-tour=report-projects]",
+            "Pick the projects",
+            "Every project, or only some. Projects you add later can join by themselves too.",
+        ),
+        TourSpot(
+            "create_report",
+            "[data-tour=report-coverage]",
+            "Create the report",
+            "It shows every gap with its evidence, today or on a past day. When someone asks for it, "
+            "<b>Save a copy</b>: a copy never changes.",
         ),
     ),
 )
@@ -296,6 +366,22 @@ _LIBRARY = StepGuide(
     ),
 )
 
+_REPORTS = StepGuide(
+    title="See your team's reports",
+    body="They show how your standards hold, with the evidence.",
+    link="Open Reports",
+    url=_page("report_list"),
+    spots=(
+        TourSpot(
+            "report_list",
+            "main h1",
+            "Proof that your standards hold",
+            "A report covers chosen standards on chosen projects, for an auditor, a customer or "
+            "your own team. It shows every gap with its evidence, today or on a past day.",
+        ),
+    ),
+)
+
 _TEAMMATE_FINISH = StepGuide(
     title="That is the tour",
     body="You can take it again from your profile menu.",
@@ -320,6 +406,7 @@ STEP_GUIDES = {
         "result": _result("Your first grade"),
         "write": _WRITE,
         "attach": _ATTACH,
+        "report": _REPORT,
         "agent": _AGENT,
         "finish": _SETUP_FINISH,
     },
@@ -328,6 +415,7 @@ STEP_GUIDES = {
         "projects": _PROJECTS,
         "result": _result("A project's grade"),
         "library": _LIBRARY,
+        "reports": _REPORTS,
         "agent": _AGENT,
         "finish": _TEAMMATE_FINISH,
     },

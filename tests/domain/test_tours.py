@@ -57,4 +57,4 @@ class TestTheTeammateTour(SimpleTestCase):
 
     def test_leaves_the_grade_out_when_there_is_none(self):
         self.assertEqual(at(TEAMMATE, ["menu", "projects"]), "library")
-        self.assertIsNone(at(TEAMMATE, ["menu", "projects", "library", "agent", "finish"]))
+        self.assertIsNone(at(TEAMMATE, ["menu", "projects", "library", "reports", "agent", "finish"]))

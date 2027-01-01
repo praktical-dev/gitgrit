@@ -4,19 +4,23 @@ FROM python:3.13-slim
 # rebuilt.
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
-# LiteLLM powers LLM-based standards (provider abstraction + the agentic loop in
-# llm.py). It pulls pydantic. This is the sandbox image's first runtime dep and
-# grows it to a few hundred MB — note the impact on the air-gap bundle size.
-# Pinned to 1.88.6 (latest 1.88.x patch): 1.89+ lazily imports litellm.proxy ->
-# fastapi during completion() with tools, which isn't installed here and would
-# crash standard execution. Keep in lockstep with the app's pyproject pin.
+# pydantic is for the answers of LLM-based standards; the LLM client (llm_client/)
+# is our own and uses the standard library. pyyaml is for standards that read
+# YAML, such as CI workflows: customers' code imports it, so it stays. Hashes make
+# pip refuse a package that changed after we pinned it. To update:
+#   uv pip compile --generate-hashes --python-version 3.13 --universal \
+#     sandbox_image/requirements.in -o sandbox_image/requirements.txt
 # pip is removed afterwards: nothing in the sandbox installs packages, and a
 # standard shouldn't be able to either.
-RUN pip install --no-cache-dir litellm==1.88.6 && pip uninstall -y pip
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt && pip uninstall -y pip
 
 COPY providers/ /providers/
 COPY project_context.py /project_context.py
 COPY standard_log.py /standard_log.py
+COPY evidence.py /evidence.py
+COPY llm_client/ /llm_client/
 COPY llm.py /llm.py
 COPY entrypoint.py /entrypoint.py
 

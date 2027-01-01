@@ -2,6 +2,7 @@
 import json
 import re
 from pathlib import Path
+from unittest import mock
 
 from django.conf import settings
 from django.test import TestCase, override_settings
@@ -122,4 +123,7 @@ class TestTheRunbookExample(GuidedTourTestCase):
         exec(RUNBOOK.code, scope)  # our own constant
         for case in RUNBOOK.test_cases:
             project = type("Project", (), {"list_files": lambda self, c=case: c["input"]["list_files"]})()
-            self.assertEqual(scope["evaluate"](project), case["expected"])
+            evidence = mock.Mock()
+            self.assertEqual(scope["evaluate"](project, evidence), case["expected"])
+            recorded = [call[0] for call in evidence.method_calls]
+            self.assertEqual(recorded, ["present" if case["expected"]["passed"] else "absent"])

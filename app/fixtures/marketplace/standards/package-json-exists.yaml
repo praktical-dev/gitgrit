@@ -16,7 +16,7 @@ criteria:
     - JavaScript
     - TypeScript
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       files = project.list_files()
 
       if "package.json" in files:
@@ -25,6 +25,7 @@ code: |
               import json
               pkg = json.loads(content)
               name = pkg.get("name", "unnamed")
+              evidence.present("package.json", claim=f"package.json is committed (project {name})", supports="pass")
               return {
                   "passed": True,
                   "score": 100,
@@ -32,6 +33,7 @@ code: |
                   "details": {"name": name, "has_description": bool(pkg.get("description"))},
               }
           except Exception:
+              evidence.present("package.json", claim="package.json is committed, though it could not be parsed", supports="pass")
               return {
                   "passed": True,
                   "score": 80,
@@ -39,6 +41,7 @@ code: |
                   "details": {},
               }
 
+      evidence.absent("package.json", claim="No package.json at the project root", supports="fail")
       return {
           "passed": False,
           "score": 0,

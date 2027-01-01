@@ -10,4 +10,5 @@ class WorkspaceFact(StrEnum):
     HAS_PROJECT = "has_project"
     HAS_OWN_STANDARD = "has_own_standard"
     OWN_STANDARD_ATTACHED = "own_standard_attached"
+    HAS_REPORT = "has_report"
     AGENT_CONNECTED = "agent_connected"

@@ -33,8 +33,9 @@ class StandardExample:
 RUNBOOK = StandardExample(
     name="Has a runbook",
     description="Whoever is on call can find out how to run and restore this project.",
-    code='''def evaluate(project):
+    code='''def evaluate(project, evidence):
     if "docs/runbook.md" in project.list_files():
+        evidence.present("docs/runbook.md", claim="The project has a runbook")
         return {
             "passed": True,
             "score": 100,
@@ -42,6 +43,7 @@ RUNBOOK = StandardExample(
             "details": {},
         }
 
+    evidence.absent("docs/runbook.md", claim="The project has no runbook")
     return {
         "passed": False,
         "score": 0,

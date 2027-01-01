@@ -20,6 +20,7 @@ SETUP = Tour(
             achieves=Fact.OWN_STANDARD_ATTACHED,
             needs=frozenset({Fact.HAS_PROJECT, Fact.HAS_OWN_STANDARD}),
         ),
+        TourStep("report", achieves=Fact.HAS_REPORT, needs=frozenset({Fact.HAS_PROJECT})),
         TourStep("agent", achieves=Fact.AGENT_CONNECTED),
         # Not over while there is nothing GitGrit checks.
         TourStep("finish", needs=frozenset({Fact.HAS_PROJECT})),
@@ -33,6 +34,7 @@ TEAMMATE = Tour(
         TourStep("projects"),
         TourStep("result", needs=frozenset({Fact.HAS_PROJECT})),
         TourStep("library"),
+        TourStep("reports"),
         TourStep("agent", achieves=Fact.AGENT_CONNECTED),
         TourStep("finish"),
     ),

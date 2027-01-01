@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.application.cli_sign_in import has_signed_in_cli
-from app.domain.models import Membership, PlatformConnection, Project, ProjectStandard, Standard
+from app.domain.models import Membership, PlatformConnection, Project, ProjectStandard, Report, Standard
 from app.domain.tours import WorkspaceFact as Fact
 
 
@@ -20,6 +20,7 @@ class WorkspaceFacts:
             Fact.HAS_PROJECT: Project.objects.filter(tenant_id=tenant_id),
             Fact.HAS_OWN_STANDARD: own,
             Fact.OWN_STANDARD_ATTACHED: ProjectStandard.objects.filter(standard__in=own),
+            Fact.HAS_REPORT: Report.objects.filter(tenant_id=tenant_id),
         }
         facts = {fact for fact, rows in found.items() if rows.exists()}
         if has_signed_in_cli(membership.user):

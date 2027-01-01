@@ -8,7 +8,12 @@ from app.domain.notifications import plain_reason
 class PlainReasonTests(TestCase):
     def test_known_causes_read_as_plain_language(self):
         cases = {
-            "litellm.BadRequestError: Your credit balance is too low": "The AI provider account is out of credit.",
+            "AI provider anthropic refused the request (HTTP 400): Your credit balance is too low":
+                "The AI provider account is out of credit.",
+            "AI provider openai says the key is out of quota (HTTP 429): You exceeded your current quota":
+                "The AI provider account is out of credit.",
+            "AI provider openai refused the request (HTTP 404): The model `x` does not exist":
+                "The AI provider refused the request.",
             "AuthenticationError: invalid x-api-key": "The AI provider rejected the API key.",
             "401 Bad credentials": "GitHub or GitLab refused GitGrit's access token.",
             "HTTPError: 403 Forbidden": "GitGrit is not allowed to read this repository.",

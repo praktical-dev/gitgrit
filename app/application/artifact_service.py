@@ -227,6 +227,11 @@ def upload_commit(
     # Like a push: the project page must not keep showing the commit list it
     # cached before this upload.
     forget_platform_lists([project])
+    if created:
+        # A new version is a delivery: count it now, not at the next visit.
+        from app.application.delivery import DeliverySyncRequest
+
+        DeliverySyncRequest.send(project)
     return UploadedCommit(commit=commit, created=created, run=run)
 
 

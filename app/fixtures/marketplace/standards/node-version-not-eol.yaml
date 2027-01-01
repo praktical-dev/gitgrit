@@ -41,10 +41,25 @@ code: |
       match = re.search(r"(\d+)", version_str.strip().lstrip("v"))
       return int(match.group(1)) if match else None
 
-  def evaluate(project):
+  def _text_lines(content):
+      """The first and last lines (from 1) of ``content`` that hold text."""
+      numbered = [n for n, line in enumerate(content.replace("\r\n", "\n").split("\n"), 1) if line.strip()]
+      return numbered[0], min(numbered[-1], numbered[0] + 199)
+
+  def _line_of(content, text, after):
+      """The number (from 1) of the first line holding ``text``, searching
+      from the first line holding ``after``; None when there is none."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      start = next((i for i, line in enumerate(lines) if after in line), None)
+      if start is None:
+          return None
+      return next((i + 1 for i in range(start, len(lines)) if text in lines[i]), None)
+
+  def evaluate(project, evidence):
       files = project.list_files()
       version_str = None
       source = None
+      location = None  # (path, start line, end line) the version was read from
 
       # Check .nvmrc
       if ".nvmrc" in files:
@@ -52,6 +67,7 @@ code: |
           if content and content.strip():
               version_str = content.strip()
               source = ".nvmrc"
+              location = (".nvmrc", *_text_lines(content))
 
       # Check .node-version
       if not version_str and ".node-version" in files:
@@ -59,15 +75,17 @@ code: |
           if content and content.strip():
               version_str = content.strip()
               source = ".node-version"
+              location = (".node-version", *_text_lines(content))
 
       # Check .tool-versions
       if not version_str and ".tool-versions" in files:
           content = project.get_file_content(".tool-versions")
           if content:
-              for line in content.splitlines():
+              for i, line in enumerate(content.splitlines(), 1):
                   if line.strip().startswith("nodejs"):
                       version_str = line.split()[-1] if len(line.split()) > 1 else None
                       source = ".tool-versions"
+                      location = (".tool-versions", i, i)
                       break
 
       # Check package.json engines
@@ -81,10 +99,21 @@ code: |
                   if engines:
                       version_str = engines
                       source = "package.json (engines.node)"
+                      line = _line_of(content, json.dumps(engines), after='"engines"') if isinstance(engines, str) else None
+                      location = ("package.json", line, line) if line else ("package.json", None, None)
               except Exception:
                   pass
 
       if not version_str:
+          for path in (".nvmrc", ".node-version", ".tool-versions"):
+              if path in files:
+                  evidence.present(path, claim=f"{path} gives no Node.js version", supports="fail")
+              else:
+                  evidence.absent(path, claim=f"No {path} is committed", supports="fail")
+          if "package.json" in files:
+              evidence.present("package.json", claim="package.json sets no Node.js version in engines.node", supports="fail")
+          else:
+              evidence.absent("package.json", claim="No package.json is committed", supports="fail")
           return {
               "passed": False,
               "score": 30,
@@ -92,8 +121,16 @@ code: |
               "details": {"checked": [".nvmrc", ".node-version", ".tool-versions", "package.json engines"]},
           }
 
+      def cite(claim, supports):
+          path, start, end = location
+          if start:
+              evidence.quote(path, start, end, claim=claim, supports=supports)
+          else:
+              evidence.present(path, claim=claim, supports=supports)
+
       major = _extract_major(version_str)
       if major is None:
+          cite(f"{location[0]} sets the Node.js version to {version_str}, which has no major version to check", "pass")
           return {
               "passed": True,
               "score": 70,
@@ -105,6 +142,7 @@ code: |
       today = date.today()
 
       if eol_date and today > eol_date:
+          cite(f"{location[0]} pins Node.js {major}, which reached end of life on {eol_date.isoformat()}", "fail")
           return {
               "passed": False,
               "score": 0,
@@ -115,6 +153,7 @@ code: |
       if eol_date:
           days_left = (eol_date - today).days
           if days_left < 90:
+              cite(f"{location[0]} pins Node.js {major}, which reaches end of life on {eol_date.isoformat()}, in {days_left} days", "pass")
               return {
                   "passed": True,
                   "score": 60,
@@ -122,6 +161,10 @@ code: |
                   "details": {"major": major, "eol_date": eol_date.isoformat(), "days_left": days_left, "source": source},
               }
 
+      if eol_date:
+          cite(f"{location[0]} pins Node.js {major}, supported until {eol_date.isoformat()}", "pass")
+      else:
+          cite(f"{location[0]} pins Node.js {major}, which is not in this check's end-of-life table", "pass")
       return {
           "passed": True,
           "score": 100,

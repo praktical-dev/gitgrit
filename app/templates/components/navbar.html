@@ -3,6 +3,7 @@
 {% url 'project_list' as url_projects %}
 {% url 'stack_list' as url_stacks %}
 {% url 'standard_list' as url_standards %}
+{% url 'report_list' as url_reports %}
 {% url 'marketplace_browse' as url_marketplace %}
 <style>
   /* On a phone the logo gives way to the workspace, bell and avatar, and the workspace list hangs
@@ -26,6 +27,7 @@
           <li><a href="{% url 'project_list' %}">Projects</a></li>
           <li><a href="{% url 'stack_list' %}">Stacks</a></li>
           <li><a href="{% url 'standard_list' %}">Standards</a></li>
+          <li><a href="{% url 'report_list' %}">Reports</a></li>
           <li><a href="{% url 'marketplace_browse' %}">Marketplace</a></li>
         </ul>
       </div>
@@ -43,6 +45,7 @@
         <li><a href="{{ url_projects }}" class="{% if request.path == url_projects %}text-primary font-semibold{% endif %}">Projects</a></li>
         <li><a href="{{ url_stacks }}" class="{% if request.path == url_stacks %}text-primary font-semibold{% endif %}">Stacks</a></li>
         <li><a href="{{ url_standards }}" class="{% if request.path == url_standards %}text-primary font-semibold{% endif %}">Standards</a></li>
+        <li><a href="{{ url_reports }}" class="{% if request.path == url_reports %}text-primary font-semibold{% endif %}">Reports</a></li>
         <li><a href="{{ url_marketplace }}" class="{% if request.path == url_marketplace %}text-primary font-semibold{% endif %}">Marketplace</a></li>
       </ul>
     {% endif %}

@@ -1,0 +1,49 @@
+{# Quoted lines in their file: the claim, the exact location, and the file with the lines marked. #}
+{% load time_tags %}
+<div class="space-y-4">
+  <div class="pr-8">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="badge badge-sm {% if ev.row.supports == 'pass' %}badge-success{% else %}badge-error{% endif %} badge-soft">{% if ev.row.supports == 'pass' %}Meets{% else %}Breach{% endif %}</span>
+      <span class="badge badge-sm {% if ev.verified %}badge-success{% elif ev.mismatch %}badge-error{% else %}badge-warning{% endif %}">{% if ev.verified %}✓ Verified{% elif ev.mismatch %}✗ Mismatch{% else %}? {{ ev.row.get_state_display }}{% endif %}</span>
+      <span class="text-xs opacity-60">{{ ev.row.get_kind_display }} · {{ execution.standard_name }}</span>
+    </div>
+    <h3 id="evidence-proof-title" class="text-lg font-bold mt-2">{{ ev.row.claim|default:"(no claim given)" }}</h3>
+  </div>
+
+  <dl class="grid gap-3 sm:grid-cols-2 text-sm">
+    <div>
+      <dt class="opacity-70 text-xs">Location</dt>
+      <dd class="flex flex-wrap items-center gap-2">
+        <code class="font-mono break-all">{{ ev.location }}</code>
+        <button type="button" class="btn btn-ghost btn-xs" data-copy="{{ ev.row.cursor }}"
+                onclick="navigator.clipboard.writeText(this.dataset.copy); this.textContent='Copied';"
+                title="Copy {{ ev.row.cursor }}: opens at the start cursor with code -g or cursor -g">Copy</button>
+      </dd>
+      {% if ev.row.span %}<dd class="text-xs opacity-60 mt-1">From line {{ ev.row.span.start_line }}, column {{ ev.row.span.start_column }} to line {{ ev.row.span.end_line }}, column {{ ev.row.span.end_column }}</dd>{% endif %}
+    </div>
+    <div>
+      <dt class="opacity-70 text-xs">Commit</dt>
+      <dd><code class="break-all">{{ ev.row.revision|default:"—" }}</code></dd>
+      {% if ev.row.verified_at %}<dd class="text-xs opacity-60 mt-1">Read back {% local_time ev.row.verified_at "j M Y, H:i" %}</dd>{% endif %}
+    </div>
+  </dl>
+
+  {% if ev.url and ev.platform %}
+    <a href="{{ ev.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Open at this span on {{ ev.platform }} &nearr;</a>
+  {% endif %}
+
+  {% if not ev.verified %}
+    <div>
+      <p class="text-xs opacity-70 mb-1">Cited by the standard{% if ev.row.item.span %} at {{ ev.row.item.span.label }}{% elif ev.row.start_line %} at {{ ev.row.item.lines_label }}{% endif %}</p>
+      <pre class="p-2 rounded text-xs overflow-x-auto {% if ev.mismatch %}bg-error/10{% else %}bg-base-200{% endif %}"><code>{{ ev.row.quote }}</code></pre>
+    </div>
+    {% if ev.note %}<p class="text-sm text-error">{{ ev.note }}</p>{% endif %}
+  {% endif %}
+
+  {# The lines kept with the evidence, until the whole file takes their place. #}
+  <div hx-get="{% url 'evidence_file' ev.row.pk %}" hx-trigger="load" hx-swap="innerHTML" data-no-loader data-evidence-whole-file>
+    <p class="text-xs opacity-70 mb-1"><span class="loading loading-spinner loading-xs align-middle"></span> Reading the file at {{ ev.row.revision|slice:":12" }}…</p>
+    {% if ev.proof_lines %}{% include "partials/evidence_code.html" with lines=ev.proof_lines mismatch=ev.mismatch %}{% endif %}
+  </div>
+  {% if ev.row.content_sha256 %}<p class="text-xs opacity-60 break-all">SHA-256 of the file when GitGrit read it: <code>{{ ev.row.content_sha256 }}</code></p>{% endif %}
+</div>

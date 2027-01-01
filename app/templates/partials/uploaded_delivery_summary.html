@@ -1,0 +1,27 @@
+{% load time_tags %}{% comment %}The Overview's Delivery card for a project of uploaded builds: its latest
+version and how often one is uploaded, or an empty state before the first.{% endcomment %}
+{% with running=delivery.running tier=delivery.frequency.tier %}
+{% if running %}
+<section aria-label="Shipping" class="flex flex-col gap-1.5" data-overview-shipping>
+  <h3 class="text-xs font-semibold uppercase tracking-wide opacity-70">Shipping</h3>
+  <div class="grid grid-cols-2 gap-px rounded-box overflow-hidden bg-base-content/10">
+    <div class="bg-base-100 p-3 min-w-0" data-overview-running>
+      <p class="text-[11px] uppercase tracking-wide opacity-60">Latest version</p>
+      <p class="text-lg font-bold truncate {% if not running.version %}font-mono{% endif %}" title="{{ running.sha }}">{{ running.label }}</p>
+      <p class="text-xs opacity-60 truncate">uploaded {{ running.deployed_at|ago }}</p>
+    </div>
+    <div class="bg-base-100 p-3 min-w-0" data-overview-deploys>
+      <p class="text-[11px] uppercase tracking-wide opacity-60">Versions</p>
+      <p class="text-lg font-bold tabular-nums">{{ delivery.frequency.per_week|floatformat:1 }}<span class="text-xs font-normal opacity-60"> /week</span></p>
+      <span class="badge badge-xs {% if tier == 'elite' %}badge-success{% elif tier == 'high' %}badge-info{% elif tier == 'medium' %}badge-warning{% elif tier == 'low' %}badge-error{% else %}badge-ghost{% endif %}" title="{{ tier.cadence }}">{{ tier.label }}</span>
+    </div>
+  </div>
+</section>
+{% else %}
+<div class="flex flex-col items-center text-center gap-2 py-4" data-overview-delivery-empty>
+  <p class="font-semibold">No versions in the last 13 weeks</p>
+  <p class="text-sm opacity-70">Each version uploaded to {{ project.default_branch }} counts as a delivery.</p>
+  <button type="button" class="btn btn-primary btn-sm mt-1" onclick="document.getElementById('upload_modal').showModal()">Upload commit</button>
+</div>
+{% endif %}
+{% endwith %}

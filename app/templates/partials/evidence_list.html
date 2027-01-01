@@ -1,0 +1,61 @@
+{% comment %}A run's evidence: each claim, where it points and what GitGrit read there. Only what looks
+like a link is one: a location opens its file (on the Git platform at those lines, or in GitGrit for an
+uploaded build), "Show in file" opens quoted lines in theirs, and an absent file's card unfolds to the
+files that were looked through.
+Usage: include with items=evidence_items (presentation.evidence.EvidenceView); `one_commit` leaves out
+the commit each item was read at, when the page already says it.{% endcomment %}
+<ul class="space-y-3">
+  {% for ev in items %}
+    <li class="rounded-box border p-3 {% if ev.mismatch %}border-error/60{% elif ev.verified %}border-base-300{% else %}border-warning/50{% endif %}" id="evidence-{{ ev.row.pk }}" data-evidence-item>
+      <div class="flex flex-wrap items-start gap-2">
+        <span class="badge badge-sm {% if ev.row.supports == 'pass' %}badge-success{% else %}badge-error{% endif %} badge-soft shrink-0" title="{% if ev.row.supports == 'pass' %}Shows the standard being met{% else %}Shows the standard being breached{% endif %}">{% if ev.row.supports == 'pass' %}Meets{% else %}Breach{% endif %}</span>
+        <span class="flex-1 min-w-[12rem] text-sm font-medium">{{ ev.row.claim|default:"(no claim given)" }}</span>
+        <span class="shrink-0 text-xs {% if ev.verified %}text-success{% elif ev.mismatch %}text-error font-semibold{% else %}text-warning{% endif %}" title="{{ ev.note }}">
+          {% if ev.verified %}✓ Verified{% elif ev.mismatch %}✗ Mismatch{% else %}? {{ ev.row.get_state_display }}{% endif %}
+        </span>
+      </div>
+
+      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <span class="opacity-60">{{ ev.row.get_kind_display }}</span>
+        {% if ev.url %}
+          <a href="{{ ev.url }}" target="_blank" rel="noopener noreferrer" class="link font-mono break-all"
+             title="{{ ev.location_title }}{% if ev.platform %} on {{ ev.platform }}{% endif %}" data-evidence-source-link>{{ ev.location }}&thinsp;&nearr;</a>
+        {% else %}
+          <code class="font-mono break-all opacity-80" title="{{ ev.location_title }}">{{ ev.location }}</code>
+        {% endif %}
+        {% if ev.row.revision and not one_commit %}<span class="opacity-60">at <code>{{ ev.row.revision|slice:":12" }}</code></span>{% endif %}
+        {% if ev.shows_in_file %}
+          <button type="button" class="btn btn-outline btn-xs ml-auto no-print"
+                  hx-get="{% url 'evidence_proof' ev.row.pk %}" hx-target="#evidence-proof-body" hx-swap="innerHTML" data-no-loader
+                  onclick="document.getElementById('evidence_proof_modal').showModal()" data-evidence-show>Show in file</button>
+        {% endif %}
+      </div>
+
+      {% if ev.is_quote %}
+        {% if ev.mismatch %}
+          <p class="mt-2 text-xs opacity-70">Cited: <code class="bg-error/10 rounded px-1">{{ ev.row.quote|truncatechars:160 }}</code></p>
+        {% endif %}
+        {% if ev.preview_lines %}
+          {% include "partials/evidence_code.html" with lines=ev.preview_lines mismatch=ev.mismatch extra_class="mt-2" %}
+        {% else %}
+          <pre class="mt-2 p-2 rounded bg-base-200 text-xs overflow-x-auto"><code>{{ ev.row.quote }}</code></pre>
+        {% endif %}
+      {% endif %}
+
+      {# A verified quote or file is shown above; an absence, several files or a problem needs saying. #}
+      {% if ev.listing_url %}
+        <details class="group/files mt-2 text-xs" hx-get="{{ ev.listing_url }}" hx-trigger="toggle once" hx-target="find [data-files]" data-no-loader data-evidence-files>
+          <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span class="opacity-70">{{ ev.note }}</span> <span class="link whitespace-nowrap no-print"><span class="group-open/files:hidden">Show the files</span><span class="hidden group-open/files:inline">Hide the files</span></span></summary>
+          <div class="mt-2" data-files><p class="opacity-60">Loading the files…</p></div>
+        </details>
+      {% elif ev.note and ev.says_more %}
+        <p class="mt-2 text-xs {% if ev.mismatch %}text-error{% else %}opacity-60{% endif %}">{{ ev.note }}</p>
+      {% endif %}
+      {% if ev.files %}
+        <ul class="mt-2 text-xs font-mono space-y-0.5">
+          {% for file in ev.files %}<li class="break-all">{% if file.url %}<a href="{{ file.url }}" target="_blank" rel="noopener noreferrer" class="link" data-evidence-source-link>{{ file.path }}&thinsp;&nearr;</a>{% else %}{{ file.path }}{% endif %}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>

@@ -187,15 +187,20 @@ func (e LLMProviderModelsStatusEnum) Valid() bool {
 
 // Defines values for LLMProviderTypeEnum.
 const (
-	Anthropic    LLMProviderTypeEnum = "anthropic"
-	Azure        LLMProviderTypeEnum = "azure"
-	Bedrock      LLMProviderTypeEnum = "bedrock"
-	Gemini       LLMProviderTypeEnum = "gemini"
-	LitellmProxy LLMProviderTypeEnum = "litellm_proxy"
-	Mistral      LLMProviderTypeEnum = "mistral"
-	Ollama       LLMProviderTypeEnum = "ollama"
-	Openai       LLMProviderTypeEnum = "openai"
-	VertexAi     LLMProviderTypeEnum = "vertex_ai"
+	Anthropic        LLMProviderTypeEnum = "anthropic"
+	Azure            LLMProviderTypeEnum = "azure"
+	Bedrock          LLMProviderTypeEnum = "bedrock"
+	Deepseek         LLMProviderTypeEnum = "deepseek"
+	Gemini           LLMProviderTypeEnum = "gemini"
+	Groq             LLMProviderTypeEnum = "groq"
+	LitellmProxy     LLMProviderTypeEnum = "litellm_proxy"
+	Mistral          LLMProviderTypeEnum = "mistral"
+	Ollama           LLMProviderTypeEnum = "ollama"
+	Openai           LLMProviderTypeEnum = "openai"
+	OpenaiCompatible LLMProviderTypeEnum = "openai_compatible"
+	Openrouter       LLMProviderTypeEnum = "openrouter"
+	VertexAi         LLMProviderTypeEnum = "vertex_ai"
+	Xai              LLMProviderTypeEnum = "xai"
 )
 
 // Valid indicates whether the value is a known member of the LLMProviderTypeEnum enum.
@@ -207,7 +212,11 @@ func (e LLMProviderTypeEnum) Valid() bool {
 		return true
 	case Bedrock:
 		return true
+	case Deepseek:
+		return true
 	case Gemini:
+		return true
+	case Groq:
 		return true
 	case LitellmProxy:
 		return true
@@ -217,7 +226,13 @@ func (e LLMProviderTypeEnum) Valid() bool {
 		return true
 	case Openai:
 		return true
+	case OpenaiCompatible:
+		return true
+	case Openrouter:
+		return true
 	case VertexAi:
+		return true
+	case Xai:
 		return true
 	default:
 		return false
@@ -1034,7 +1049,12 @@ type LLMProvider struct {
 	// * `gemini` - gemini
 	// * `mistral` - mistral
 	// * `ollama` - ollama
+	// * `xai` - xai
+	// * `deepseek` - deepseek
+	// * `groq` - groq
+	// * `openrouter` - openrouter
 	// * `litellm_proxy` - litellm_proxy
+	// * `openai_compatible` - openai_compatible
 	ProviderType LLMProviderTypeEnum `json:"provider_type"`
 
 	// Roles Roles that use it.
@@ -1060,7 +1080,12 @@ type LLMProviderCreateRequest struct {
 	// * `gemini` - gemini
 	// * `mistral` - mistral
 	// * `ollama` - ollama
+	// * `xai` - xai
+	// * `deepseek` - deepseek
+	// * `groq` - groq
+	// * `openrouter` - openrouter
 	// * `litellm_proxy` - litellm_proxy
+	// * `openai_compatible` - openai_compatible
 	ProviderType LLMProviderTypeEnum `json:"provider_type"`
 }
 
@@ -1082,7 +1107,12 @@ type LLMProviderTest struct {
 // * `gemini` - gemini
 // * `mistral` - mistral
 // * `ollama` - ollama
+// * `xai` - xai
+// * `deepseek` - deepseek
+// * `groq` - groq
+// * `openrouter` - openrouter
 // * `litellm_proxy` - litellm_proxy
+// * `openai_compatible` - openai_compatible
 type LLMProviderTypeEnum string
 
 // LLMRole defines model for LLMRole.

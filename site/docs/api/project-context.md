@@ -48,10 +48,11 @@ page = project.read_file_lines("assets/app.js")
 #  "lines": ["1: (function(){\"use strict\";", ...], "next_start": 61}
 ```
 
-### `project.list_files() -> list[str]`
+### `project.list_files(path: str = "") -> list[str]`
 
 List all file paths in the project (the whole repository, or the project's
-directory inside a monorepo), relative to the project's root.
+directory inside a monorepo), relative to the project's root. With `path`, only
+the files in that directory.
 
 ```python
 files = project.list_files()
@@ -140,7 +141,7 @@ this reaches what lives at the root: a workspace lockfile, CI config,
 lock = project.get_file_content("pnpm-lock.yaml") or project.get_repository_file_content("pnpm-lock.yaml")
 ```
 
-### `project.list_repository_files() -> list[str]`
+### `project.list_repository_files(path: str = "") -> list[str]`
 
 Every file path in the whole repository, from the repository root. Same as
 `list_files` for a whole-repository project.

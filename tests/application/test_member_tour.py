@@ -65,6 +65,8 @@ class TestMovingOn(MemberTourTestCase):
         own = baker.make("app.Standard", tenant=self.tenant)
         self.assertEqual(self.step(), "attach")
         baker.make("app.ProjectStandard", project=project, standard=own)
+        self.assertEqual(self.step(), "report")
+        baker.make("app.Report", tenant=self.tenant)
         self.assertEqual(self.step(), "agent")
         self.sign_in_cli(self.owner.user)
         self.assertEqual(self.step(), "finish")

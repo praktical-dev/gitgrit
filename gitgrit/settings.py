@@ -492,10 +492,11 @@ SANDBOX = {
     "CPU_LIMIT": 0.5,
     "TIMEOUT": 30,
     # LLM standards run an agentic loop with several model round-trips, so they
-    # need a higher wall-clock and memory ceiling than deterministic ones.
+    # need a higher wall-clock and memory ceiling than deterministic ones. The
+    # loop itself peaks at about 35 MB; the rest is room for the files read.
     # Applied only when the run carries llm_roles config (see SandboxRunner).
     "LLM_TIMEOUT": int(os.environ.get("SANDBOX_LLM_TIMEOUT", "240")),
-    "LLM_MEMORY_LIMIT": os.environ.get("SANDBOX_LLM_MEMORY_LIMIT", "512m"),
+    "LLM_MEMORY_LIMIT": os.environ.get("SANDBOX_LLM_MEMORY_LIMIT", "256m"),
     "NETWORK": os.environ.get("SANDBOX_NETWORK", "gitgrit-sandbox"),
     # Fall back to the public-DNS default if the env var is set but parses
     # to an empty list — an empty resolv.conf would silently break the
@@ -509,7 +510,7 @@ SANDBOX = {
     # How much sandbox memory (the runs' memory limits added up) the worker
     # may commit at once: a run starts only when its limit fits
     # (``sandbox_runs.SandboxMemoryBudget``). Sized for the 2 GB host: eight
-    # plain runs, or two AI runs, at a time.
+    # plain runs, or four AI runs, at a time.
     "MEMORY_BUDGET": os.environ.get("SANDBOX_MEMORY_BUDGET", "1g"),
     # How many of one job's standards run at once (a job is one project's
     # runs), within the memory budget. 1 runs them one after another.

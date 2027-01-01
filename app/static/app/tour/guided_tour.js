@@ -167,6 +167,8 @@ export class GuidedTour {
     let hint = '';
     if (more && !until) {
       buttons.push({ text: 'Next', action: 'next', primary: true });
+    } else if (more && !this.tour.asks) {
+      buttons.push({ text: 'Skip', action: 'moveOn' });
     } else if (!this.tour.asks) {
       buttons.push({ text: this.tour.last ? 'Finish' : 'Next', action: 'moveOn', primary: true });
     } else {
