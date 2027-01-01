@@ -22,11 +22,14 @@ uv run python manage.py migrate
 # Mailpit); no admin approval.
 uv run python manage.py runserver
 
-# Background worker (second terminal) — required for the dependency graph and
-# for every standard run (Run / Run All, attach/save/activate, webhooks);
-# the web process only queues them
-# ('notifications' sends emails: to Mailpit, or printed here without EMAIL_HOST)
-uv run python manage.py procrastinate worker --queues=graph,standards,notifications
+# Workers (two more terminals); the web process only queues jobs.
+# Core: every standard run (Run / Run All, attach/save/activate, webhooks,
+# schedules), notifications (emails go to Mailpit, or are printed here
+# without EMAIL_HOST) and recovering a dead worker's jobs
+uv run python manage.py procrastinate worker --queues=standards,notifications --concurrency 2
+# Background: the dependency map, delivery syncs, usage snapshots, pruning
+uv run python manage.py procrastinate worker --queues=graph --concurrency 1
+# (one worker with --queues=graph,standards,notifications runs everything too)
 
 # Every email, with sample data, into Mailpit: check its "HTML Check" tab
 uv run python manage.py preview_emails
@@ -67,14 +70,14 @@ uv run python manage.py preview_emails
 - **Domain:** gitgrit.dev
 - **Deployment tool:** Kamal 2 (config in `config/deploy.yml`)
 - **Production:** Gunicorn + WhiteNoise behind Kamal proxy
-- **Registry:** GHCR (`ghcr.io/kfirzvi-com/gitgrit`)
+- **Registry:** GHCR (`ghcr.io/praktical-dev/gitgrit`)
 
 ### CI/CD
 - **On PR:** tests run via `.github/workflows/ci.yml`
 - **On merge to main:** image built + pushed to GHCR, auto-deploys to staging
 - **On tag `v*`:** image built + pushed to GHCR, auto-deploys to production
 - **Manual:** `workflow_dispatch` on publish.yml to deploy a branch to staging
-- Deploy is handled by the `kfirzvi-com/infra` repo (receives `repository_dispatch`)
+- Deploy is handled by the `praktical-dev/infra` repo (receives `repository_dispatch`)
 
 ### Kamal Config
 - `config/deploy.yml` — base config (tracked, public). Uses GHCR registry.

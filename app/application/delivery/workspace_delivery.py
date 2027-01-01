@@ -21,6 +21,9 @@ class WorkspaceDelivery:
     latest: tuple[tuple[Project, DeliverySummary], ...]
     synced: int
     projects: int
+    # Each synced Git project's last sync, oldest first: how current the sums
+    # are. Uploaded builds are counted as they arrive, so they never go stale.
+    synced_at: tuple[datetime, ...] = ()
 
     @classmethod
     def for_workspace(cls, tenant: Tenant, now: datetime | None = None) -> WorkspaceDelivery:
@@ -41,4 +44,7 @@ class WorkspaceDelivery:
             latest=tuple(deployed[:LATEST]),
             synced=len(synced),
             projects=len(projects),
+            synced_at=tuple(sorted(
+                summary.synced_at for project, summary in synced if summary.synced_at and not project.is_artifact
+            )),
         )

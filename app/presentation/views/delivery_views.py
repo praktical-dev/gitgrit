@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from app.application.delivery import DeliveryReport, DeliverySyncRequest, DeliverySyncSchedule
+from app.presentation.delivery_freshness import DeliveryFreshness
 from app.models import DeliverySettings, Project
 from app.presentation.delivery_chart import DeliveryChart
 from app.presentation.delivery_settings_form import DeliverySettingsForm
@@ -62,6 +63,7 @@ def _render(request, project: Project, form: DeliverySettingsForm | None = None,
             "open_settings": open_settings,
             "next_refresh": _next_refresh(report.settings),
             "sync_minutes": int(DeliverySyncSchedule.policy().interval.total_seconds() // 60),
+            "freshness": DeliveryFreshness.of_project(project, report.settings.refreshed_at),
         },
     )
 

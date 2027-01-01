@@ -4,13 +4,17 @@ title: Accessibility statement
 
 # Accessibility statement
 
-*Effective 2026-05-04.*
+*Effective 2026-12-18.*
 
 GitGrit is committed to making its services usable for as many people as possible. We aim to conform with the [Web Content Accessibility Guidelines 2.1, level AA](https://www.w3.org/TR/WCAG21/). This statement reflects the current state honestly — including known gaps — rather than aspirational claims.
 
 ## Conformance status
 
 GitGrit is **partially conformant** with WCAG 2.1 AA. Some parts of the application do not yet meet the criteria; those are listed below.
+
+## The accessibility menu on gitgrit.dev
+
+Every page of this website has an accessibility menu, behind the button in the bottom corner. It offers larger text, higher contrast, grayscale, highlighted links, a readable font, stopped animations, a larger cursor, more line spacing, a reading guide, a stronger focus outline, and hidden images. Your settings stay on your device only (`praktical-a11y`, see [Cookies](cookies.md)) and apply on every page until you reset them.
 
 ## Known limitations
 

@@ -127,7 +127,7 @@ checked like a pushed commit, by the standards that run on pushes. With
 			}
 			ctx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
-			commit, raw, err := waitForCommit(ctx, t, up.Commit.Sha)
+			commit, raw, err := waitForCommit(ctx, t, up.Commit.Sha, "")
 			if err != nil {
 				return err
 			}

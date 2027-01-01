@@ -6,6 +6,7 @@ from app.application.delivery.delivery_summary import DeliverySummary
 from app.application.delivery.delivery_sync import DeliverySync
 from app.application.delivery.delivery_sync_request import DeliverySyncRequest
 from app.application.delivery.delivery_sync_schedule import DeliverySyncSchedule
+from app.application.delivery.delivery_sync_spread import DeliverySyncSpread
 from app.application.delivery.delivery_webhook import DeliveryWebhook
 from app.application.delivery.deployment_refresh import DeploymentRefresh
 from app.application.delivery.deployment_source import DeploymentSource
@@ -25,6 +26,7 @@ __all__ = [
     "DeliverySync",
     "DeliverySyncRequest",
     "DeliverySyncSchedule",
+    "DeliverySyncSpread",
     "DeliveryWebhook",
     "DeploymentRefresh",
     "DeploymentSource",

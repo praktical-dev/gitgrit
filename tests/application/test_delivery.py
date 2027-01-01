@@ -329,15 +329,18 @@ class DeliverySyncScheduleTests(TestCase):
 
         self.assertEqual(self.due(), {fresh, opened})
 
-    def test_a_project_is_due_once_its_interval_has_passed(self):
-        stale = self.project(refreshed_at=NOW - timedelta(minutes=15))
-        self.project(refreshed_at=NOW - timedelta(minutes=14))
+    def test_a_project_is_due_once_its_slot_comes_round(self):
+        policy = DeliverySyncSchedule.policy()
+        slot = policy.slot_moment
+        due = self.project(refreshed_at=NOW - timedelta(hours=2))
+        fresh = self.project()
+        DeliverySettings.objects.create(project=fresh, refreshed_at=slot(fresh.pk, NOW) + timedelta(seconds=5))
 
-        self.assertEqual(self.due(), {stale})
+        self.assertEqual(self.due(), {due})
 
     def test_a_sync_under_way_is_left_alone_unless_it_was_asked_for_long_ago(self):
-        self.project(refreshed_at=NOW - timedelta(hours=1), refresh_requested_at=NOW - timedelta(minutes=1))
-        lost = self.project(refreshed_at=NOW - timedelta(hours=1), refresh_requested_at=NOW - timedelta(minutes=30))
+        self.project(refreshed_at=NOW - timedelta(hours=3), refresh_requested_at=NOW - timedelta(minutes=1))
+        lost = self.project(refreshed_at=NOW - timedelta(hours=3), refresh_requested_at=NOW - timedelta(minutes=90))
 
         self.assertEqual(self.due(), {lost})
 
@@ -346,9 +349,10 @@ class DeliverySyncScheduleTests(TestCase):
 
         self.assertEqual(self.due(), set())
 
-    def test_the_interval_comes_from_the_setting(self):
-        with self.settings(GITGRIT_DELIVERY_SYNC_MINUTES=60):
-            self.assertEqual(DeliverySyncSchedule.policy().interval, timedelta(hours=1))
+    def test_the_interval_comes_from_the_setting_an_hour_by_default(self):
+        self.assertEqual(DeliverySyncSchedule.policy().interval, timedelta(hours=1))
+        with self.settings(GITGRIT_DELIVERY_SYNC_MINUTES=15):
+            self.assertEqual(DeliverySyncSchedule.policy().interval, timedelta(minutes=15))
 
 
 class DeliveryWebhookTests(TestCase):
@@ -370,9 +374,16 @@ class DeliveryWebhookTests(TestCase):
         self.assertEqual(self.receive("release"), 1)
         self.assertEqual(self.receive("deployment_status"), 1)
 
-    def test_a_push_to_the_default_or_deploy_branch_asks_for_a_sync(self):
-        self.assertEqual(self.receive("push", ref="refs/heads/main"), 1)
+    def test_a_push_to_the_default_branch_waits_for_the_schedule(self):
+        self.assertEqual(self.receive("push", ref="refs/heads/main"), 0)
+        self.assertEqual(self.receive("push", ref="refs/heads/production"), 0)
+        self.send.assert_not_called()
+
+    def test_a_push_to_the_deploy_branch_asks_for_a_sync_when_those_pushes_are_the_deployments(self):
+        DeliverySettings.objects.filter(project=self.project).update(strategy=DeploymentStrategy.DEPLOY_BRANCH)
+
         self.assertEqual(self.receive("push", ref="refs/heads/production"), 1)
+        self.assertEqual(self.receive("push", ref="refs/heads/main"), 0)
 
     def test_a_pull_request_event_is_recorded_from_its_payload(self):
         from app.application.delivery import DeliveryWebhook
@@ -390,6 +401,81 @@ class DeliveryWebhookTests(TestCase):
         self.assertEqual(self.receive("push", ref="refs/heads/feature/x"), 0)
         self.assertEqual(self.receive("push", ref="refs/heads/main", deleted=True), 0)
         self.send.assert_not_called()
+
+
+class DefaultBranchPushTests(TestCase):
+    """A push to the default branch of a project whose deployments are those
+    pushes is recorded from the webhook payload alone: no API call, no sync."""
+
+    SHA = "a" * 40
+
+    def setUp(self):
+        self.project = baker.make(Project, default_branch="main", platform=Platform.GITHUB)
+        self.settings = DeliverySettings.objects.create(project=self.project, strategy=DeploymentStrategy.DEFAULT_BRANCH)
+        patcher = mock.patch("app.application.delivery.delivery_webhook.DeliverySyncRequest.send")
+        self.send = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def payload(self, ref="refs/heads/main", sha=SHA, pushed_at=int(NOW.timestamp()), **extra):
+        return {"ref": ref, "after": sha, "repository": {"pushed_at": pushed_at}, **extra}
+
+    def receive(self, payload):
+        from app.application.delivery import DeliveryWebhook
+        from app.domain.events import DomainEvent
+        from app.infrastructure.delivery import branch_push_from_payload
+
+        event = DomainEvent(event_type="push", platform="github", external_project_id="1", ref=payload.get("ref", ""),
+                            raw_payload=payload, deleted=bool(payload.get("deleted")))
+        return DeliveryWebhook.receive(event, Project.objects.filter(pk=self.project.pk).select_related("delivery"),
+                                       read_push=branch_push_from_payload)
+
+    def test_it_is_recorded_as_a_deployment_from_the_payload_without_a_sync(self):
+        self.assertEqual(self.receive(self.payload()), 0)
+
+        deployment = Deployment.objects.get(project=self.project)
+        self.assertEqual((deployment.external_id, deployment.sha, deployment.ref, deployment.deployed_at),
+                         (f"push:{self.SHA}", self.SHA, "main", NOW))
+        self.assertEqual(deployment.strategy, DeploymentStrategy.DEFAULT_BRANCH)
+        self.send.assert_not_called()
+
+    def test_the_same_push_delivered_twice_counts_once(self):
+        self.receive(self.payload())
+        self.receive(self.payload())
+        self.assertEqual(Deployment.objects.filter(project=self.project).count(), 1)
+
+    def test_a_detecting_project_records_it_only_once_the_default_branch_was_detected(self):
+        self.settings.strategy = DeploymentStrategy.AUTO
+        self.settings.detected_strategy = DeploymentStrategy.RELEASE_TAGS
+        self.settings.save()
+        self.receive(self.payload())
+        self.assertFalse(Deployment.objects.exists())
+
+        DeliverySettings.objects.filter(pk=self.settings.pk).update(detected_strategy=DeploymentStrategy.DEFAULT_BRANCH)
+        self.receive(self.payload())
+        self.assertEqual(Deployment.objects.count(), 1)
+
+    def test_other_strategies_other_branches_and_deletions_record_nothing(self):
+        self.receive(self.payload(ref="refs/heads/feature/x"))
+        self.receive(self.payload(sha="0" * 40, deleted=True))
+        DeliverySettings.objects.filter(pk=self.settings.pk).update(strategy=DeploymentStrategy.DEPLOY_BRANCH)
+        self.receive(self.payload())
+        self.assertFalse(Deployment.objects.exists())
+
+    def test_a_payload_without_the_push_time_waits_for_the_hourly_sync(self):
+        self.receive(self.payload(pushed_at=None))
+        self.receive({"ref": "refs/heads/main", "after": self.SHA})  # another platform's shape
+        self.assertFalse(Deployment.objects.exists())
+        self.send.assert_not_called()
+
+    def test_the_sync_finding_the_same_push_replaces_the_webhook_row(self):
+        from app.application.delivery.deployment_refresh import DeploymentRefresh
+
+        self.receive(self.payload())
+        DeploymentRefresh.record(self.project, [DeploymentEvent(
+            strategy=DeploymentStrategy.DEFAULT_BRANCH, external_id="987654", sha=self.SHA, deployed_at=NOW, ref="main",
+        )])
+
+        self.assertEqual(list(Deployment.objects.values_list("external_id", flat=True)), ["987654"])
 
 
 class ShipmentRefreshTests(TestCase):

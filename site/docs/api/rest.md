@@ -107,9 +107,9 @@ Paths below are relative to `/api/v1/workspaces/{workspace_id}/`.
 | Method | Path | What it does |
 |---|---|---|
 | `GET` `POST` | `llm/providers/` | LLM providers; add one |
-| `PATCH` `DELETE` | `llm/providers/{provider_id}/` | Edit or remove a provider |
+| `GET` `PATCH` `DELETE` | `llm/providers/{provider_id}/` | One provider (`models_status` says whether its models are still being found); edit or remove it |
 | `POST` | `llm/providers/{provider_id}/test/` | Check the provider's key works |
-| `POST` | `llm/providers/{provider_id}/models/refresh/` | Re-read the models the key can use |
+| `POST` | `llm/providers/{provider_id}/models/refresh/` | Find the models the key can use again, in the background: `202` with a `status_url`; GET it until `models_status` is `ready` |
 | `GET` | `llm/roles/` | Which model each role (`reasoning`, `code`) uses |
 | `PUT` `DELETE` | `llm/roles/{role}/` | Point a role at a model; clear it |
 | `GET` | `ai/usage/` | Tokens spent, per provider, model, category and standard |
@@ -140,12 +140,19 @@ See [The score](../getting-started/projects.md#the-score) for how it is calculat
 ## Example: a CI gate without the CLI
 
 ```sh
-# Run the standards on this commit and wait for the result
+# Make sure this commit is checked (on a pull request, use the head branch
+# and head commit, not GitHub's merge commit)
 curl -s -X POST \
   -H "Authorization: Bearer $GITGRIT_WS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d "{\"sha\": \"$GITHUB_SHA\", \"branch\": \"$GITHUB_REF_NAME\"}" \
+  -d "{\"sha\": \"$SHA\", \"branch\": \"$BRANCH\"}" \
   "https://app.gitgrit.dev/api/v1/workspaces/$WS/projects/$PROJECT/checks/"
+
+# Then poll the commit, as checked on that branch, until `running` is 0
+curl -s -H "Authorization: Bearer $GITGRIT_WS_TOKEN" \
+  "https://app.gitgrit.dev/api/v1/workspaces/$WS/projects/$PROJECT/commits/$SHA/?branch=$BRANCH"
 ```
+
+When the commit already has a check on the branch (its push or pull request started one), the request follows it instead of running the standards again: `queued` is 0 and `reused_check` names it. `paused` or `nothing_to_run` say when nothing ran or will run; a gate should fail then.
 
 `gitgrit check --wait` does this, then polls the commit until every standard has a result, and exits non-zero when a Required standard fails. See [Command Line](../getting-started/cli.md#in-ci).

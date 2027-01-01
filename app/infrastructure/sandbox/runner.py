@@ -21,6 +21,7 @@ from django.conf import settings
 
 from app.domain.standard_runner import StandardRunner
 from app.infrastructure.sandbox.docker_environment import DockerEnvironment
+from app.infrastructure.sandbox.limits_in_force import limits_in_force
 
 logger = logging.getLogger(__name__)
 
@@ -89,17 +90,12 @@ class SandboxRunner(StandardRunner):
                 "".join(f"nameserver {ns}\n" for ns in self.config["DNS"])
             )
 
-            # LLM standards (input carries llm_roles) get higher ceilings; a
+            # AI runs (input carries llm_roles: only standards that ask for
+            # the llm, ``sandbox_runs.SandboxInput``) get higher ceilings; a
             # multi-round agentic loop won't fit the deterministic 128m/30s.
-            is_llm_run = bool(input_config.get("llm_roles"))
-            mem_limit = (
-                self.config["LLM_MEMORY_LIMIT"]
-                if is_llm_run
-                else self.config["MEMORY_LIMIT"]
-            )
-            wait_timeout = (
-                self.config["LLM_TIMEOUT"] if is_llm_run else self.config["TIMEOUT"]
-            )
+            limits = limits_in_force().for_run(bool(input_config.get("llm_roles")))
+            mem_limit = f"{limits.memory_mb}m"
+            wait_timeout = limits.timeout_seconds
 
             runtime = self._get_runtime()
             volumes = {
@@ -127,7 +123,7 @@ class SandboxRunner(StandardRunner):
                 "network": self.config["NETWORK"],
                 "tmpfs": {"/tmp": "size=16m"},
                 "mem_limit": mem_limit,
-                "nano_cpus": int(self.config["CPU_LIMIT"] * 1e9),
+                "nano_cpus": int(limits.cpus * 1e9),
                 "cap_drop": ["ALL"],
                 "detach": True,
             }

@@ -1,11 +1,18 @@
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from app.presentation.api import cockpit_views, llm_views, manage_views, views
+from app.presentation.api import cockpit_views, dependency_map_views, llm_views, manage_views, runtime_views, views
 
 workspace_patterns = [
     path("overview/", cockpit_views.OverviewView.as_view(), name="api_overview"),
     path("ai/usage/", cockpit_views.AIUsageView.as_view(), name="api_ai_usage"),
+    path("runtimes/", runtime_views.WorkspaceRuntimesView.as_view(), name="api_runtimes"),
+    path("dependency-map/", dependency_map_views.DependencyMapView.as_view(), name="api_dependency_map"),
+    path(
+        "dependency-map/guess-now/",
+        dependency_map_views.DependencyMapGuessNowView.as_view(),
+        name="api_dependency_map_guess_now",
+    ),
     path("ai/models/", cockpit_views.AIModelsView.as_view(), name="api_ai_models"),
     path("ai/budgets/", cockpit_views.AIBudgetsView.as_view(), name="api_ai_budgets"),
     path("ai/budgets/<uuid:budget_id>/", cockpit_views.AIBudgetView.as_view(), name="api_ai_budget"),

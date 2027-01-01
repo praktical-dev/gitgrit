@@ -14,7 +14,7 @@ The Service is intended for businesses and professionals. If you use it as a con
 
 ### How the contract is concluded
 
-The contract is concluded electronically, in English, when you complete sign-up and accept these Terms. Before you do, you can review and correct your details on the sign-in provider's screen. We keep each version of these Terms: the current one is on this page, and earlier versions are in the public history of our [repository](https://github.com/kfirzvi-com/gitgrit/commits/main/site/docs/legal/terms.md).
+The contract is concluded electronically, in English, when you complete sign-up and accept these Terms. Before you do, you can review and correct your details on the sign-in provider's screen. We keep each version of these Terms: the current one is on this page, and earlier versions are in the public history of our [repository](https://github.com/praktical-dev/gitgrit/commits/main/site/docs/legal/terms.md).
 
 ## 2. The Service
 

@@ -20,6 +20,7 @@ projects deliver what they upload: their latest version and how often one comes,
           <h2 class="card-title text-base">Delivery</h2>
           <a href="#delivery" class="link link-hover text-primary text-[13px]" data-open-tab="delivery">Delivery details &rarr;</a>
         </div>
+        {% if delivery_freshness %}{% include "partials/delivery_freshness.html" with freshness=delivery_freshness slot=True %}{% endif %}
         {% if not delivery.has_refreshed %}
           <p class="text-sm opacity-60 flex items-center gap-2"><span class="loading loading-spinner loading-xs"></span> {% if project.is_artifact %}Counting uploaded versions…{% else %}Syncing from {{ project.get_platform_display }}…{% endif %}</p>
         {% elif project.is_artifact %}

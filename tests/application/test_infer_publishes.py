@@ -11,12 +11,15 @@ from app import tasks
 from app.application import event_bus, subscribers
 from app.application.dependency_agent import DependencyInferenceUnavailable
 from app.domain.events import DependencyInferenceFailed
-from tests.support import MonkeyPatchMixin
+from tests.support import MonkeyPatchMixin, head_commit_patch
 
 
 class InferPublishesTests(MonkeyPatchMixin, TestCase):
     def setUp(self):
         super().setUp()
+        head = head_commit_patch()  # the job asks the platform for the head: never in tests
+        head.start()
+        self.addCleanup(head.stop)
         event_bus.clear()
         self.addCleanup(subscribers.register)
         self.addCleanup(event_bus.clear)
@@ -33,7 +36,7 @@ class InferPublishesTests(MonkeyPatchMixin, TestCase):
         """Stub ``infer_and_store``; each call pops the next outcome, an
         exception instance to raise or anything else to return."""
 
-        def fake(project):
+        def fake(project, **_):
             outcome = outcomes.pop(0)
             if isinstance(outcome, Exception):
                 raise outcome

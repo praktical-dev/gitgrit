@@ -52,7 +52,7 @@
           <li><a href="{{ 'api/rest/' | url }}">REST API</a></li>
           <li><a href="{{ 'api/project-context/' | url }}">Standard API</a></li>
           <li><a href="{{ 'whats-new/' | url }}">What's New</a></li>
-          <li><a href="https://github.com/kfirzvi-com/gitgrit" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://github.com/praktical-dev/gitgrit" target="_blank" rel="noopener">GitHub</a></li>
         </ul>
       </div>
 
@@ -89,11 +89,11 @@
           <li><a href="{{ 'legal/terms/' | url }}">Terms</a></li>
           <li><a href="{{ 'legal/privacy/' | url }}">Privacy</a></li>
           <li><a href="{{ 'legal/cookies/' | url }}">Cookies</a></li>
-          <li data-gg-consent-open hidden><button type="button" class="gg-footer__link-btn" data-gg-consent="open">Cookie settings</button></li>
+          <li><button type="button" class="gg-footer__link-btn" data-praktical-consent="open" hidden>Cookie settings</button></li>
           <li><a href="{{ 'legal/accessibility/' | url }}">Accessibility</a></li>
           <li><a href="{{ 'legal/sub-processors/' | url }}">Sub-processors</a></li>
           <li><a href="{{ 'legal/dpa/' | url }}">DPA</a></li>
-          <li><a href="https://github.com/kfirzvi-com/gitgrit/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a></li>
+          <li><a href="https://github.com/praktical-dev/gitgrit/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a></li>
         </ul>
       </div>
 
@@ -101,6 +101,8 @@
 
     <div class="gg-footer__base md-grid">
       <span class="gg-footer__copy">{{ config.copyright | safe }}</span>
+      <!-- "Built by Praktical": <praktical-credit> from @praktical/site-kit -->
+      <praktical-credit class="gg-footer__credit"></praktical-credit>
     </div>
   </div>
 </footer>

@@ -18,6 +18,9 @@
   <script>tailwind = { config: { corePlugins: { preflight: false } } }</script>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
+  {# The cookie banner and accessibility menu (partials/consent.html). #}
+  <script type="module" src="{{ config.extra.site_kit_src | url }}"></script>
+
   {% include "partials/cal-embed.html" %}
 
   {#

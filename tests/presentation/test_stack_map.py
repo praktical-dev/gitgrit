@@ -38,3 +38,12 @@ class StackMapTests(SimpleTestCase):
 
         self.assertEqual(len({node.y for node in stack_map.nodes}), 1)
         self.assertEqual(stack_map.edges, [])
+
+    def test_the_map_is_as_wide_as_its_boxes_so_a_phone_opens_on_them(self):
+        one_wide = StackMap(self.rows[:1], {})
+        three_wide = StackMap(self.rows, {})
+
+        for stack_map in (one_wide, three_wide):
+            self.assertEqual(min(node.x for node in stack_map.nodes), 20)
+            self.assertEqual(stack_map.width - max(node.x + stack_map.node_w for node in stack_map.nodes), 20)
+            self.assertLess(stack_map.min_width, stack_map.width)

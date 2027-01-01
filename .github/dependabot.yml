@@ -1,0 +1,13 @@
+# New versions of our own site kit (cookie banner, accessibility menu on
+# gitgrit.dev, site/package.json) arrive as pull requests. Other dependencies
+# are updated by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: '@praktical/site-kit'
+    commit-message:
+      prefix: 'Site kit'

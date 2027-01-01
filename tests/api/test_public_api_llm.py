@@ -8,7 +8,7 @@ from app.domain.models import APIToken, LLMProvider, LLMRole
 from app.infrastructure.llm_models import Discovery, ProbeResult
 from tests.api.test_public_api import PublicAPITestCase, make_oauth_token
 
-DISCOVER = "app.application.llm_providers.llm_provider_service.discover"
+DISCOVER = "app.infrastructure.llm_models.discover"
 TEST = "app.application.llm_providers.llm_provider_service.test_provider"
 
 
@@ -16,6 +16,25 @@ def _found(models, reason=""):
     """What discovery found; a reason comes from the models the key was refused."""
     refused = [ProbeResult(model="haiku", verdict=False, detail=reason)] if reason else []
     return Discovery(models=models, results=refused)
+
+
+def queued_finds() -> list[str]:
+    """The provider ids a find_llm_models job is waiting for."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("select args->>'provider_id' from procrastinate_jobs "
+                       "where task_name = 'find_llm_models' and status = 'todo'")
+        return [row[0] for row in cursor.fetchall()]
+
+
+def run_find(provider_id, found):
+    """Run the background job, as the background worker would."""
+    from app.application.llm_providers import LLMModelDiscovery
+
+    with patch(DISCOVER, return_value=found) as discover:
+        LLMModelDiscovery.run(str(provider_id))
+    return discover
 
 
 class LLMAPITestCase(PublicAPITestCase):
@@ -31,23 +50,41 @@ class LLMAPITestCase(PublicAPITestCase):
 
 
 class TestProviders(LLMAPITestCase):
-    def test_add_finds_the_models_and_never_returns_the_key(self):
-        with patch(DISCOVER, return_value=_found(["haiku", "sonnet"])) as discover:
-            r = self.send("post", f"{self.ws}/llm/providers/", {"provider_type": "anthropic", "api_key": "sk-secret"})
+    def test_add_answers_at_once_and_finds_the_models_in_the_background(self):
+        r = self.send("post", f"{self.ws}/llm/providers/", {"provider_type": "anthropic", "api_key": "sk-secret"})
 
         assert r.status_code == 201, r.content
         body = r.json()
-        assert (body["display_name"], body["models"], body["note"]) == ("Anthropic", ["haiku", "sonnet"], "")
+        assert (body["display_name"], body["models"], body["models_status"]) == ("Anthropic", [], "finding")
         assert "sk-secret" not in r.content.decode()
-        discover.assert_called_once_with("anthropic", "", "sk-secret")
+        assert queued_finds() == [body["id"]]
         assert LLMProvider.objects.get().api_key == "sk-secret"
 
-    def test_add_says_why_no_model_was_found(self):
-        self.provider()
-        with patch(DISCOVER, return_value=_found([], "Your credits are depleted")):
-            body = self.send("post", f"{self.ws}/llm/providers/", {"provider_type": "anthropic", "api_key": "k"}).json()
+        discover = run_find(body["id"], _found(["haiku", "sonnet"]))
 
-        assert (body["display_name"], body["models"], body["note"]) == ("Anthropic 2", [], "Your credits are depleted")
+        discover.assert_called_once_with("anthropic", "", "sk-secret")
+        body = self.get(f"{self.ws}/llm/providers/{body['id']}/").json()
+        assert (body["models"], body["models_status"], body["models_note"]) == (["haiku", "sonnet"], "ready", "")
+        assert body["models_checked_at"]
+
+    def test_when_no_model_is_found_the_provider_says_why(self):
+        self.provider()
+        body = self.send("post", f"{self.ws}/llm/providers/", {"provider_type": "anthropic", "api_key": "k"}).json()
+        run_find(body["id"], _found([], "Your credits are depleted"))
+
+        body = self.get(f"{self.ws}/llm/providers/{body['id']}/").json()
+        assert (body["display_name"], body["models"], body["models_status"], body["models_note"]) == (
+            "Anthropic 2", [], "ready", "Your credits are depleted")
+
+    def test_a_failed_look_still_ends_ready_with_the_reason(self):
+        p = self.provider(models_status="finding")
+        from app.application.llm_providers import LLMModelDiscovery
+
+        with patch(DISCOVER, side_effect=RuntimeError("boom")):
+            LLMModelDiscovery.run(str(p.pk))
+
+        p.refresh_from_db()
+        assert (p.models_status, p.models_note, p.available_models) == ("ready", "Could not look: boom", ["haiku", "sonnet"])
 
     def test_an_unknown_type_is_400(self):
         r = self.send("post", f"{self.ws}/llm/providers/", {"provider_type": "skynet", "api_key": "k"})
@@ -80,15 +117,25 @@ class TestProviders(LLMAPITestCase):
         assert self.send("delete", f"{self.ws}/llm/providers/{p.pk}/").status_code == 204
         assert not LLMProvider.objects.exists() and not LLMRole.objects.exists()
 
-    def test_test_and_refresh_models(self):
+    def test_test_answers_in_the_request_and_refresh_in_the_background(self):
         p = self.provider()
         with patch(TEST, return_value=True):
             assert self.send("post", f"{self.ws}/llm/providers/{p.pk}/test/").json() == {"ok": True}
-        with patch(DISCOVER, return_value=_found(["opus"])):
-            assert self.send("post", f"{self.ws}/llm/providers/{p.pk}/models/refresh/").json() == {
-                "models": ["opus"], "note": ""}
+
+        r = self.send("post", f"{self.ws}/llm/providers/{p.pk}/models/refresh/")
+
+        assert r.status_code == 202
+        assert r.json() == {"models_status": "finding", "status_url": f"{self.ws}/llm/providers/{p.pk}/"}
+        assert self.get(f"{self.ws}/llm/providers/{p.pk}/").json()["models_status"] == "finding"
+        run_find(p.pk, _found(["opus"]))
         p.refresh_from_db()
-        assert p.available_models == ["opus"]
+        assert (p.available_models, p.models_status) == (["opus"], "ready")
+
+    def test_asking_twice_queues_one_job(self):
+        p = self.provider()
+        self.send("post", f"{self.ws}/llm/providers/{p.pk}/models/refresh/")
+        self.send("post", f"{self.ws}/llm/providers/{p.pk}/models/refresh/")
+        assert queued_finds() == [str(p.pk)]
 
     def test_members_and_workspace_tokens_cannot_change_providers(self):
         p = self.provider()

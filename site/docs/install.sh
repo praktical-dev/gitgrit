@@ -9,11 +9,11 @@
 #   GITGRIT_INSTALL_DIR=dir  where to put the binary (default: ~/.local/bin)
 #   GITGRIT_DOWNLOAD_BASE=url  download from this mirror of a release's files
 #
-# Downloads come from the GitHub releases of kfirzvi-com/gitgrit and are
+# Downloads come from the GitHub releases of praktical-dev/gitgrit and are
 # checked against the release's checksums.txt before installing.
 set -eu
 
-REPO="kfirzvi-com/gitgrit"
+REPO="praktical-dev/gitgrit"
 INSTALL_DIR="${GITGRIT_INSTALL_DIR:-$HOME/.local/bin}"
 
 fail() { echo "gitgrit install: $*" >&2; exit 1; }

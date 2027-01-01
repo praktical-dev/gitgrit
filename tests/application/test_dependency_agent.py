@@ -63,8 +63,7 @@ class DependencyAgentTests(MonkeyPatchMixin, TestCase):
         )
         # Avoid network + LLM: stub the role lookup, the platform client and the model.
         self.monkeypatch.setattr(
-            da,
-            "resolve_llm_roles",
+            "app.application.standard_engine.resolve_llm_roles",
             lambda t: {"reasoning": {"model": "anthropic/claude", "base_url": "", "api_key": "k"}},
         )
         self.monkeypatch.setattr(
@@ -214,11 +213,11 @@ class DependencyAgentTests(MonkeyPatchMixin, TestCase):
         tenant = baker.make("app.Tenant")
         conn = baker.make("app.PlatformConnection", tenant=tenant, platform="github")
         src = baker.make("app.Project", tenant=tenant, platform_connection=conn, full_path="org/web")
-        self.monkeypatch.setattr(da, "resolve_llm_roles", lambda t: {})
+        self.monkeypatch.setattr("app.application.standard_engine.resolve_llm_roles", lambda t: {})
 
         with self.assertRaises(da.DependencyInferenceUnavailable) as ctx:
             da.infer_and_store(src)
-        self.assertIn("No 'reasoning' LLM role configured", str(ctx.exception))
+        self.assertIn("Reasoning role (not set up)", str(ctx.exception))
 
     # --- evidence gate -------------------------------------------------------
 

@@ -13,7 +13,7 @@ curl -fsSL https://gitgrit.dev/install.sh | sh
 gitgrit auth login
 ```
 
-`auth login` signs you in through your browser. The CLI is also installed as `ggr`, for short. On Windows, download `gitgrit_windows_amd64.zip` from the [releases page](https://github.com/kfirzvi-com/gitgrit/releases).
+`auth login` signs you in through your browser. The CLI is also installed as `ggr`, for short. On Windows, download `gitgrit_windows_amd64.zip` from the [releases page](https://github.com/praktical-dev/gitgrit/releases).
 
 If you're in more than one workspace, pick the one to work in:
 
@@ -45,12 +45,12 @@ Check that it worked, and see which repositories the connection reaches:
 ```console
 $ gitgrit connection list
 NAME                      PLATFORM  AUTH        ACCOUNT      ID
-GitHub App (kfirzvi-com)  github    github_app  kfirzvi-com  3f1c2a7e-…
+GitHub App (praktical-dev)  github    github_app  praktical-dev  3f1c2a7e-…
 
 $ gitgrit repo list -q gitgrit-demo-a
 REPOSITORY                             DEFAULT BRANCH  PROJECT
-kfirzvi-com/gitgrit-demo-auth-service  main
-kfirzvi-com/gitgrit-demo-api-gateway   main
+praktical-dev/gitgrit-demo-auth-service  main
+praktical-dev/gitgrit-demo-api-gateway   main
 ```
 
 **2. Install standards** from the marketplace:
@@ -70,8 +70,8 @@ Installed README Exists (1e5d7a90-…).
 ```console
 $ cd ~/src/gitgrit-demo-auth-service
 $ gitgrit project add
-Added kfirzvi-com/gitgrit-demo-auth-service (6d0b9e41-…).
-No standards attached, so nothing will run. Attach some: gitgrit project attach --project kfirzvi-com/gitgrit-demo-auth-service <standard>…
+Added praktical-dev/gitgrit-demo-auth-service (6d0b9e41-…).
+No standards attached, so nothing will run. Attach some: gitgrit project attach --project praktical-dev/gitgrit-demo-auth-service <standard>…
 ```
 
 Then attach standards. They run right away:
@@ -85,7 +85,7 @@ README Exists      active  1e5d7a90-…
 Queued 3 standards on 1 project. Results appear on the project page as they finish.
 ```
 
-Or do both at once, naming the repository: `gitgrit project add kfirzvi-com/gitgrit-demo-api-gateway --all-standards`.
+Or do both at once, naming the repository: `gitgrit project add praktical-dev/gitgrit-demo-api-gateway --all-standards`.
 
 !!! warning "Attach at least one standard"
     Only attached standards run, and `project add` attaches none unless you pass `--standard` or `--all-standards`. Attach more later with `gitgrit project attach`.
@@ -157,10 +157,13 @@ Project commands act on the repository you're in (in a monorepo, the project who
 | `gitgrit ai budget set <model> --per … --input … --output …` | Set or change a budget (owners and admins); `--low-at 20` warns at 20% left, `--stop-at-limit` holds runs |
 | `gitgrit ai budget remove <model> --per …` | Remove a budget (owners and admins) |
 | `gitgrit llm provider list` | LLM providers and how many models each key can use |
-| `gitgrit llm provider add --type … --key-stdin` | Add a provider; finds the models its key can use (owners and admins) |
+| `gitgrit llm provider add --type … --key-stdin` | Add a provider; waits while GitGrit finds the models its key can use (owners and admins) |
 | `gitgrit llm provider edit` / `remove` / `test` / `refresh <provider>` | Change, remove, check a key, or find its models again |
 | `gitgrit llm role list` | Which provider and model does which work, and whether it has a budget |
 | `gitgrit llm role set <role> <model>` / `clear <role>` | Point a role at a model, or clear it (owners and admins) |
+| **Run times** | |
+| `gitgrit runtimes [--period 24h\|7d\|30d] [--standard …] [--project …] [--ai yes\|no\|unknown]` | The period's standard runs with their wait and run time, then by standard, project and AI or not |
+| `gitgrit dependency-map show \| set [--on\|--off] [--schedule …] [--time-zone …] [--model …] \| guess-now` | When an LLM guesses each project's dependencies again and with which model; guess every project now |
 | `gitgrit api <path>` | Call any endpoint of the [public API](../api/rest.md) |
 
 Standards can be named (`"README Exists"`) or given by id. Add `--json` to any command for the raw API response, and `--help` for all its options.
@@ -169,22 +172,38 @@ Standards can be named (`"README Exists"`) or given by id. Add `--json` to any c
 
 Create a workspace token in **Workspace Settings** → **API Tokens** and save it as the `GITGRIT_TOKEN` secret. A workspace token can do everything a member can, except manage connections.
 
-Check the exact commit the pipeline built, and fail the build by its [score](projects.md#the-score):
+Check the exact commit the pipeline built, and fail the build by its [score](projects.md#the-score). Add this job to the workflow that runs on `push` and `pull_request`:
 
 ```yaml
-- run: curl -fsSL https://gitgrit.dev/install.sh | sh
-- run: ~/.local/bin/gitgrit check --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" --wait
-  env:
-    GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+  gitgrit:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.fork != true
+    steps:
+      - run: curl -fsSL https://gitgrit.dev/install.sh | sh
+      - run: ~/.local/bin/gitgrit check --project "$GITHUB_REPOSITORY" --branch "$BRANCH" --sha "$SHA" --wait
+        env:
+          GITGRIT_TOKEN: ${{ secrets.GITGRIT_TOKEN }}
+          BRANCH: ${{ github.head_ref || (github.ref_type == 'tag' && github.event.repository.default_branch) || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 ```
 
+| Event | `--branch` | `--sha` |
+|---|---|---|
+| Pull request | `${{ github.head_ref }}` | `${{ github.event.pull_request.head.sha }}` |
+| Push | `$GITHUB_REF_NAME` | `$GITHUB_SHA` |
+| Tag | the default branch, `${{ github.event.repository.default_branch }}` | `$GITHUB_SHA` |
+
+On a pull request `$GITHUB_SHA` is GitHub's merge commit, which GitGrit never checks: use the head commit. `--project "$GITHUB_REPOSITORY"` names the repository, so the job needs no checkout. Pull requests from forks get no secrets, so the job skips them.
+
 Always pass `--sha`: without it GitGrit checks whatever the branch's head is by then, which may not be the commit you built.
+
+When GitGrit already has a check of the commit on that branch (its push or pull request started one), `check` follows that check instead of running the standards again, so nothing runs, or counts against your plan, twice; a check that ended with no score runs again.
 
 | Exit code | When |
 |---|---|
 | `0` | The commit is scored and passes |
 | `1` | The commit failed: every standard ran and a Required one failed (it reads F and has no score), or the score is under `--fail-under` |
-| `2` | No score: an expected standard errored or never ran on the commit (the reason says which), or `--timeout` passed while it was still checking |
+| `2` | No score: an expected standard errored or never ran on the commit (the reason says which), nothing ran or will run (no standard applies to the branch, or the workspace's runs are paused), or `--timeout` passed while it was still checking |
 
 A failing Major or Minor standard lowers the score but does not fail the build on its own; add `--fail-under 90` to fail below an A (or `75` below a B). `--json` prints the commit, with its `commit_score`, for later steps.
 

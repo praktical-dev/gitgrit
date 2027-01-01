@@ -1,0 +1,35 @@
+{#
+  The page CloudFront serves, with status 404, for any address the site
+  doesn't have. A standard's result, for a page that fails one. Styles: the
+  "404 page" block in custom.css.
+#}
+{% extends "main.html" %}
+
+{% block htmltitle %}<title>Page not found - {{ config.site_name }}</title>{% endblock %}
+
+{% block extrahead %}
+  {{ super() }}
+  {# No docs sidebar on desktop; below 76.25em it is the menu drawer and stays. #}
+  <style>
+    .md-sidebar--secondary:not([hidden]) { display: none; }
+    @media screen and (min-width: 76.25em) {
+      .md-sidebar--primary { display: none; }
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="gg-404">
+  <h1>Page not found</h1>
+  <p>The link may be old, or the address may have a typo.</p>
+  <ul class="gg-404__checks" aria-hidden="true">
+    <li class="gg-404__pass"><span>✓</span> Site is up</li>
+    <li class="gg-404__pass"><span>✓</span> Link opened</li>
+    <li class="gg-404__fail"><span>✕</span> Page exists <em>404</em></li>
+  </ul>
+  <div class="gg-404__links">
+    <a class="gg-404__home" href="{{ '.' | url }}">Back to the home page</a>
+    <a class="gg-404__docs" href="{{ 'getting-started/quickstart/' | url }}">Read the docs</a>
+  </div>
+</div>
+{% endblock %}

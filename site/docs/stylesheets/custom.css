@@ -353,6 +353,18 @@
   color: var(--gg-text);
 }
 
+.gg-footer__base {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gg-footer__credit:hover {
+  color: var(--gg-text);
+}
+
 /* ── Header wordmark + "Docs" link ──
    Layout: [logo SVG][GitGrit][links] ........... [repo][demo]
    Replaces the navigation.tabs row (disabled in mkdocs.yml). See
@@ -1133,7 +1145,7 @@
 }
 .md-typeset .gg-pr-card__note {
   font-size: 0.8rem;
-  color: var(--gg-text-dimmer);
+  color: var(--gg-text-dim);  /* --gg-text-dimmer fell below 4.5:1 on the card */
   margin: 0.4rem 0 1.25rem;
 }
 .md-typeset .gg-pr-card__btn {
@@ -1193,6 +1205,8 @@
   line-height: 1.6;
   color: var(--site-text-body, var(--gg-text));
 }
+/* A link inside a sentence is underlined: colour alone doesn't set it apart. */
+.md-typeset .gg-pr-enterprise__text p a { text-decoration: underline; text-underline-offset: 2px; }
 .md-typeset .gg-pr-enterprise .gg-pr-card__btn { flex: none; min-width: 11rem; }
 @media (max-width: 60em) {
   .md-typeset .gg-pr-enterprise { flex-direction: column; align-items: stretch; gap: 1.25rem; max-width: 28rem; margin-left: auto; margin-right: auto; }
@@ -1294,59 +1308,96 @@
   .md-typeset .gg-faq .gg-faq__item p { font-size: 0.95rem; line-height: 1.5; }
 }
 
-/* ── Cookie consent banner (overrides/partials/consent.html) ──
-   Accept and Reject share one style: refusing must be as easy as accepting. */
-.gg-consent {
-  position: fixed;
-  z-index: 10;
-  left: 1rem;
-  right: 1rem;
-  bottom: 1rem;
-  max-width: 34rem;
-  margin-left: auto;
-  padding: 1rem 1.125rem;
-  background: var(--gg-surface);
-  border: 1px solid var(--gg-border);
-  border-radius: var(--gg-radius-lg);
-  box-shadow: var(--gg-shadow-card);
-  color: var(--site-text-body);
-  font-family: var(--gg-font-sans);
-  font-size: 0.8rem;
-  line-height: 1.5;
+/* ── @praktical/site-kit (overrides/partials/consent.html): the cookie banner
+   and the accessibility menu take the site's look through --pk-* variables.
+   Accept all and Essential only share one style in the kit: refusing must be
+   as easy as accepting. */
+:root {
+  --pk-accent: var(--gg-primary);
+  --pk-on-accent: var(--gg-bg-base);
+  --pk-surface: var(--gg-surface);
+  --pk-text: var(--gg-text);
+  --pk-muted: var(--gg-text-dim);
+  --pk-line: var(--gg-bg-300);
+  --pk-radius: var(--gg-radius-lg);
+  --pk-font: var(--gg-font-sans);
 }
 
-.gg-consent__text {
-  margin: 0 0 0.75rem;
+/* Larger text in the accessibility menu: the kit sets the root font size to
+   100–150 %, but Material's own root is already 125 % (137.5 % and 150 % on
+   wide screens), so at most sizes that changed nothing. Scale Material's root
+   by the kit's --pk-text-scale instead. */
+html { font-size: calc(125% * var(--pk-text-scale, 1)) !important; }
+@media screen and (min-width: 100em) {
+  html { font-size: calc(137.5% * var(--pk-text-scale, 1)) !important; }
+}
+@media screen and (min-width: 125em) {
+  html { font-size: calc(150% * var(--pk-text-scale, 1)) !important; }
 }
 
-.gg-consent__text a {
-  color: var(--gg-primary);
-}
-
-.gg-consent__actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-
-.gg-consent__btn {
-  min-width: 6.5rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--gg-primary);
-  border-radius: var(--gg-radius);
-  background: transparent;
-  color: var(--gg-text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.gg-consent__btn:hover {
-  background: var(--gg-primary-glow);
-}
-
-.gg-consent__btn:focus-visible,
 .gg-footer__link-btn:focus-visible {
   outline: 2px solid var(--gg-primary);
   outline-offset: 2px;
+}
+
+/* ── 404 page (overrides/404.html) ── */
+.gg-404 {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 3rem 0 4rem;
+  text-align: center;
+}
+.md-typeset .gg-404 h1 {
+  margin-bottom: 0.5rem;
+}
+.md-typeset .gg-404__checks {
+  margin: 2rem 0;
+  padding: 0.4rem 1.2rem;
+  list-style: none;
+  text-align: left;
+  font-family: var(--gg-font-mono);
+  background: var(--gg-surface);
+  border: 1px solid var(--gg-bg-300);
+  border-radius: var(--gg-radius-lg);
+  box-shadow: var(--gg-shadow-inset), var(--gg-shadow-card);
+}
+.md-typeset .gg-404__checks li {
+  display: flex;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0.7rem 0;
+}
+.md-typeset .gg-404__checks li + li {
+  border-top: 1px solid var(--gg-bg-300);
+}
+.gg-404__checks em {
+  margin-left: auto;
+  font-style: normal;
+}
+.gg-404__pass span { color: var(--gg-success); }
+.gg-404__fail span,
+.gg-404__fail em { color: var(--gg-error); }
+.gg-404__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+.md-typeset .gg-404__links a {
+  padding: 0.7rem 1.5rem;
+  border: 1px solid var(--gg-primary);
+  border-radius: var(--gg-radius);
+  font-weight: 700;
+  text-decoration: none;
+}
+.md-typeset .gg-404__links .gg-404__home {
+  background: var(--gg-primary);
+  color: var(--gg-bg-base);
+}
+.md-typeset .gg-404__links .gg-404__docs {
+  border-color: var(--gg-text-dimmer);
+  color: var(--gg-text);
+}
+.md-typeset .gg-404__links a:hover {
+  border-color: var(--gg-text);
 }

@@ -1,0 +1,172 @@
+{% comment %}Admin, Host & sizing (runtime_views.admin_host_sizing): the workers and the cluster's capacity, the
+machines' minute samples, the what-if replay of the period's runs, and what they say about the
+host's size. Swapped in place by the period tabs. Expects `section` (HostSizingSection) and `s`
+(HostSizing).{% endcomment %}
+{% load runtime_tags %}
+<div id="admin-host-sizing" class="space-y-6">
+  {% url 'admin_host_sizing' as here %}
+  {% include "partials/runtimes/period_picker.html" with periods=section.periods current=s.period url=here target="#admin-host-sizing" %}
+
+  <div>
+    <h3 class="font-semibold mb-1">Workers</h3>
+    <p class="text-sm opacity-70 mb-3">Each worker process reports its settings when it starts and about once a minute after. Offline: not heard from for {{ s.offline_after.total_seconds|secs }}. A restart is a new row. A machine runs a <b>core</b> worker (standard runs and notifications) and a <b>background</b> one (the dependency map, delivery syncs, housekeeping); only core workers count toward runs at once.</p>
+    {% if section.workers %}
+    <table class="table table-sm w-full">
+      <thead><tr><th>Worker</th><th class="text-right">Jobs × runs</th><th class="text-right">Budget</th><th>Run limits</th></tr></thead>
+      <tbody>
+        {% for machine, hostnames, rows in section.worker_machines %}
+          <tr class="bg-base-200" data-worker-machine="{{ machine|slice:':8' }}"><th colspan="4" class="text-xs">Machine {{ machine|slice:":8" }} · {{ hostnames }} · {{ rows|length }} worker{{ rows|length|pluralize }}</th></tr>
+        {% for w, status in rows %}
+          <tr class="{% if status != 'online' %}opacity-60{% endif %}" data-worker-role="{{ w.settings.role }}">
+            <td class="align-top">
+              <div class="flex flex-wrap items-center gap-x-2"><span class="badge badge-xs {% if status == 'online' %}badge-success{% elif status == 'offline' %}badge-error{% else %}badge-ghost{% endif %}">{{ status }}</span><span class="badge badge-xs badge-outline">{{ w.settings.role }}</span><b>{{ w.hostname }}</b>{% if w.settings.version %}<span class="text-xs opacity-70">{{ w.settings.version }}</span>{% endif %}</div>
+              <div class="text-xs opacity-70">since {{ w.started_at|date:"M j, H:i" }} · last seen {{ w.last_seen|date:"M j, H:i" }}</div>
+              <div class="text-xs opacity-70">queues {{ w.settings.queues|join:", "|default:"all" }} · {{ w.settings.vcpus|default_if_none:"?" }} vCPUs, {{ w.settings.host_memory_mb|mb }} · {{ w.settings.runtime }} · machine {{ w.machine|slice:":8" }}</div>
+            </td>
+            <td class="align-top text-right tabular-nums whitespace-nowrap">{{ w.settings.concurrency|default_if_none:"?" }} × {{ w.settings.runs_per_job|default_if_none:"?" }}<div class="text-xs opacity-70">{{ w.settings.slots|default_if_none:"?" }} at once</div></td>
+            <td class="align-top text-right tabular-nums whitespace-nowrap">{{ w.settings.memory_budget_mb|mb }}</td>
+            <td class="align-top text-xs tabular-nums">
+              <div>plain {{ w.settings.plain.memory_mb }} MB, {{ w.settings.plain.cpus }} CPU, {{ w.settings.plain.timeout_seconds }} s</div>
+              <div>AI {{ w.settings.ai.memory_mb }} MB, {{ w.settings.ai.cpus }} CPU, {{ w.settings.ai.timeout_seconds }} s</div>
+            </td>
+          </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+      {% with c=section.capacity %}
+      <tfoot><tr>
+        <th>Online now: {{ c.machines|length }} machine{{ c.machines|length|pluralize }}<div class="font-normal text-xs">{{ c.vcpus|default_if_none:"?" }} vCPUs, {{ c.memory_mb|mb }} in all</div></th>
+        <th class="text-right tabular-nums">{{ c.slots }} at once</th>
+        <th class="text-right tabular-nums">{{ c.budget_mb|mb }}</th>
+        <th class="font-normal text-xs">at most {{ c.most_sandboxes }} plain sandboxes at once</th>
+      </tr></tfoot>
+      {% endwith %}
+    </table>
+    {% if section.capacity.shared_machines %}<p class="text-sm text-warning mt-2">{% for m in section.capacity.shared_machines %}{{ m.workers }} workers that run standards share {{ m.label }}: they share its {{ m.budget_mb|mb }} sandbox budget{% if m.budgets_differ %}, but were given different budgets{% endif %}. {% endfor %}</p>{% endif %}
+    {% else %}
+      <p class="text-sm opacity-60">No worker has reported in this period.</p>
+    {% endif %}
+    {% if section.slot_time %}
+      <div class="mt-4" data-slot-time>
+        <h4 class="font-semibold text-sm mb-1">Slot time by job type</h4>
+        <p class="text-xs opacity-70 mb-2">Minutes of each worker's job slots spent on each kind of job in this period, from its minute samples: slots × minutes sampled in all. Jobs shorter than a minute are mostly missed, so take these as give or take.</p>
+        <div class="grid gap-3 md:grid-cols-2">
+        {% for w, tasks in section.slot_time %}
+          <div class="border border-base-300 rounded p-2">
+            <div class="text-sm"><b>{{ w.host }}</b> <span class="badge badge-xs badge-outline">{{ w.role }}</span> <span class="text-xs opacity-70">{{ w.slots }} slot{{ w.slots|pluralize }} × {{ w.samples }} min = {{ w.total }} slot min, {{ w.idle }} idle</span></div>
+            {% if tasks %}
+            <table class="table table-xs w-full mt-1">
+              <tbody>
+              {% for task, minutes, pct in tasks %}
+                <tr><td class="w-1/2">{{ task }}</td><td class="tabular-nums text-right whitespace-nowrap">{{ minutes }} min</td><td class="w-1/3"><div class="h-2 bg-primary rounded" style="width: {{ pct }}%" title="{{ pct }}% of its slot time"></div></td><td class="tabular-nums text-right">{{ pct }}%</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+            {% else %}<p class="text-xs opacity-60 mt-1">Idle in every sample.</p>{% endif %}
+          </div>
+        {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    {% if section.changes %}
+      <details class="mt-2"><summary class="cursor-pointer text-sm">{{ section.changes|length }} change{{ section.changes|length|pluralize }} in this period, marked on the charts</summary>
+        <ol class="text-sm mt-2 space-y-1">
+          {% for change in section.changes %}<li><span class="badge badge-info badge-xs tabular-nums">{{ forloop.counter }}</span> <span class="tabular-nums">{{ change.at|date:"M j, H:i" }}</span>: {{ change.text }}</li>{% endfor %}
+        </ol>
+      </details>
+    {% endif %}
+  </div>
+
+  <div>
+    <h3 class="font-semibold mb-1">What the numbers say</h3>
+    <p class="text-sm opacity-70 mb-3">Rules applied to this period's samples and runs. Each names the numbers it used. Target: nine runs in ten start within {{ section.target_text }}.</p>
+    <div class="space-y-3">
+      {% for hint in section.hints %}
+        <div class="rounded-box border p-4 {% if hint.level == 'act' %}border-warning{% elif hint.level == 'fine' %}border-success{% else %}border-base-content/20{% endif %}">
+          <div class="font-semibold">{{ hint.title }}</div>
+          <p class="text-sm mt-1">{{ hint.detail }}</p>
+          <ul class="text-xs mt-2 opacity-80 space-y-0.5">{% for label, value in hint.evidence %}<li>{{ label }}: <b class="tabular-nums">{{ value }}</b></li>{% endfor %}</ul>
+        </div>
+      {% empty %}
+        <p class="text-sm opacity-60">Not enough samples or runs in this period to say anything.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div>
+    <h3 class="font-semibold mb-1">What if: the period's runs replayed <span class="badge badge-sm badge-ghost">estimate</span></h3>
+    <p class="text-sm opacity-70 mb-3">
+      The {{ section.replayed_runs }} runs with a recorded run time, queued when they were and running as long as they did,
+      through the online workers' machines as they are, with one more machine like one of them, and through one machine with each number of runs at once and memory budget
+      (each run holds its memory limit, as the gate counts it; each machine has its own budget).
+      It assumes runs take as long as they did: on a host short of CPU, more at once would run each slower.
+      Each cell shows the 90th percentile wait, with the median and longest under it; green meets the target.
+    </p>
+    {% if section.cluster_replays %}
+      <h4 class="text-sm font-medium mb-1">The cluster</h4>
+      <table class="table table-sm w-full mb-4">
+        <thead><tr><th>Configuration</th><th class="text-right">At once</th><th class="text-right">Wait, 90th pct</th></tr></thead>
+        <tbody>
+          {% for result, meets in section.cluster_replays %}
+            <tr class="{% if meets %}bg-success/20{% else %}bg-warning/10{% endif %}">
+              <td>{{ result.config.name }}<div class="text-xs opacity-70">{% for m in result.config.machines %}{% if not forloop.first %} + {% endif %}{{ m.label }}{% endfor %}</div></td>
+              <td class="text-right tabular-nums">{{ result.config.slots }}</td>
+              <td class="text-right tabular-nums">
+                <b>{{ result.wait.p90|secs }}</b>{% if meets %} <span class="text-success text-xs">meets the target</span>{% endif %}
+                <div class="text-xs opacity-70">median {{ result.wait.median|secs }} · longest {{ result.wait.max|secs }}</div>
+                <div class="text-xs opacity-70">{{ result.shares.within_target|share }} within {{ result.shares.target_seconds|secs }} · {{ result.shares.within_quick|share }} within {{ result.shares.quick_seconds|secs }}</div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <h4 class="text-sm font-medium mb-1">One machine, sized several ways</h4>
+    {% endif %}
+    <div class="overflow-x-auto"><table class="table table-sm">
+      <thead><tr><th>Memory budget</th>{% for slots in section.replay_slots %}<th class="text-center">{{ slots }} at once</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for budget, results in section.replay_grid %}
+          <tr><th>{{ budget|mb }}</th>
+            {% for result, meets in results %}
+              <td class="text-center tabular-nums {% if meets %}bg-success/20{% else %}bg-warning/10{% endif %}">
+                <div class="font-semibold">{{ result.wait.p90|secs }}</div>
+                <div class="text-[11px] opacity-70">median {{ result.wait.median|secs }} · longest {{ result.wait.max|secs }}</div>
+                <div class="text-[10px] {% if meets %}text-success{% else %}opacity-60{% endif %}">{% if meets %}meets the target · {% endif %}{{ result.shares.within_target|share }} within {{ result.shares.target_seconds|secs }} · {{ result.shares.within_quick|share }} within {{ result.shares.quick_seconds|secs }}</div>
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div>
+    <h3 class="font-semibold mb-1">The machines over time</h3>
+    <p class="text-sm opacity-70 mb-3">{{ section.sample_count }} minute samples from the workers, stacked by machine where they add up. Steal is CPU time the cloud gave to someone else: on a burstable instance out of CPU credits, it is the throttling.</p>
+    {% if section.changes %}
+      <ol class="text-xs mb-4 space-y-0.5">
+        {% for change in section.changes %}<li><span class="badge badge-info badge-xs tabular-nums">{{ forloop.counter }}</span> {{ change.at|date:"M j, H:i" }}: {{ change.text }}</li>{% endfor %}
+      </ol>
+    {% endif %}
+    <div class="grid gap-6 xl:grid-cols-2">
+      {% for name, chart in section.cpu_charts %}
+        <div><h4 class="text-sm font-medium mb-6">CPU of {{ name }} (average per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=chart label="CPU busy and steal" marker_notes_above=True %}</div>
+      {% endfor %}
+      <div><h4 class="text-sm font-medium mb-6">Memory used vs total (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.memory_chart label="Memory used by machine" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Sandbox memory in use vs budget</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandbox_memory_chart label="Sandbox memory by machine and budget" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Sandboxes running vs allowed at once</h4>{% include "partials/runtimes/time_chart.html" with chart=section.sandboxes_chart label="Sandboxes running by machine" marker_notes_above=True %}</div>
+      <div><h4 class="text-sm font-medium mb-6">Runs waiting (highest per span)</h4>{% include "partials/runtimes/time_chart.html" with chart=section.queue_chart label="Queue length" marker_notes_above=True %}</div>
+    </div>
+  </div>
+
+  <div data-delivery-sync-spread>
+    <h3 class="font-semibold mb-1">Delivery syncs across the {% if section.sync_spread.minutes == 60 %}hour{% else %}{{ section.sync_spread.minutes }} minutes{% endif %}</h3>
+    <p class="text-sm opacity-70 mb-3">Each Git project syncs its delivery data once every {{ section.sync_spread.minutes }} minutes, at its own minute. {{ section.sync_spread.projects }} project{{ section.sync_spread.projects|pluralize }}: at most {{ section.sync_spread.busiest }} at one minute, {{ section.sync_spread.even|floatformat:1 }} if perfectly even.</p>
+    <div class="flex items-end gap-px h-16" role="img" aria-label="Projects syncing at each minute">
+      {% for minute, n, height in section.sync_spread_bars %}
+        <div class="flex-1 bg-primary/70 min-h-px" style="height: {{ height }}%" title=":{{ minute|stringformat:'02d' }}: {{ n }} project{{ n|pluralize }}"></div>
+      {% endfor %}
+    </div>
+    <div class="flex justify-between text-[10px] opacity-60 tabular-nums mt-1"><span>:00</span><span>:{{ section.sync_spread.minutes|add:"-1"|stringformat:"02d" }}</span></div>
+  </div>
+</div>

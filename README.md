@@ -2,7 +2,7 @@
 
 **Engineering best practices can become everyday reality.**
 
-[![CI](https://github.com/kfirzvi-com/gitgrit/actions/workflows/ci.yml/badge.svg)](https://github.com/kfirzvi-com/gitgrit/actions/workflows/ci.yml)
+[![CI](https://github.com/praktical-dev/gitgrit/actions/workflows/ci.yml/badge.svg)](https://github.com/praktical-dev/gitgrit/actions/workflows/ci.yml)
 [![GitGrit compliance](https://app.gitgrit.dev/badge/8b2d60f9-69dd-46cc-a56b-621c13dace9a.svg)](https://app.gitgrit.dev/projects/8b2d60f9-69dd-46cc-a56b-621c13dace9a/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-gitgrit.dev-informational)](https://gitgrit.dev)
@@ -26,7 +26,7 @@ GitGrit is an open-source engineering standards platform: it turns your standard
 
 ## Contributing
 
-Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md) (it covers the dev setup and tests), sign the [CLA](CLA.md), and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Good starter tasks are labeled [`good first issue`](https://github.com/kfirzvi-com/gitgrit/labels/good%20first%20issue).
+Contributions are welcome — read [`CONTRIBUTING.md`](CONTRIBUTING.md) (it covers the dev setup and tests), sign the [CLA](CLA.md), and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Good starter tasks are labeled [`good first issue`](https://github.com/praktical-dev/gitgrit/labels/good%20first%20issue).
 
 ## Security
 
@@ -37,8 +37,8 @@ Found a vulnerability? Please don't open a public issue — see [`SECURITY.md`](
 GitGrit is built by **Praktical**, the company behind a small family of developer tools.
 Our other products:
 
-- **[GitHawk](https://github.com/kfirzvi-com/githawk)**: a git graph for VS Code that is just a git graph. No AI, no telemetry, no account.
-- **[HermiTile](https://github.com/kfirzvi-com/hermitile)**: layouts for VS Code's panels, switched from the keyboard.
+- **[GitHawk](https://github.com/praktical-dev/githawk)**: a git graph for VS Code that is just a git graph. No AI, no telemetry, no account.
+- **[HermiTile](https://github.com/praktical-dev/hermitile)**: layouts for VS Code's panels, switched from the keyboard.
 
 ## License
 

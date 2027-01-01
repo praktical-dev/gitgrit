@@ -26,6 +26,7 @@ from procrastinate import worker as worker_module
 from procrastinate.contrib.django import app as procrastinate_app
 from procrastinate.job_context import AbortReason, JobContext
 
+from tests.support import head_commit_patch
 from app import tasks
 from app.domain.models import Project
 from tests.application.test_job_zombie_invariants import (
@@ -88,6 +89,9 @@ def _sweep() -> int:
 class _ProjectMixin:
     def setUp(self):
         super().setUp()
+        head = head_commit_patch()  # the job asks the platform for the head: never in tests
+        head.start()
+        self.addCleanup(head.stop)
         tenant = baker.make("app.Tenant")
         conn = baker.make("app.PlatformConnection", tenant=tenant, platform="github")
         self.project = baker.make("app.Project", tenant=tenant, platform_connection=conn)
@@ -126,7 +130,7 @@ class _ProjectMixin:
             run.side_effect = inference
             asyncio.run(worker._process_job(context))
 
-    def _succeed(self, project):
+    def _succeed(self, project, **_):
         Project.objects.filter(pk=project.pk).update(deps_status=Project.DepsStatus.OK)
 
 

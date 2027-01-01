@@ -94,7 +94,7 @@ class CreateUploadProjectTests(TestCase):
             )
 
     def test_the_project_triggers_no_dependency_analysis(self):
-        with mock.patch("app.application.subscribers._enqueue_dependency_refresh") as refresh:
+        with mock.patch("app.application.dependency_map.DependencyMapQueue.enqueue") as refresh:
             artifact_service.create_artifact_project(
                 self.tenant, name="A", external_id="g1", stack="Web Team"
             )

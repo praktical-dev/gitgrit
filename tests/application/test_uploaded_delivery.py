@@ -10,7 +10,7 @@ from django.utils import timezone
 from model_bakery import baker
 
 from app.application import artifact_service
-from app.application.delivery import DeliverySync
+from app.application.delivery import DeliverySync, WorkspaceDelivery
 from app.domain.delivery import DeploymentStrategy
 from app.infrastructure.delivery import deployment_sources_for, repository_activity_for
 from app.domain.models import ArtifactCommit
@@ -61,6 +61,15 @@ class UploadedVersionsSyncTests(TestCase):
         self.sync()
 
         self.assertEqual(Deployment.objects.filter(project=self.project).count(), 1)
+
+    def test_uploads_never_make_the_dashboards_numbers_stale(self):
+        self.version("a" * 40)
+        self.sync()
+
+        delivery = WorkspaceDelivery.for_workspace(self.project.tenant)
+
+        self.assertEqual(delivery.synced, 1)
+        self.assertEqual(delivery.synced_at, ())
 
     def test_a_git_strategy_says_it_needs_a_repository(self):
         DeliverySettings.objects.create(project=self.project, strategy=DeploymentStrategy.RELEASE_TAGS)

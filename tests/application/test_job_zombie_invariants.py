@@ -30,6 +30,7 @@ from procrastinate.contrib.django import app as procrastinate_app
 from procrastinate.job_context import JobContext
 
 from app import tasks
+from tests.support import head_commit_patch
 
 TASK = "infer_project_dependencies"
 QUEUE = "graph"
@@ -139,6 +140,10 @@ class WorkerProcessingTests(CleanProcrastinateTables, TransactionTestCase):
         self.project = baker.make("app.Project", tenant=tenant, platform_connection=conn)
         self.lock = f"deps:{self.project.id}"
         self.worker_id = _register_worker()
+        # The job looks up the branch head before guessing: never the network.
+        head = head_commit_patch({"sha": "a" * 40, "date": None})
+        head.start()
+        self.addCleanup(head.stop)
 
     def _process(self, job_id: int) -> None:
         worker = worker_module.Worker(procrastinate_app, queues=[QUEUE], install_signal_handlers=False)

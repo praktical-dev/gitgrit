@@ -70,7 +70,9 @@ class TestTeamAlertPublish(TestCase):
         with mock.patch("boto3.client", return_value=client) as make_client:
             assert team_alerts.publish("Feedback from zoë\nnew <b>", "<script>x</script>")
 
-        make_client.assert_called_once_with("sns", region_name="eu-north-1")
+        make_client.assert_called_once()
+        self.assertEqual(make_client.call_args.args, ("sns",))
+        self.assertEqual(make_client.call_args.kwargs["region_name"], "eu-north-1")
         kwargs = client.publish.call_args.kwargs
         assert kwargs["TopicArn"] == TOPIC
         assert kwargs["Subject"] == "Feedback from zo? new &lt;b&gt;"

@@ -1,0 +1,21 @@
+{% comment %}One LLM provider's models in the settings table (tenant_views): how many the key can use, or
+"Finding models…" while the background worker looks, polled in place until it is done. Admins can
+look again. Expects `provider` and `is_admin`.{% endcomment %}
+<span id="llm-models-{{ provider.id }}" data-llm-models="{{ provider.models_status }}"
+      {% if provider.models_status == "finding" %}hx-get="{% url 'llm_models_status' provider.id %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if provider.models_status == "finding" %}
+    <span class="loading loading-spinner loading-xs"></span> <span class="text-sm">Finding models…</span>
+  {% else %}
+    {% if is_admin %}
+      <button class="btn btn-ghost btn-xs"
+              hx-post="{% url 'fetch_llm_models' provider.id %}"
+              hx-target="#llm-models-{{ provider.id }}"
+              hx-swap="outerHTML">
+        {{ provider.available_models|length }} — fetch
+      </button>
+    {% else %}
+      {{ provider.available_models|length }}
+    {% endif %}
+    {% if provider.models_note %}<span class="badge badge-warning badge-sm" title="{{ provider.models_note }}">none found</span>{% endif %}
+  {% endif %}
+</span>

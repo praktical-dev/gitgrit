@@ -22,7 +22,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from app.application.commit_checks import forget_platform_lists
+from app.application.commit_checks import checking_commits_of, forget_platform_lists, change_check_answers
 from app.application.changed_paths import ChangedPaths
 from app.application import workspace_limits
 from app.application.event_bus import publish
@@ -309,10 +309,11 @@ def _tell_delivery(event: DomainEvent, projects) -> None:
     """Let delivery syncs hear about the event too. Never fails the webhook:
     the scheduled sync catches up on anything missed here."""
     from app.application.delivery import DeliveryWebhook
-    from app.infrastructure.delivery import pull_request_from_payload
+    from app.infrastructure.delivery import branch_push_from_payload, pull_request_from_payload
 
     try:
-        DeliveryWebhook.receive(event, projects.select_related("delivery"), pull_request_from_payload)
+        DeliveryWebhook.receive(event, projects.select_related("delivery"), pull_request_from_payload,
+                                read_push=branch_push_from_payload)
     except Exception:
         logger.exception("Delivery could not take webhook event %s", event.event_type)
 
@@ -403,27 +404,41 @@ def enqueue_for_event(
             logger.info("Only scheduled standards matched %s on project=%s", event.event_type, project.name)
             continue
 
-        logger.info(
-            "Queueing %d standard(s) for project '%s' (event=%s)",
-            len(standards),
-            project.name,
-            event.event_type,
-        )
-        # Every event gets its own run — a push while the previous push's run
-        # is still in flight must not be dropped (skip_running=False); the
-        # per-project job lock serializes them instead.
-        summary = enqueue_run(
-            project,
-            standards,
-            event_type=event.event_type,
-            triggered_by=event.actor or "",
-            user=actor_user,
-            ref=event.ref or "",
-            commit_sha=event.commit_sha,
-            committed_at=parse_datetime(event.committed_at) if event.committed_at else None,
-            skip_running=False,
-            plan=plan,
-        )
+        # Under the project's lock, so CI asking for the same commit
+        # (``commit_checks.check_commit``) and this event decide one at a time.
+        with checking_commits_of(project):
+            if change_check_answers(project, event.commit_sha, _branch(project, event.ref or ""), plan.expected):
+                # CI, or the commit's push or pull request, already started a
+                # check that covers what this event would run: running it
+                # again would run (and count) the same standards twice.
+                logger.info(
+                    "Commit %s on project=%s is already checked for this change; not running it again (event=%s)",
+                    event.commit_sha[:7],
+                    project.name,
+                    event.event_type,
+                )
+                continue
+            logger.info(
+                "Queueing %d standard(s) for project '%s' (event=%s)",
+                len(standards),
+                project.name,
+                event.event_type,
+            )
+            # Every event gets its own run — a push while the previous push's run
+            # is still in flight must not be dropped (skip_running=False); the
+            # per-project job lock serializes them instead.
+            summary = enqueue_run(
+                project,
+                standards,
+                event_type=event.event_type,
+                triggered_by=event.actor or "",
+                user=actor_user,
+                ref=event.ref or "",
+                commit_sha=event.commit_sha,
+                committed_at=parse_datetime(event.committed_at) if event.committed_at else None,
+                skip_running=False,
+                plan=plan,
+            )
         if summary:
             queued.extend(summary["executions"])
 

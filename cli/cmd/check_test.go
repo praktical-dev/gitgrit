@@ -29,7 +29,18 @@ func fakeAPI(t *testing.T, failed int, commitSHA *string) *httptest.Server {
 }
 
 func fakeAPIWith(t *testing.T, failed int, commitSHA *string, outcome, reason string) *httptest.Server {
+	srv, _ := fakeAPIRun(t, failed, commitSHA, outcome, reason, map[string]any{
+		"branch": "main", "commit_sha": commitSHA, "queued": 2, "already_running": 0, "message": "Running 2 standards.",
+	})
+	return srv
+}
+
+// fakeAPIRun is fakeAPIWith answering the check request with run, and
+// recording the branch each commit poll asked for.
+func fakeAPIRun(t *testing.T, failed int, commitSHA *string, outcome, reason string, run map[string]any) (*httptest.Server, *atomic.Value) {
 	var polls atomic.Int32
+	var polledBranch atomic.Value
+	polledBranch.Store("")
 	mux := http.NewServeMux()
 	prefix := "/api/v1/workspaces/" + wsID + "/projects/"
 	mux.HandleFunc(prefix+"resolve/", func(w http.ResponseWriter, r *http.Request) {
@@ -43,9 +54,7 @@ func fakeAPIWith(t *testing.T, failed int, commitSHA *string, outcome, reason st
 			t.Errorf("missing bearer token")
 		}
 		w.WriteHeader(http.StatusAccepted)
-		json.NewEncoder(w).Encode(map[string]any{
-			"branch": "main", "commit_sha": commitSHA, "queued": 2, "already_running": 0, "message": "Running 2 standards.",
-		})
+		json.NewEncoder(w).Encode(run)
 	})
 	commit := func() map[string]any {
 		running := 0
@@ -79,6 +88,7 @@ func fakeAPIWith(t *testing.T, failed int, commitSHA *string, outcome, reason st
 		}
 	}
 	mux.HandleFunc(prefix+projID+"/commits/"+sha+"/", func(w http.ResponseWriter, r *http.Request) {
+		polledBranch.Store(r.URL.Query().Get("branch"))
 		if polls.Load() == 0 {
 			polls.Add(1)
 			http.Error(w, `{"detail":"No checks recorded"}`, http.StatusNotFound)
@@ -94,7 +104,7 @@ func fakeAPIWith(t *testing.T, failed int, commitSHA *string, outcome, reason st
 		mux.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	return srv
+	return srv, &polledBranch
 }
 
 func runCLI(t *testing.T, srv *httptest.Server, args ...string) (string, error) {
@@ -183,6 +193,9 @@ func TestVerdictByOutcome(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			if c.score != nil {
+				c.score.Standards.Expected = 2 // a check always expects some (TestVerdictWithNothingExpectedIsNoScore)
+			}
 			code, why := verdict(&api.Commit{CommitScore: c.score}, c.failUnder)
 			if code != c.code || why != c.why {
 				t.Errorf("verdict = (%d, %q); want (%d, %q)", code, why, c.code, c.why)
@@ -225,5 +238,70 @@ func TestCheckWaitJSON(t *testing.T) {
 	var got map[string]any
 	if json.Unmarshal([]byte(out), &got) != nil || got["sha"] != sha {
 		t.Errorf("--json output is not the commit:\n%s", out)
+	}
+}
+
+func TestCheckWaitFollowsTheCommitsExistingCheck(t *testing.T) {
+	s := sha
+	srv, polled := fakeAPIRun(t, 0, &s, "scored", "", map[string]any{
+		"branch": "feature/x", "commit_sha": s, "queued": 0, "already_running": 2,
+		"message": "ccccccc is already being checked on feature/x: following that check.",
+		"reused_check": "99999999-8888-4777-8666-555555555555", "paused": false, "nothing_to_run": false,
+	})
+	out, err := runCLI(t, srv, "check", "-p", "acme/api", "--branch", "feature/x", "--sha", sha, "--wait")
+	if exitCode(err) != 0 || !strings.Contains(out, "following that check") {
+		t.Fatalf("exit %d; output:\n%s", exitCode(err), out)
+	}
+	if got := polled.Load(); got != "feature/x" {
+		t.Errorf("polled the commit on branch %q; want the branch CI asked for", got)
+	}
+}
+
+func TestCheckWaitFailsClosedWhenNothingRuns(t *testing.T) {
+	s := sha
+	cases := map[string]map[string]any{
+		"paused": {
+			"branch": "main", "commit_sha": s, "queued": 0, "already_running": 0, "paused": true, "nothing_to_run": false,
+			"message": "Runs are paused: this workspace used the free plan's 1,000 runs for this month.",
+		},
+		"no standards apply": {
+			"branch": "main", "commit_sha": s, "queued": 0, "already_running": 0, "paused": false, "nothing_to_run": true,
+			"message": "No standards apply to main.",
+		},
+		"an older server queueing nothing": {
+			"branch": "main", "commit_sha": s, "queued": 0, "already_running": 0, "message": "No standards apply to main.",
+		},
+		"paused with runs in flight elsewhere": {
+			"branch": "main", "commit_sha": s, "queued": 0, "already_running": 3, "paused": true,
+			"message": "Runs are paused.",
+		},
+	}
+	for name, run := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := fakeAPIRun(t, 0, &s, "scored", "", run)
+			out, err := runCLI(t, srv, "check", "-p", "acme/api", "--sha", sha, "--wait")
+			if exitCode(err) != 2 || !strings.Contains(out, "No score: ") {
+				t.Fatalf("exit %d; want 2 with a reason. output:\n%s", exitCode(err), out)
+			}
+		})
+	}
+}
+
+func TestCheckWithoutWaitStillExitsZeroWhenNothingRuns(t *testing.T) {
+	s := sha
+	srv, _ := fakeAPIRun(t, 0, &s, "scored", "", map[string]any{
+		"branch": "main", "commit_sha": s, "queued": 0, "already_running": 0, "nothing_to_run": true,
+		"message": "No standards apply to main.",
+	})
+	if _, err := runCLI(t, srv, "check", "-p", "acme/api", "--sha", sha); err != nil {
+		t.Fatalf("without --wait the request itself succeeded: %v", err)
+	}
+}
+
+func TestVerdictWithNothingExpectedIsNoScore(t *testing.T) {
+	v := 100
+	code, why := verdict(&api.Commit{CommitScore: &api.CommitScore{Outcome: api.OutcomeEnumScored, Value: &v}}, -1)
+	if code != 2 || why != "No score: no standard was expected on the commit." {
+		t.Errorf("verdict = (%d, %q)", code, why)
 	}
 }

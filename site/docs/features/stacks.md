@@ -47,7 +47,19 @@ Zoom with the controls in the corner, drag to pan, and open **Legend** for what 
 
 ### How the map is built
 
-GitGrit reads each project's default branch with your AI model (the workspace's **reasoning** role) and infers its dependencies, then keeps the map current as code is pushed. For a whole repository it also lists the apps and services inside it as [suggested projects](../getting-started/monorepos.md#suggested-projects). The files it read are listed on the project, so you can see what a map is grounded in. The tokens it spends appear on the dashboard as **Dependency map** ([AI usage](ai.md#ai-usage)).
+GitGrit reads each project's default branch with your AI model and infers its dependencies. For a whole repository it also lists the apps and services inside it as [suggested projects](../getting-started/monorepos.md#suggested-projects). The files it read are listed on the project, so you can see what a map is grounded in. The tokens it spends appear on the dashboard as **Dependency map** ([AI usage](ai.md#ai-usage)).
+
+### When the map is guessed again
+
+Reading a repository with an LLM costs tokens, so the map is not rebuilt on every push. Under **Workspace Settings → Dependency map**, an owner or admin sets:
+
+- **On or off.** Off, nothing guesses, not even *Guess now*.
+- **When.** Every day at 03:00 (the default), every Monday, every hour, or any cron, in the schedule's own time zone.
+- **Model.** The **reasoning** role by default, or the code role, or any model one of your providers offers. It needs an [AI budget](ai.md) like any AI use.
+
+At each scheduled time GitGrit asks your Git platform which commit each project's default branch is at, and guesses again only the projects whose branch moved since their last guess. An unchanged project costs nothing. Pushes and new projects wait for the next scheduled time. **Guess now** guesses every project again at once, changed or not.
+
+The section lists each project's last guess: when, the commit it read and the model that guessed. The dashboard and each stack show the same under their map, with the next scheduled time. From the command line: `gitgrit dependency-map show`, `gitgrit dependency-map set`, `gitgrit dependency-map guess-now`.
 
 The map needs an [LLM provider](ai.md#providers-and-roles) with a budget. Without one, stacks and their health work as usual; there's just no map.
 

@@ -10,8 +10,10 @@ from django.views.generic import CreateView, DetailView, ListView
 
 from app.application import stack_service
 from app.application.stack_health import StackHealth
-from app.application.dependency_agent import refresh_stack_map
+from app.domain.dependency_map import MapGuessingOff
+from app.application.dependency_map import DependencyMapGuessing
 from app.domain.models import Project, Stack
+from app.presentation.map_freshness import MapFreshness
 from app.presentation.smart_table import StackRow
 from app.presentation.architecture import stack_graph
 from app.presentation.health_note import HealthNote
@@ -86,6 +88,7 @@ class StackDetailView(LoginRequiredMixin, DetailView):
             stack_health=view.health,
             map_updated_at=view.map_updated_at,
             map_analyzing=view.map_refreshing,
+            map_freshness=MapFreshness.of(stack.tenant, stack.projects.all()),
             architecture_data=json.dumps(stack_graph(stack)),
         )
         return context
@@ -100,7 +103,11 @@ def refresh_stack(request, pk):
     if not request.user.is_superuser:
         raise PermissionDenied
     stack = get_object_or_404(Stack, pk=pk, tenant=request.tenant)
-    queued = refresh_stack_map(stack)
+    try:
+        queued = DependencyMapGuessing.guess_now(stack.tenant, stack.projects.all())
+    except MapGuessingOff as exc:
+        messages.error(request, str(exc))
+        return redirect("stack_detail", pk=pk)
     if queued:
         messages.success(
             request,

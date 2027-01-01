@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
 
+from app.application.delivery import DeliverySyncSchedule
 from app.domain.delivery import DeploymentStrategy
 from app.models import DeliverySettings, Deployment
 
@@ -92,7 +93,13 @@ class DeliveryTabTests(TestCase):
 
         self.configure.assert_not_called()
         self.assertContains(response, "Refresh works again in")
-        self.assertContains(response, "syncs every 15 minutes")
+        slot = DeliverySyncSchedule.policy().slot(self.project.pk)
+        self.assertContains(response, f"syncs hourly at :{slot:02d}")
+
+    def test_data_older_than_two_intervals_is_marked_possibly_stale(self):
+        DeliverySettings.objects.create(project=self.project, refreshed_at=timezone.now() - timedelta(hours=3))
+
+        self.assertContains(self.client.get(self.url()), "possibly stale")
 
     def test_shows_the_running_version_and_links_what_waits_to_ship(self):
         DeliverySettings.objects.create(

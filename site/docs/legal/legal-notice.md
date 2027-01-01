@@ -42,4 +42,4 @@ We confirm receipt, review each report diligently and without undue delay, and t
 
 ## Intellectual property
 
-The GitGrit source code is published under the [MIT License](https://github.com/kfirzvi-com/gitgrit/blob/main/LICENSE). The GitGrit name and logo, and the text and graphics of this website not covered by that license, belong to the provider. Third-party names and trademarks mentioned on this site belong to their owners.
+The GitGrit source code is published under the [MIT License](https://github.com/praktical-dev/gitgrit/blob/main/LICENSE). The GitGrit name and logo, and the text and graphics of this website not covered by that license, belong to the provider. Third-party names and trademarks mentioned on this site belong to their owners.

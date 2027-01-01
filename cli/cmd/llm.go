@@ -2,10 +2,12 @@ package cmd
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -126,16 +128,21 @@ func llmProviderAdd() *cobra.Command {
 			if err := checkResp(resp.HTTPResponse, resp.Body); err != nil {
 				return err
 			}
-			return emit(cmd.OutOrStdout(), resp.Body, func() {
-				w, p := cmd.OutOrStdout(), resp.JSON201
+			// The models are found in the background: wait for them.
+			p, raw, err := waitForModels(cmd, t, resp.JSON201.Id)
+			if err != nil {
+				return err
+			}
+			return emit(cmd.OutOrStdout(), raw, func() {
+				w := cmd.OutOrStdout()
 				if len(p.Models) > 0 {
 					fmt.Fprintf(w, "Added %s: %d models this key can use.\n", p.DisplayName, len(p.Models))
 					fmt.Fprintln(w, "Next: give a model a budget (gitgrit ai budget set <model>) and a role (gitgrit llm role set).")
 					return
 				}
 				fmt.Fprintf(w, "Added %s, but no model this key can use was found.", p.DisplayName)
-				if p.Note != "" {
-					fmt.Fprintf(w, " The provider said: %s.", p.Note)
+				if p.ModelsNote != "" {
+					fmt.Fprintf(w, " The provider said: %s.", p.ModelsNote)
 				}
 				fmt.Fprintf(w, "\nName them by hand: gitgrit llm provider edit %q --models <model>,…\n", p.DisplayName)
 			})
@@ -302,19 +309,45 @@ func llmProviderRefresh() *cobra.Command {
 			if err := checkResp(resp.HTTPResponse, resp.Body); err != nil {
 				return err
 			}
-			return emit(cmd.OutOrStdout(), resp.Body, func() {
-				w, r := cmd.OutOrStdout(), resp.JSON200
-				if len(r.Models) == 0 {
-					fmt.Fprintf(w, "No model this key can use was found; kept the list as it was.")
-					if r.Note != "" {
-						fmt.Fprintf(w, " The provider said: %s.", r.Note)
-					}
-					fmt.Fprintln(w)
+			found, raw, err := waitForModels(cmd, t, p.Id)
+			if err != nil {
+				return err
+			}
+			return emit(cmd.OutOrStdout(), raw, func() {
+				w := cmd.OutOrStdout()
+				if found.ModelsNote != "" {
+					fmt.Fprintf(w, "No model this key can use was found; kept the list as it was. The provider said: %s.\n", found.ModelsNote)
 					return
 				}
-				fmt.Fprintf(w, "%s: %d models this key can use:\n  %s\n", p.DisplayName, len(r.Models), strings.Join(r.Models, "\n  "))
+				fmt.Fprintf(w, "%s: %d models this key can use:\n  %s\n", found.DisplayName, len(found.Models), strings.Join(found.Models, "\n  "))
 			})
 		},
+	}
+}
+
+// modelsWait is how long add and refresh wait for the background worker to
+// find a provider's models (it probes each model, 20 s at most).
+var modelsWait = 90 * time.Second
+
+// waitForModels asks for the provider until its models are found, and
+// returns it with the raw body for --json.
+func waitForModels(cmd *cobra.Command, t *target, id uuid.UUID) (api.LLMProvider, []byte, error) {
+	ctx, cancel := context.WithTimeout(cmd.Context(), modelsWait)
+	defer cancel()
+	for {
+		resp, err := t.s.API.GetLlmProviderWithResponse(ctx, t.ws.ID, id)
+		if err != nil {
+			return api.LLMProvider{}, nil, err
+		}
+		if err := checkResp(resp.HTTPResponse, resp.Body); err != nil {
+			return api.LLMProvider{}, nil, err
+		}
+		if resp.JSON200.ModelsStatus != api.LLMProviderModelsStatusEnumFinding {
+			return *resp.JSON200, resp.Body, nil
+		}
+		if err := sleep(ctx); err != nil {
+			return api.LLMProvider{}, nil, fmt.Errorf("still finding the models after %s; see `gitgrit llm provider list` later", modelsWait)
+		}
 	}
 }
 

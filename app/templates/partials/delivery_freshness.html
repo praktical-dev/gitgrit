@@ -1,0 +1,10 @@
+{% load time_tags %}{% comment %}How current delivery data is (DeliveryFreshness): "as of 14:07, 23 min ago", and a
+"possibly stale" mark when it is older than twice the sync interval. Expects `freshness`; `what`
+names the data ("oldest project"), `slot` also says when the project syncs.{% endcomment %}
+{% if freshness.as_of %}
+<span class="inline-flex flex-wrap items-center gap-x-1.5 text-xs" style="color: var(--gg-text-dim)" data-delivery-freshness{% if freshness.stale %} data-stale{% endif %}>
+  <span>as of {% local_time freshness.as_of "H:i" %}, {{ freshness.ago_text }}{% if what %} ({{ what }}){% endif %}</span>
+  {% if freshness.stale %}<span class="badge badge-warning badge-xs" title="Older than twice the sync interval ({{ freshness.interval_minutes }} min): a sync was missed. It may not show the latest deployments.">possibly stale</span>{% endif %}
+  {% if slot and freshness.slot_text %}<span>&middot; {{ freshness.slot_text }}</span>{% endif %}
+</span>
+{% endif %}

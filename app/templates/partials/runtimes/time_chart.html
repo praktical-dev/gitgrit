@@ -1,0 +1,51 @@
+{% comment %}A runtime chart (presentation.runtimes.TimeChart): a bar per time span, oldest on the left, of stacked segments, with an optional line on the same scale, the vertical axis's top and middle values, and numbered markers (configuration changes) explained under it. Hover or focus a bar for its numbers (static/app/delivery_chart.js). Expects `chart`, `label`, and optionally `height`, and `marker_notes_above` when the page lists the markers itself.{% endcomment %}
+{% load static %}
+<div class="flex gap-2">
+  <div class="relative w-12 shrink-0 {{ height|default:'h-32' }} text-[10px] opacity-60 tabular-nums text-right whitespace-nowrap" aria-hidden="true">
+    {% if chart.axis %}
+      <span class="absolute right-0 top-0 -translate-y-1/2">{{ chart.axis.0 }}</span>
+      <span class="absolute right-0 top-1/2 -translate-y-1/2">{{ chart.axis.1 }}</span>
+      <span class="absolute right-0 bottom-0 translate-y-1/2">0</span>
+    {% endif %}
+  </div>
+  <div class="relative flex-1 {{ height|default:'h-32' }} border-b border-base-content/15" role="group" aria-label="{{ label }}{% if chart.axis %}, up to {{ chart.axis.0 }}{% endif %}" data-week-chart>
+    <div class="absolute inset-x-0 top-0 border-t border-dashed border-base-content/10 pointer-events-none"></div>
+    <div class="absolute inset-x-0 top-1/2 border-t border-dashed border-base-content/10 pointer-events-none"></div>
+    <div class="absolute inset-0 flex items-end gap-px">
+      {% for column in chart.columns %}
+        <div class="flex-1 h-full flex items-end cursor-default outline-none rounded-sm focus-visible:ring-1 focus-visible:ring-base-content/40" tabindex="0"
+             data-week-bar="{{ forloop.counter0 }}" data-tip="{{ column.tip }}" aria-label="{{ column.tip }}">
+          <div class="w-full h-full flex flex-col-reverse transition-opacity">
+            {% if column.empty %}<div class="w-full bg-base-content/10" style="height:2px"></div>{% endif %}
+            {% for height, colour in column.segments %}{% if height %}<div class="w-full {{ colour }} {% if forloop.last %}rounded-t-sm{% endif %}" style="height: {{ height }}%"></div>{% endif %}{% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if chart.has_line %}
+      <svg class="absolute inset-0 w-full h-full overflow-visible pointer-events-none text-accent" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polyline fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" points="{{ chart.points }}"/>
+      </svg>
+    {% endif %}
+    {% for marker in chart.markers %}
+      <div class="absolute top-0 bottom-0 border-l-2 border-info pointer-events-none" style="left: {{ marker.x }}%" aria-hidden="true">
+        <span class="absolute -top-4 -translate-x-1/2 badge badge-info badge-xs tabular-nums">{{ marker.number }}</span>
+      </div>
+    {% endfor %}
+    <div class="absolute bottom-full mb-1 z-10 -translate-x-1/2 px-2 py-1 rounded bg-base-300 text-xs whitespace-nowrap shadow-lg pointer-events-none" hidden role="tooltip" data-week-tip></div>
+  </div>
+</div>
+<div class="flex justify-between items-center text-[10px] opacity-60 mt-1 pl-14">
+  <span>{{ chart.columns.0.starts|date:"M j, H:i" }}</span>
+  <span class="flex flex-wrap gap-3">
+    {% for name, colour in chart.legend %}<span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm {{ colour }}"></span>{{ name }}</span>{% endfor %}
+    {% if chart.has_line %}<span class="flex items-center gap-1"><span class="inline-block w-3 border-t-2 border-dashed border-accent"></span>{{ chart.line_legend }}</span>{% endif %}
+  </span>
+  <span>Now</span>
+</div>
+{% if chart.markers and not marker_notes_above %}
+  <ol class="text-[11px] mt-1 pl-14 space-y-0.5">
+    {% for marker in chart.markers %}<li><span class="badge badge-info badge-xs tabular-nums">{{ marker.number }}</span> {{ marker.at|date:"M j, H:i" }}: {{ marker.text }}</li>{% endfor %}
+  </ol>
+{% endif %}
+<script type="module" src="{% static 'app/delivery_chart.js' %}"></script>

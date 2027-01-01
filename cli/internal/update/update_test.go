@@ -73,6 +73,31 @@ func TestInstallReplacesTheBinaryOnlyWhenTheChecksumMatches(t *testing.T) {
 	}
 }
 
+func TestLatestAsksForTheRepositoryByID(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Path
+		w.Write([]byte(`{"tag_name": "v9.9.9"}`))
+	}))
+	defer srv.Close()
+	base := APIBase
+	APIBase = srv.URL
+	defer func() { APIBase = base }()
+
+	for channel, want := range map[string]string{
+		"stable": "/repositories/" + repoID + "/releases/latest",
+		"edge":   "/repositories/" + repoID + "/releases/tags/edge",
+	} {
+		rel, err := Latest(context.Background(), http.DefaultClient, channel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want || rel.Version() != "v9.9.9" {
+			t.Errorf("%s: asked %s, got %s; want %s", channel, got, rel.Version(), want)
+		}
+	}
+}
+
 func TestNewer(t *testing.T) {
 	cases := []struct {
 		cur, latest, channel string

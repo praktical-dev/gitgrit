@@ -23,8 +23,9 @@ class PlatformSnapshot:
         return self._client.get_file_content(self._full_path, path, self._ref)
 
 
-def snapshot_for_project(project) -> PlatformSnapshot:
-    """The production snapshot: the project's connection, scoped to its repo."""
+def snapshot_for_project(project, ref: str = "") -> PlatformSnapshot:
+    """The production snapshot: the project's connection, scoped to its
+    repo, at ``ref`` (a commit) or else its default branch."""
     client = get_platform_client(project.platform_connection)
     # Route through the auth-method seam, scoping a GitHub App installation
     # token to this project's repository. PAT connections return the stored
@@ -32,7 +33,7 @@ def snapshot_for_project(project) -> PlatformSnapshot:
     client.token = project.platform_connection.get_access_token(
         repositories=[project.full_path]
     )
-    return PlatformSnapshot(client, project.full_path, project.default_branch)
+    return PlatformSnapshot(client, project.full_path, ref or project.default_branch)
 
 
 class LocalDirSnapshot:

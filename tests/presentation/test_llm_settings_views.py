@@ -20,7 +20,7 @@ def _found(models, results=()):
     return Discovery(list(models), list(results))
 
 ADD_URL = "/tenants/llm/providers/add/"
-DISCOVER = "app.application.llm_providers.llm_provider_service.discover"
+DISCOVER = "app.infrastructure.llm_models.discover"
 
 
 @pytest.mark.django_db
@@ -61,32 +61,55 @@ class TestLLMProviderViews(TestCase):
         assert resp.status_code == 302
         assert LLMProvider.objects.count() == 0
 
-    def test_admin_adds_provider_with_discovered_models(self):
+    def test_admin_adds_provider_and_its_row_finds_the_models_in_place(self):
+        from app.application.llm_providers import LLMModelDiscovery
+
         self._admin()
-        with patch(DISCOVER, return_value=_found(["claude-opus-4", "claude-sonnet-4"])):
+        with patch(DISCOVER) as discover:
             resp = self.client.post(
                 ADD_URL,
-                {"provider_type": "anthropic", "display_name": "A", "api_key": "sk-x"},
+                {"provider_type": "anthropic", "display_name": "A", "api_key": "sk-x"}, follow=True,
             )
-        assert resp.status_code == 302
+        discover.assert_not_called()  # in the request: never; the background worker looks
         provider = LLMProvider.objects.get()
-        assert provider.display_name == "A"
-        assert provider.provider_type == "anthropic"
+        assert (provider.display_name, provider.provider_type, provider.models_status) == ("A", "anthropic", "finding")
+        assert "Finding the models its key can use" in resp.content.decode()
+
+        cell = self.client.get(f"/tenants/llm/providers/{provider.id}/models-status/").content.decode()
+        assert "Finding models…" in cell and 'hx-trigger="every 2s"' in cell
+
+        with patch(DISCOVER, return_value=_found(["claude-opus-4", "claude-sonnet-4"])):
+            LLMModelDiscovery.run(str(provider.id))
+        cell = self.client.get(f"/tenants/llm/providers/{provider.id}/models-status/").content.decode()
+        assert "2 — fetch" in cell and "every 2s" not in cell
+        provider.refresh_from_db()
         assert provider.available_models == ["claude-opus-4", "claude-sonnet-4"]
 
     def test_add_with_no_usable_models_explains_why(self):
+        from app.application.llm_providers import LLMModelDiscovery
+
         self._admin()
         body = (
             'GeminiException - { "error": { "code": 402, "message": "Your prepayment '
             'credits are depleted. Please go to AI Studio." } }'
         )
         found = _found([], [ProbeResult("gemini-3.5-flash", False, 402, body)])
+        self.client.post(ADD_URL, {"provider_type": "gemini", "api_key": "g"})
+        provider = LLMProvider.objects.get()
         with patch(DISCOVER, return_value=found):
-            resp = self.client.post(
-                ADD_URL, {"provider_type": "gemini", "api_key": "g"}, follow=True
-            )
+            LLMModelDiscovery.run(str(provider.id))
+        cell = self.client.get(f"/tenants/llm/providers/{provider.id}/models-status/").content.decode()
         assert LLMProvider.objects.get().available_models == []
-        assert "Your prepayment credits are depleted" in resp.content.decode()
+        assert "Your prepayment credits are depleted" in cell and "none found" in cell
+
+    def test_fetch_answers_with_the_polling_cell(self):
+        _, tenant = self._admin()
+        provider = baker.make("app.LLMProvider", tenant=tenant, provider_type="anthropic", api_key="k",
+                              available_models=["a"])
+        with patch(DISCOVER) as discover:
+            cell = self.client.post(f"/tenants/llm/providers/{provider.id}/fetch-models/").content.decode()
+        discover.assert_not_called()
+        assert "Finding models…" in cell and f'id="llm-models-{provider.id}"' in cell
 
     def test_add_requires_api_key(self):
         self._admin()

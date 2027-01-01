@@ -189,9 +189,20 @@ class TestStacks(CockpitAPITestCase):
 
         self.user.is_superuser = True
         self.user.save()
-        with patch("app.application.dependency_agent._enqueue_refresh") as enqueue:
+        with patch("app.application.dependency_map.DependencyMapQueue.enqueue") as enqueue:
             r = self.send("post", url)
 
         assert r.status_code == 202
         assert r.json() == {"queued": 1}
-        enqueue.assert_called_once_with(str(self.project.pk))
+        enqueue.assert_called_once_with(self.project.pk)
+
+    def test_a_map_refresh_is_refused_while_guessing_is_off(self):
+        from app.application.dependency_map import DependencyMapSettings
+
+        self.user.is_superuser = True
+        self.user.save()
+        DependencyMapSettings.change(self.tenant, enabled=False)
+        with patch("app.application.dependency_map.DependencyMapQueue.enqueue") as enqueue:
+            r = self.send("post", f"{self.ws}/stacks/{self.stack.pk}/refresh/")
+        assert r.status_code == 403
+        enqueue.assert_not_called()

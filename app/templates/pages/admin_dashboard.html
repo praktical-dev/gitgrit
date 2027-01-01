@@ -12,6 +12,9 @@
       <li class="menu-title">GitGrit</li>
       <li><a href="#section-access-requests" data-tab-link class="justify-between">Access requests {% include "components/access_requests_badge.html" with badge_id="admin-nav-requests-badge" %}</a></li>
       <li><a href="#section-superusers" data-tab-link>Superusers</a></li>
+      <li class="menu-title">Standard runs</li>
+      <li><a href="#section-runtimes" data-tab-link>Run times</a></li>
+      <li><a href="#section-host" data-tab-link>Host &amp; sizing</a></li>
     </ul>
   </nav>
 
@@ -28,6 +31,22 @@
       <div class="card-body">
         <h2 class="card-title text-xl">Superusers</h2>
         {% include "components/superusers_panel.html" %}
+      </div>
+    </section>
+
+    <section id="section-runtimes" class="card bg-base-100 shadow-xl" data-tab-panel hidden>
+      <div class="card-body">
+        <h2 class="card-title text-xl">Run times</h2>
+        <p class="text-sm text-base-content/70 mb-2">Every workspace's standard runs: the queue now, how long runs waited, how many finished, and how long they took.</p>
+        <div hx-get="{% url 'admin_runtimes' %}" hx-trigger="intersect once" hx-swap="outerHTML"><span class="loading loading-spinner loading-sm"></span></div>
+      </div>
+    </section>
+
+    <section id="section-host" class="card bg-base-100 shadow-xl" data-tab-panel hidden>
+      <div class="card-body">
+        <h2 class="card-title text-xl">Host &amp; sizing</h2>
+        <p class="text-sm text-base-content/70 mb-2">The worker host minute by minute, the configuration in force, and which configuration would have kept waits short.</p>
+        <div hx-get="{% url 'admin_host_sizing' %}" hx-trigger="intersect once" hx-swap="outerHTML"><span class="loading loading-spinner loading-sm"></span></div>
       </div>
     </section>
   </div>

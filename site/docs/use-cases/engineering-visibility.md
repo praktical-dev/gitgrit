@@ -41,7 +41,7 @@ Visibility, standards and enforcement live **in one place**. Nobody has to fill 
 
 ### Trends across the organization
 
-The [analytics dashboard](../features/analytics.md) shows the **trend across all repositories**, scores by area (quality, CI/CD, documentation, AI) and the standards that fail most often. You see drift early, and you can show progress.
+The [dashboard](../features/dashboard.md) shows the **trend across all repositories**, scores by area (quality, CI/CD, documentation, AI) and the standards that fail most often. You see drift early, and you can show progress.
 
 ### Visible to everyone, not only to you
 
