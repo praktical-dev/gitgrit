@@ -58,7 +58,7 @@ The standards and projects are the ones the report covers today. Projects added 
 - **Print / save PDF** gives the whole report, with the evidence open.
 - **Download JSON** gives the same content as data.
 
-Every report ends with a **fingerprint**, a SHA-256 of its content. Whoever gets the JSON can check that nobody changed it:
+Every report ends with a **fingerprint**, a SHA-256 of its content. To check a JSON file against a saved copy in GitGrit, compute the file's own and compare it with the fingerprint on that copy's page:
 
 ```bash
 jq -jcS 'del(.fingerprint)' report.json | shasum -a 256
