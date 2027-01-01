@@ -25,10 +25,10 @@ class Box:
 
 
 def _asks(*ids):
-    return Reply(tool_calls=[ToolCall(i, "read", {"path": "a.txt"}) for i in ids], usage=TokenUsage(2, 1))
+    return Reply(tool_calls=[ToolCall(i, "read", {"path": "a.txt"}) for i in ids], usage=TokenUsage(2, 1, cache_read=1))
 
 
-DONE = Reply("done", usage=TokenUsage(2, 1))
+DONE = Reply("done", usage=TokenUsage(2, 1, cache_read=1))
 
 
 class LLMAgentLoopTests(SimpleTestCase):
@@ -47,14 +47,16 @@ class LLMAgentLoopTests(SimpleTestCase):
             return self.agent.run(toolbox=self.box, system_prompt="s", instructions="i", response_model=Answer)
 
     def test_tools_run_and_their_results_go_back(self):
-        result = self.run_agent(_asks("c1"), DONE, Reply('{"name": "n"}', usage=TokenUsage(2, 1)))
+        result = self.run_agent(_asks("c1"), DONE, Reply('{"name": "n"}', usage=TokenUsage(2, 1, cache_read=1)))
         self.assertEqual(result.name, "n")
         self.assertEqual(
             self.calls[1]["messages"][-1],
             {"role": "tool", "tool_call_id": "c1", "name": "read", "content": "contents of a.txt"},
         )
         self.assertEqual(
-            self.agent.usage, {"prompt_tokens": 6, "completion_tokens": 3, "total_tokens": 9, "calls": 3}
+            self.agent.usage,
+            {"prompt_tokens": 6, "completion_tokens": 3, "total_tokens": 9,
+             "cache_read_tokens": 3, "cache_write_tokens": 0, "calls": 3},
         )
 
     def test_the_final_call_keeps_the_loop_tools_but_allows_none(self):
@@ -66,9 +68,12 @@ class LLMAgentLoopTests(SimpleTestCase):
         for call in loop:
             self.assertNotIn("allow_tools", call)
             self.assertNotIn("max_tokens", call)
+            self.assertTrue(call["cache"])
         for call in final:
             self.assertEqual(call["tools"], loop[0]["tools"])
             self.assertFalse(call["allow_tools"])
+            # Forbidding tools drops Claude's cache: a write would be wasted.
+            self.assertNotIn("cache", call)
 
     def test_it_ends_when_the_model_never_stops_calling_tools(self):
         with self.assertRaisesRegex(FinalAnswerError, "called a tool"):

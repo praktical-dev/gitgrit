@@ -11,6 +11,9 @@ class TokenUsage:
 
     input: int = 0
     output: int = 0
+    # Parts of ``input``, kept apart because they are priced apart.
+    cache_read: int = 0
+    cache_write: int = 0
 
     @property
     def total(self) -> int:

@@ -45,6 +45,12 @@ class BedrockConverse(WireFormat):
             }
         return body
 
+    def mark_for_cache(self, model: str, body: dict) -> None:
+        if "claude" not in model.lower():  # others may refuse the marker
+            return
+        last = body["messages"][-1]
+        body["messages"][-1] = {**last, "content": [*last["content"], {"cachePoint": {"type": "default"}}]}
+
     def reply(self, data: dict) -> Reply:
         stop = data.get("stopReason")
         content = ((data.get("output") or {}).get("message") or {}).get("content") or []
@@ -64,6 +70,8 @@ class BedrockConverse(WireFormat):
                 + (usage.get("cacheReadInputTokens") or 0)
                 + (usage.get("cacheWriteInputTokens") or 0),
                 usage.get("outputTokens") or 0,
+                cache_read=usage.get("cacheReadInputTokens") or 0,
+                cache_write=usage.get("cacheWriteInputTokens") or 0,
             ),
             cut_off=stop == "max_tokens",
             native={"role": "assistant", "content": content} if content else None,

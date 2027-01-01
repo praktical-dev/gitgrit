@@ -194,15 +194,21 @@ class _RoleRunner:
         self._usage["prompt_tokens"] += prompt
         self._usage["completion_tokens"] += completion
         self._usage["total_tokens"] += reply.usage.total
+        # Part of prompt_tokens, kept apart because they're priced apart.
+        self._usage["cache_read_tokens"] += reply.usage.cache_read
+        self._usage["cache_write_tokens"] += reply.usage.cache_write
         self._usage["calls"] += 1
         # Per model too: roles can use different models, priced apart.
         per_model = self._usage.setdefault("by_model", {}).setdefault(
             self._model,
             {"provider_id": self._provider_id, "model": self._model_name,
-             "prompt_tokens": 0, "completion_tokens": 0, "calls": 0},
+             "prompt_tokens": 0, "completion_tokens": 0, "calls": 0,
+             "cache_read_tokens": 0, "cache_write_tokens": 0},
         )
         per_model["prompt_tokens"] += prompt
         per_model["completion_tokens"] += completion
+        per_model["cache_read_tokens"] += reply.usage.cache_read
+        per_model["cache_write_tokens"] += reply.usage.cache_write
         per_model["calls"] += 1
         return reply
 
@@ -218,7 +224,7 @@ class _RoleRunner:
         tool_calls_made = 0
         capped = False
         for i in range(MAX_ITERATIONS):
-            reply = self._complete(messages, tools=tool_schemas)
+            reply = self._complete(messages, tools=tool_schemas, cache=True)
             if not reply.tool_calls:
                 self._emit(f"iteration {i + 1}: model finished gathering evidence")
                 break
@@ -270,7 +276,8 @@ class _RoleRunner:
         passed = getattr(verdict, "passed", None)
         self._emit(
             f"llm.{self._role_name}: verdict passed={passed} "
-            f"({self._usage['total_tokens']} tokens, {self._usage['calls']} calls)"
+            f"({self._usage['total_tokens']} tokens, {self._usage['calls']} calls, "
+            f"{self._usage['cache_read_tokens']} read from cache)"
         )
         return verdict
 
@@ -288,6 +295,8 @@ class LLM:
             "prompt_tokens": 0,
             "completion_tokens": 0,
             "total_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "calls": 0,
         }
 

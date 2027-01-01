@@ -52,11 +52,17 @@ class OpenAIChat(WireFormat):
                 reason=f"the model declined: {message.get('refusal') or 'content filter'}",
             )
         usage = data.get("usage") or {}
+        cached = usage.get("prompt_tokens_details") or {}
         echoed = {k: message[k] for k in _ECHOED if message.get(k)}
         return Reply(
             text=text,
             tool_calls=calls,
-            usage=TokenUsage(usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0),
+            usage=TokenUsage(
+                usage.get("prompt_tokens") or 0,
+                usage.get("completion_tokens") or 0,
+                cache_read=cached.get("cached_tokens") or 0,
+                cache_write=cached.get("cache_write_tokens") or 0,
+            ),
             cut_off=finish == "length",
             native={**echoed, "role": "assistant"} if text or calls else None,
         )

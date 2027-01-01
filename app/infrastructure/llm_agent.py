@@ -147,6 +147,9 @@ class LLMAgent:
             "prompt_tokens": 0,
             "completion_tokens": 0,
             "total_tokens": 0,
+            # Part of prompt_tokens, kept apart because they're priced apart.
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "calls": 0,
         }
 
@@ -159,6 +162,8 @@ class LLMAgent:
         self.usage["prompt_tokens"] += reply.usage.input
         self.usage["completion_tokens"] += reply.usage.output
         self.usage["total_tokens"] += reply.usage.total
+        self.usage["cache_read_tokens"] += reply.usage.cache_read
+        self.usage["cache_write_tokens"] += reply.usage.cache_write
         self.usage["calls"] += 1
         return reply
 
@@ -173,7 +178,7 @@ class LLMAgent:
         tool_calls_made = 0
         capped = False
         for i in range(MAX_ITERATIONS):
-            reply = self._complete(messages, tools=tool_schemas)
+            reply = self._complete(messages, tools=tool_schemas, cache=True)
             if not reply.tool_calls:
                 self._emit(f"iteration {i + 1}: model finished gathering evidence")
                 break

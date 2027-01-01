@@ -37,6 +37,10 @@ class VertexGenerate(WireFormat):
         del body["model"]  # it is in the URL
         return {"anthropic_version": "vertex-2023-10-16", **body}
 
+    def mark_for_cache(self, model: str, body: dict) -> None:
+        if self._is_claude(model):
+            self._anthropic.mark_for_cache(model, body)
+
     def reply(self, data: dict) -> Reply:
         # Only Anthropic's answers have a stop_reason.
         return (self._anthropic if "stop_reason" in data else self._gemini).reply(data)

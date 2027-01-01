@@ -2,7 +2,8 @@
 provider we support, over plain HTTPS with the standard library.
 
 It does only what GitGrit's agent loops need: a conversation, tools, a reply,
-token counts and clear errors. No streaming, images, embeddings or caching.
+prompt caching, token counts and clear errors. No streaming, images or
+embeddings.
 
 One copy, two users. The sandbox image ships it next to ``llm.py`` (imported as
 ``llm_client``); the app imports the same files as ``sandbox_image.llm_client``.

@@ -41,6 +41,11 @@ class AnthropicMessages(WireFormat):
             body["tool_choice"] = {"type": "auto" if allow_tools else "none"}
         return body
 
+    def mark_for_cache(self, model: str, body: dict) -> None:
+        last = body["messages"][-1]
+        *before, block = last["content"]
+        body["messages"][-1] = {**last, "content": [*before, {**block, "cache_control": {"type": "ephemeral"}}]}
+
     def reply(self, data: dict) -> Reply:
         if data.get("stop_reason") == "refusal":
             details = data.get("stop_details") or {}
@@ -58,6 +63,8 @@ class AnthropicMessages(WireFormat):
                 + (usage.get("cache_creation_input_tokens") or 0)
                 + (usage.get("cache_read_input_tokens") or 0),
                 usage.get("output_tokens") or 0,
+                cache_read=usage.get("cache_read_input_tokens") or 0,
+                cache_write=usage.get("cache_creation_input_tokens") or 0,
             ),
             cut_off=data.get("stop_reason") == "max_tokens",
             native={"role": "assistant", "content": content} if content else None,

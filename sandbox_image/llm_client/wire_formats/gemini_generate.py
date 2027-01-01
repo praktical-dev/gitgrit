@@ -54,6 +54,7 @@ class GeminiGenerate(WireFormat):
             usage=TokenUsage(
                 (usage.get("promptTokenCount") or 0) + (usage.get("toolUsePromptTokenCount") or 0),
                 (usage.get("candidatesTokenCount") or 0) + (usage.get("thoughtsTokenCount") or 0),
+                cache_read=usage.get("cachedContentTokenCount") or 0,
             ),
             cut_off=candidates[0].get("finishReason") == "MAX_TOKENS",
             # Whole parts: a function call's thoughtSignature must come back.

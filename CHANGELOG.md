@@ -8,6 +8,7 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 - AI providers are called by GitGrit's own small client instead of LiteLLM, which is gone along with the 30 or so packages it brought
+- AI runs on Claude read the conversation so far from the prompt cache, at a tenth of the input price or less, and every run records its cached tokens
 - New AI providers: xAI, DeepSeek, Groq, OpenRouter and any OpenAI-compatible endpoint
 - Google Vertex AI works: it signs in with a service account, whose key stays out of the sandbox
 

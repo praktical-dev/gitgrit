@@ -32,6 +32,10 @@ class WireFormat(ABC):
     @abstractmethod
     def reply(self, data: dict) -> Reply: ...
 
+    def mark_for_cache(self, model: str, body: dict) -> None:
+        """Ask the provider to cache ``body`` up to its end. Nothing to do for
+        most: OpenAI, Gemini and the like cache on their own."""
+
     def models_url(self) -> str:
         return self._base + self._provider.models_path
 

@@ -43,6 +43,7 @@ class LLMClient:
         tools: list[dict] | None = None,
         allow_tools: bool = True,
         max_tokens: int | None = None,
+        cache: bool = False,
         timeout: float = DEFAULT_TIMEOUT,
         retries: int = DEFAULT_RETRIES,
         on_retry: Callable[[str], None] | None = None,
@@ -52,10 +53,17 @@ class LLMClient:
         ``allow_tools=False`` keeps ``tools`` in the request but asks the model
         not to call one (a history with tool calls needs its tools).
 
+        ``cache=True`` says the next request repeats this one and adds to it, so
+        a provider that only caches what it is told to (Claude) should. Leave
+        it off a request whose ``allow_tools`` differs from the next one's:
+        that drops Claude's cache, and the write would be paid for nothing.
+
         Rate limits and outages are retried; ``on_retry`` hears about each.
         """
         url = self._format.completion_url(self._model)
         body = self._format.request(self._model, messages, tools or [], allow_tools, max_tokens)
+        if cache:
+            self._format.mark_for_cache(self._model, body)
         attempt = 0
         while True:
             try:

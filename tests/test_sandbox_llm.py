@@ -39,7 +39,7 @@ class Scripted:
     def __call__(self, messages, **kwargs):
         self.calls.append({**kwargs, "messages": list(messages)})
         if _is_final(kwargs):
-            return Reply(self._final, usage=TokenUsage(10, 5))
+            return Reply(self._final, usage=TokenUsage(10, 5, cache_read=7, cache_write=3))
         return self._loop(sum(1 for c in self.calls if not _is_final(c)))
 
 
@@ -116,6 +116,10 @@ class SandboxLLMTests(SimpleTestCase):
         # and the final call keeps the loop's tools: Anthropic refuses its own
         # signed thinking when that list changes
         assert final["tools"] == scripted.calls[0]["tools"]
+        # the loop's calls are cached; the final one would be a wasted write
+        assert [bool(c.get("cache")) for c in scripted.calls] == [True, True, False]
+        for counted in (obj.usage, per_model):
+            assert (counted["cache_read_tokens"], counted["cache_write_tokens"]) == (7, 3)
 
     def test_unconfigured_role_raises(self):
         with self.assertRaises(llm_mod.LLMRoleNotConfigured):
