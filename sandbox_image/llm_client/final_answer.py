@@ -87,11 +87,28 @@ class FinalAnswer:
 
     @property
     def _object(self) -> str:
-        schema = json.dumps(self._model.model_json_schema(), separators=(",", ":"))
+        schema = self._model.model_json_schema()
+        # Named apart from the schema: with a long optional list in it, models
+        # fill the list and forget these (staging, 2027-01-01, Haiku 4.5).
+        required = ", ".join(schema.get("required", []))
+        always = f" Always include: {required}." if required else ""
         return (
             "Reply with ONLY one JSON object that matches this JSON Schema, no prose and "
-            f"no code fence. Fill every field you have evidence for.\nJSON Schema: {schema}"
+            f"no code fence. Fill every field you have evidence for.{always}\n"
+            f"JSON Schema: {json.dumps(self._without_titles(schema), separators=(',', ':'))}"
         )
+
+    @classmethod
+    def _without_titles(cls, schema):
+        """The schema without the titles Pydantic adds: they repeat the field
+        names, and every turn sends them again."""
+        if isinstance(schema, list):
+            return [cls._without_titles(s) for s in schema]
+        if not isinstance(schema, dict):
+            return schema
+        return {
+            k: cls._without_titles(v) for k, v in schema.items() if not (k == "title" and isinstance(v, str))
+        }
 
     def _parse(self, reply: Reply):
         if reply.tool_calls:

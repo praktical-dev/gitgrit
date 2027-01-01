@@ -48,6 +48,16 @@ class FinalAnswerTests(SimpleTestCase):
                 self.assertFalse(repair["allow_tools"])
                 self.assertTrue(repair["insist"])
 
+    def test_the_format_names_the_required_fields_and_skips_titles(self):
+        class Titled(BaseModel):
+            title: str
+            notes: list[str] = []
+
+        text = FinalAnswer(Titled).format
+        self.assertIn("Always include: title.", text)
+        self.assertIn('"properties":{"title":{"type":"string"}', text)  # a field of that name stays
+        self.assertNotIn('"title":"', text)
+
     def test_an_answer_given_unasked_is_read(self):
         final = FinalAnswer(Answer)
         self.assertEqual(final.read(Reply('{"name": "a"}')).name, "a")
