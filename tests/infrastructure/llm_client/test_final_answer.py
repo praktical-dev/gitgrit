@@ -24,6 +24,7 @@ class FinalAnswerTests(SimpleTestCase):
         self.assertEqual(self.ask(Reply('{"name": "api", "kind": "service"}')), Answer(name="api", kind="service"))
         [call] = self.calls
         self.assertEqual((call["tools"], call["allow_tools"], call["max_tokens"]), (["a tool"], False, 16000))
+        self.assertFalse(call["insist"])
         self.assertIn('"name"', call["messages"][-1]["content"])
 
     def test_a_fence_or_prose_around_the_json_is_fine(self):
@@ -45,6 +46,13 @@ class FinalAnswerTests(SimpleTestCase):
                 self.assertEqual([m["role"] for m in repair["messages"][1:]], ["assistant", "user"])
                 self.assertEqual(repair["tools"], first["tools"])
                 self.assertFalse(repair["allow_tools"])
+                self.assertTrue(repair["insist"])
+
+    def test_an_answer_given_unasked_is_read(self):
+        final = FinalAnswer(Answer)
+        self.assertEqual(final.read(Reply('{"name": "a"}')).name, "a")
+        for reply in (Reply("I have seen enough."), Reply('{"name": "a"}', cut_off=True), Reply('{"kind": "x"}')):
+            self.assertIsNone(final.read(reply))
 
     def test_two_bad_answers_end_it(self):
         with self.assertRaisesRegex(FinalAnswerError, "after 2 attempts.*no JSON"):

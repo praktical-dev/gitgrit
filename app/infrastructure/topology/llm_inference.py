@@ -63,8 +63,7 @@ _DISCOVERY_PROMPT = (
     "a short name (usually the directory name or the manifest's package name), "
     "a kind (service | frontend | library | job | infra | other), a one-line "
     "description, and the languages/frameworks you can see in its manifest. "
-    "Return at most 25 units. When you have enough evidence, stop calling "
-    "tools and return the structured result."
+    "Return at most 25 units."
 )
 
 
@@ -131,9 +130,7 @@ _DEPENDENCY_PROMPT = (
     "conservative — omit if there's no clear signal.\n"
     "Note a third party can be BOTH (e.g. you call Stripe's API = provider, and "
     "Stripe calls your webhook = consumer). Do not include this project "
-    "itself, its repository, or other workspace projects as external. When "
-    "you have enough evidence, stop calling tools and return the structured "
-    "result."
+    "itself, its repository, or other workspace projects as external."
 )
 
 

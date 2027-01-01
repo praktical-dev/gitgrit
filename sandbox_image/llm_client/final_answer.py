@@ -16,7 +16,8 @@ class FinalAnswerError(RuntimeError):
 
 
 class FinalAnswer:
-    """Ends an agent loop: asks for the answer as JSON and validates it.
+    """An agent loop's answer: its format, for the start of the conversation,
+    and a question at the end when the model did not give one by itself.
 
     The answer is asked for as plain text with the schema in the prompt, not
     through a provider's JSON mode. Gemini's Lite models degrade badly under
@@ -40,10 +41,19 @@ class FinalAnswer:
         """Returns a valid ``response_model``. ``complete`` has the signature
         of ``LLMClient.complete``. A reply that calls a tool, is cut off or
         does not validate gets one repair turn quoting the problem."""
-        messages.append({"role": "user", "content": self._prompt()})
+        messages.append(
+            {
+                "role": "user",
+                "content": f"Provide your final answer now. Do not call a tool. {self._object}",
+            }
+        )
         problem = ""
         for attempt in range(1, ATTEMPTS + 1):
-            reply = complete(messages, tools=tools, allow_tools=False, max_tokens=MAX_TOKENS)
+            # A model that called a tool all the same is stopped from it the
+            # second time, whatever that costs (``insist``).
+            reply = complete(
+                messages, tools=tools, allow_tools=False, insist=attempt > 1, max_tokens=MAX_TOKENS
+            )
             try:
                 return self._parse(reply)
             except ValueError as exc:  # includes pydantic.ValidationError
@@ -63,13 +73,24 @@ class FinalAnswer:
                 )
         raise FinalAnswerError(f"no valid final answer after {ATTEMPTS} attempts: {problem}")
 
-    def _prompt(self) -> str:
+    @property
+    def format(self) -> str:
+        """Tells the model, before it starts, how its answer must look."""
+        return f"When you have enough evidence, stop calling tools and give your final answer. {self._object}"
+
+    def read(self, reply: Reply):
+        """The answer in a reply, None when it holds no valid one."""
+        try:
+            return self._parse(reply)
+        except ValueError:
+            return None
+
+    @property
+    def _object(self) -> str:
         schema = json.dumps(self._model.model_json_schema(), separators=(",", ":"))
         return (
-            "Provide your final answer now. Reply with ONLY one JSON object that "
-            "matches this JSON Schema — no prose, no code fence, no tool calls. "
-            "Fill every field you have evidence for.\n"
-            f"JSON Schema: {schema}"
+            "Reply with ONLY one JSON object that matches this JSON Schema, no prose and "
+            f"no code fence. Fill every field you have evidence for.\nJSON Schema: {schema}"
         )
 
     def _parse(self, reply: Reply):

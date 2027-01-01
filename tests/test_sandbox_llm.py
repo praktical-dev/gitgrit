@@ -89,7 +89,12 @@ class SandboxLLMTests(SimpleTestCase):
         assert path_param["properties"]["path"]["description"]  # from Annotated
         assert path_param["required"] == ["path"]
         # Dispatch actually calls through to the project.
-        assert isinstance(dispatch["list_files"](), list)
+        everything = dispatch["list_files"]()
+        assert isinstance(everything, list)
+        directory = next(f for f in everything if "/" in f).split("/")[0]
+        under = dispatch["list_files"](path=f"./{directory}/")
+        assert under == [f for f in everything if f.startswith(directory + "/")]
+        assert dispatch["list_repository_files"](path="/") == everything
 
 
     def evaluate(self, obj, scripted, instructions="check docs"):
@@ -116,8 +121,6 @@ class SandboxLLMTests(SimpleTestCase):
         # and the final call keeps the loop's tools: Anthropic refuses its own
         # signed thinking when that list changes
         assert final["tools"] == scripted.calls[0]["tools"]
-        # the loop's calls are cached; the final one would be a wasted write
-        assert [bool(c.get("cache")) for c in scripted.calls] == [True, True, False]
         for counted in (obj.usage, per_model):
             assert (counted["cache_read_tokens"], counted["cache_write_tokens"]) == (7, 3)
 

@@ -37,6 +37,9 @@ class VertexGenerate(WireFormat):
         del body["model"]  # it is in the URL
         return {"anthropic_version": "vertex-2023-10-16", **body}
 
+    def forbidding_tools_loses_cache(self, model: str) -> bool:
+        return self._is_claude(model)
+
     def mark_for_cache(self, model: str, body: dict) -> None:
         if self._is_claude(model):
             self._anthropic.mark_for_cache(model, body)

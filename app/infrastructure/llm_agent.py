@@ -4,8 +4,8 @@ Generalised from the in-sandbox standard loop (``sandbox_image/llm.py``): the
 model is given tool schemas, decides for itself what to inspect, we execute the
 tools and feed results back until it returns a structured (Pydantic) result.
 
-The model is called, and the final answer asked for, through the client both
-loops share (``sandbox_image/llm_client``).
+The loop itself (``ToolLoop``) and the client that calls the model are the ones
+standards use, in ``sandbox_image/llm_client``.
 
 Unlike the standard loop this runs in-process (e.g. in the background worker), so
 the caller passes a plain object whose ``@tool``-marked methods back the tools.
@@ -16,16 +16,14 @@ code.
 from __future__ import annotations
 
 import inspect
-import json
 
-from sandbox_image.llm_client import FinalAnswer, LLMClient
+from sandbox_image.llm_client import LLMClient, ToolLoop
 
 # Hard guardrails — a confused model must not loop forever or run up a bill.
 # Every call re-sends the whole conversation, so capping tool calls / result
 # size is what keeps cumulative input tokens under provider rate limits.
 MAX_ITERATIONS = 12  # model round-trips per run()
 MAX_TOOL_CALLS = 25  # total tool executions per run()
-_CAP_NOTICE = f"Tool-call limit ({MAX_TOOL_CALLS}) reached; this call was not executed. Answer with what you have."
 MAX_TOOL_RESULT_CHARS = 8000  # cap each tool result fed back to the model
 
 
@@ -112,27 +110,6 @@ def make_tools(toolbox):
     return schemas, dispatch
 
 
-def _summarize(value):
-    if value is None:
-        return "null"
-    if isinstance(value, str):
-        return f"{len(value)} chars"
-    if isinstance(value, (list, tuple)):
-        return f"{len(value)} items"
-    if isinstance(value, dict):
-        return f"{len(value)} keys"
-    return type(value).__name__
-
-
-def _truncate_for_model(value, limit=MAX_TOOL_RESULT_CHARS):
-    if isinstance(value, (list, tuple)):
-        # A list is re-sent on every later turn; cap it like any other result.
-        value = "\n".join(str(v) for v in value)
-    if isinstance(value, str) and len(value) > limit:
-        return value[:limit] + f"\n…[truncated {len(value) - limit} chars]"
-    return value
-
-
 class LLMAgent:
     """Runs the agentic loop for one model, with a caller-supplied toolbox.
 
@@ -170,62 +147,13 @@ class LLMAgent:
     def run(self, *, toolbox, system_prompt, instructions, response_model):
         """Drive the loop, then return a validated ``response_model`` instance."""
         tool_schemas, dispatch = make_tools(toolbox)
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": instructions},
-        ]
-
-        tool_calls_made = 0
-        capped = False
-        for i in range(MAX_ITERATIONS):
-            reply = self._complete(messages, tools=tool_schemas, cache=True)
-            if not reply.tool_calls:
-                self._emit(f"iteration {i + 1}: model finished gathering evidence")
-                break
-
-            messages.append(reply.as_message())
-
-            for call in reply.tool_calls:
-                if tool_calls_made >= MAX_TOOL_CALLS:
-                    # Still answer the call: a tool_use left without a
-                    # tool_result makes Anthropic reject the next request
-                    # (400 "tool_use ids were found without tool_result
-                    # blocks"); seen on staging 2026-10-15 with Haiku 5.5.
-                    if not capped:
-                        self._emit(f"reached tool-call cap ({MAX_TOOL_CALLS}); stopping")
-                        capped = True
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": call.id,
-                            "name": call.name,
-                            "content": _CAP_NOTICE,
-                        }
-                    )
-                    continue
-                tool_calls_made += 1
-                fn = dispatch.get(call.name)
-                try:
-                    result = fn(**call.arguments) if fn else f"Unknown tool: {call.name}"
-                except Exception as exc:  # tool errors are fed back, not fatal
-                    result = f"Tool error: {exc}"
-                arg_str = ", ".join(f"{k}={v!r}" for k, v in call.arguments.items())
-                self._emit(f"tool: {call.name}({arg_str}) → {_summarize(result)}")
-                payload = _truncate_for_model(result)
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call.id,
-                        "name": call.name,
-                        # Text goes back verbatim: JSON-encoding a YAML/TOML file
-                        # turns every newline into "\\n", which weak models misread.
-                        "content": payload if isinstance(payload, str) else json.dumps(payload),
-                    }
-                )
-
-            if tool_calls_made >= MAX_TOOL_CALLS:
-                break
-
-        return FinalAnswer(response_model).ask(
-            self._complete, messages, tool_schemas, on_rejected=self._emit
-        )
+        return ToolLoop(
+            self._complete,
+            tool_schemas,
+            dispatch,
+            max_turns=MAX_ITERATIONS,
+            max_calls=MAX_TOOL_CALLS,
+            max_result_chars=MAX_TOOL_RESULT_CHARS,
+            log=self._emit,
+            warn=self._emit,
+        ).run(system_prompt, instructions, response_model)

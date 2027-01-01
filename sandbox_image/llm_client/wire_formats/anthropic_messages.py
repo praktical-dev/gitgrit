@@ -7,6 +7,7 @@ from ..tool_call import ToolCall
 from .wire_format import WireFormat
 
 DEFAULT_MAX_TOKENS = 16000  # the API requires a limit
+_CACHE = {"cache_control": {"type": "ephemeral"}}
 
 
 class AnthropicMessages(WireFormat):
@@ -41,10 +42,15 @@ class AnthropicMessages(WireFormat):
             body["tool_choice"] = {"type": "auto" if allow_tools else "none"}
         return body
 
+    def forbidding_tools_loses_cache(self, model: str) -> bool:
+        return True  # a changed tool_choice does
+
     def mark_for_cache(self, model: str, body: dict) -> None:
+        if "system" in body:
+            body["system"] = [{"type": "text", "text": body["system"], **_CACHE}]
         last = body["messages"][-1]
         *before, block = last["content"]
-        body["messages"][-1] = {**last, "content": [*before, {**block, "cache_control": {"type": "ephemeral"}}]}
+        body["messages"][-1] = {**last, "content": [*before, {**block, **_CACHE}]}
 
     def reply(self, data: dict) -> Reply:
         if data.get("stop_reason") == "refusal":

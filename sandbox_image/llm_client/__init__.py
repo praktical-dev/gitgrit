@@ -1,7 +1,8 @@
 """GitGrit's own LLM client: one call, ``LLMClient.complete``, to every AI
-provider we support, over plain HTTPS with the standard library.
+provider we support, over plain HTTPS with the standard library. And the agent
+loop on top of it, ``ToolLoop``.
 
-It does only what GitGrit's agent loops need: a conversation, tools, a reply,
+It does only what that loop needs: a conversation, tools, a reply,
 prompt caching, token counts and clear errors. No streaming, images or
 embeddings.
 
@@ -22,6 +23,8 @@ from .providers import PROVIDERS
 from .reply import Reply
 from .token_usage import TokenUsage
 from .tool_call import ToolCall
+from .tool_loop import ToolLoop
+from .tool_result import ToolResult
 
 __all__ = [
     "PROVIDERS",
@@ -33,4 +36,6 @@ __all__ = [
     "Reply",
     "TokenUsage",
     "ToolCall",
+    "ToolLoop",
+    "ToolResult",
 ]

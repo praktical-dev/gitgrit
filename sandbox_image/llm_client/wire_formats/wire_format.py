@@ -32,8 +32,12 @@ class WireFormat(ABC):
     @abstractmethod
     def reply(self, data: dict) -> Reply: ...
 
+    def forbidding_tools_loses_cache(self, model: str) -> bool:
+        return False
+
     def mark_for_cache(self, model: str, body: dict) -> None:
-        """Ask the provider to cache ``body`` up to its end. Nothing to do for
+        """Ask the provider to cache ``body`` up to its end, and up to the end
+        of its system prompt, which other conversations share. Nothing to do for
         most: OpenAI, Gemini and the like cache on their own."""
 
     def models_url(self) -> str:

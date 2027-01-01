@@ -32,7 +32,7 @@ class AnthropicMessagesTests(SimpleTestCase):
         self.assertEqual(opening["path"], "/v1/messages")
         self.assertEqual(opening["headers"]["x-api-key"], "k")
         self.assertEqual(opening["headers"]["anthropic-version"], "2023-06-01")
-        self.assertEqual(opening["body"]["system"], "Be brief.")
+        self.assertEqual(opening["body"]["system"][0]["text"], "Be brief.")
         self.assertEqual(opening["body"]["max_tokens"], 16000)
         self.assertEqual(opening["body"]["tools"][1]["input_schema"]["required"], ["path"])
         # The signature covers the tools: the same list, with no call allowed.

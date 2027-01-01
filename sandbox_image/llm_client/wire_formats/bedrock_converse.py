@@ -8,6 +8,7 @@ from ..token_usage import TokenUsage
 from ..tool_call import ToolCall
 from .wire_format import EMPTY, WireFormat
 
+_CACHE_POINT = {"cachePoint": {"type": "default"}}
 _DECLINED = frozenset({"guardrail_intervened", "content_filtered"})
 
 
@@ -48,8 +49,10 @@ class BedrockConverse(WireFormat):
     def mark_for_cache(self, model: str, body: dict) -> None:
         if "claude" not in model.lower():  # others may refuse the marker
             return
+        if "system" in body:
+            body["system"].append(_CACHE_POINT)
         last = body["messages"][-1]
-        body["messages"][-1] = {**last, "content": [*last["content"], {"cachePoint": {"type": "default"}}]}
+        body["messages"][-1] = {**last, "content": [*last["content"], _CACHE_POINT]}
 
     def reply(self, data: dict) -> Reply:
         stop = data.get("stopReason")

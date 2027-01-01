@@ -17,9 +17,8 @@ a standard fails.
 from __future__ import annotations
 
 import inspect
-import json
 
-from llm_client import FinalAnswer, LLMClient
+from llm_client import LLMClient, ToolLoop
 from pydantic import BaseModel
 
 # Hard guardrails. A confused model must not loop forever or run up a bill.
@@ -28,16 +27,15 @@ from pydantic import BaseModel
 # so reading fewer/smaller files is what keeps us under provider rate limits.
 MAX_ITERATIONS = 12  # model round-trips per evaluate()
 MAX_TOOL_CALLS = 20  # total tool executions per evaluate()
-_CAP_NOTICE = f"Tool-call limit ({MAX_TOOL_CALLS}) reached; this call was not executed. Answer with what you have."
 MAX_TOOL_RESULT_CHARS = 6000  # cap each tool result fed back to the model
+MAX_LIST_CHARS = 12000  # a file list may be longer: about 300 paths
 
 _SYSTEM_PROMPT = (
     "You are evaluating a software repository against an engineering standard. "
     "Use the provided tools to inspect the repository yourself: list files, read "
     "the ones that matter, and gather enough concrete evidence to make a fair "
     "judgment. Do not assume — verify by reading. Read large or minified files "
-    "in pages with read_file_lines. When you have enough evidence, "
-    "stop calling tools and return your final structured verdict."
+    "in pages with read_file_lines."
 )
 
 
@@ -137,31 +135,6 @@ def make_project_tools(project):
     return schemas, dispatch
 
 
-def _summarize(value):
-    """Short, log-friendly description of a tool result (never the full payload)."""
-    if value is None:
-        return "null"
-    if isinstance(value, str):
-        return f"{len(value)} chars"
-    if isinstance(value, (list, tuple)):
-        return f"{len(value)} items"
-    if isinstance(value, dict):
-        return f"{len(value)} keys"
-    return type(value).__name__
-
-
-def _truncate_for_model(value, limit=MAX_TOOL_RESULT_CHARS):
-    """Cap a tool result before sending it to the model. Large file contents
-    would otherwise accumulate in the conversation and blow provider rate
-    limits, since every call re-sends the whole history."""
-    if isinstance(value, str) and len(value) > limit:
-        return value[:limit] + (
-            f"\n…[truncated {len(value) - limit} chars; read the rest in pages "
-            "with read_file_lines]"
-        )
-    return value
-
-
 class _RoleRunner:
     """Runs the agentic loop for one role. Accumulates token usage into the
     shared ``usage`` dict owned by the parent ``LLM`` so the entrypoint can
@@ -216,63 +189,18 @@ class _RoleRunner:
         """Run the loop, then return a validated ``response_model`` instance."""
         self._emit(f"llm.{self._role_name}: starting evaluation with {self._model}")
         tool_schemas, dispatch = make_project_tools(self._project)
-        messages = [
-            {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user", "content": instructions},
-        ]
-
-        tool_calls_made = 0
-        capped = False
-        for i in range(MAX_ITERATIONS):
-            reply = self._complete(messages, tools=tool_schemas, cache=True)
-            if not reply.tool_calls:
-                self._emit(f"iteration {i + 1}: model finished gathering evidence")
-                break
-
-            # Record the assistant turn that requested the tools.
-            messages.append(reply.as_message())
-
-            for call in reply.tool_calls:
-                if tool_calls_made >= MAX_TOOL_CALLS:
-                    # Still answer the call: a tool_use left without a
-                    # tool_result makes Anthropic reject the next request
-                    # (400 "tool_use ids were found without tool_result
-                    # blocks"); seen on staging 2026-10-15 with Haiku 5.5.
-                    if not capped:
-                        self._emit(f"reached tool-call cap ({MAX_TOOL_CALLS}); stopping")
-                        capped = True
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": call.id,
-                            "name": call.name,
-                            "content": json.dumps(_CAP_NOTICE),
-                        }
-                    )
-                    continue
-                tool_calls_made += 1
-                fn = dispatch.get(call.name)
-                try:
-                    result = fn(**call.arguments) if fn else f"Unknown tool: {call.name}"
-                except Exception as exc:  # tool errors are fed back, not fatal
-                    result = f"Tool error: {exc}"
-                arg_str = ", ".join(f"{k}={v!r}" for k, v in call.arguments.items())
-                self._emit(f"tool: {call.name}({arg_str}) → {_summarize(result)}")
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call.id,
-                        "name": call.name,
-                        "content": json.dumps(_truncate_for_model(result)),
-                    }
-                )
-
-            if tool_calls_made >= MAX_TOOL_CALLS:
-                break
-
-        verdict = FinalAnswer(response_model).ask(
-            self._complete, messages, tool_schemas, on_rejected=self._warn
-        )
+        verdict = ToolLoop(
+            self._complete,
+            tool_schemas,
+            dispatch,
+            max_turns=MAX_ITERATIONS,
+            max_calls=MAX_TOOL_CALLS,
+            max_result_chars=MAX_TOOL_RESULT_CHARS,
+            max_list_chars=MAX_LIST_CHARS,
+            cut_hint="read the rest in pages with read_file_lines",
+            log=self._emit,
+            warn=self._warn,
+        ).run(_SYSTEM_PROMPT, instructions, response_model)
         passed = getattr(verdict, "passed", None)
         self._emit(
             f"llm.{self._role_name}: verdict passed={passed} "

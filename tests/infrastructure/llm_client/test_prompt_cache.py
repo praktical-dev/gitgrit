@@ -1,4 +1,4 @@
-"""Which requests ask the provider to cache, and how cached tokens are read."""
+"""What is marked for a provider's cache, and how cached tokens are read."""
 from django.test import SimpleTestCase
 
 from sandbox_image.llm_client import LLMClient
@@ -24,30 +24,45 @@ HISTORY = [
 ]
 
 
+MARK = {"type": "ephemeral"}
+
+
 class PromptCacheTests(SimpleTestCase):
     def send(self, model, answer, **kwargs):
-        with FakeProvider(answer, answer) as provider:
+        with FakeProvider(answer) as provider:
             client = LLMClient(model, api_key="k", base_url=provider.url)
             self.usage = client.complete(HISTORY, tools=TOOLS, **kwargs).usage
-            marked = provider.last["body"]
-            client.complete(HISTORY, tools=TOOLS)
-        return marked, provider.last["body"]
+        return provider.last["body"]
 
-    def test_claude_gets_one_marker_on_the_last_block(self):
+    def test_claude_gets_a_marker_after_the_system_prompt_and_at_the_end(self):
         for model in ("anthropic/claude-x", "vertex_ai/claude-x"):
             with self.subTest(model):
-                marked, plain = self.send(model, CLAUDE, cache=True)
-                self.assertEqual(
-                    marked["messages"][-1]["content"][-1].pop("cache_control"), {"type": "ephemeral"}
-                )
-                self.assertEqual(marked, plain)
+                body = self.send(model, CLAUDE)
+                self.assertEqual(body["system"], [{"type": "text", "text": "Be brief.", "cache_control": MARK}])
+                self.assertEqual(body["messages"][-1]["content"][-1]["cache_control"], MARK)
+                self.assertEqual(str(body).count("cache_control"), 2)
                 self.assertEqual((self.usage.input, self.usage.cache_read, self.usage.cache_write), (1110, 900, 200))
 
-    def test_claude_on_bedrock_gets_a_cache_point(self):
-        marked, plain = self.send("bedrock/us.anthropic.claude-x", BEDROCK, cache=True)
-        self.assertEqual(marked["messages"][-1]["content"].pop(), {"cachePoint": {"type": "default"}})
-        self.assertEqual(marked, plain)
+    def test_claude_on_bedrock_gets_cache_points(self):
+        body = self.send("bedrock/us.anthropic.claude-x", BEDROCK)
+        point = {"cachePoint": {"type": "default"}}
+        self.assertEqual(body["system"], [{"text": "Be brief."}, point])
+        self.assertEqual(body["messages"][-1]["content"][-1], point)
         self.assertEqual((self.usage.input, self.usage.cache_read, self.usage.cache_write), (11, 3, 1))
+
+    def test_asking_claude_for_the_answer_keeps_the_cache(self):
+        """A changed tool_choice loses it, so the messages say not to call a
+        tool, until the model does so all the same."""
+        body = self.send("anthropic/claude-x", CLAUDE, allow_tools=False, insist=False)
+        self.assertEqual(body["tool_choice"], {"type": "auto"})
+        self.assertIn("cache_control", str(body))
+
+        body = self.send("anthropic/claude-x", CLAUDE, allow_tools=False)
+        self.assertEqual(body["tool_choice"], {"type": "none"})
+        self.assertNotIn("cache_control", str(body))  # nothing would read it
+
+        body = self.send("openai/gpt-x", OPENAI, allow_tools=False, insist=False)
+        self.assertEqual(body["tool_choice"], "none")
 
     def test_everyone_else_caches_on_their_own(self):
         for model, answer, read in (
@@ -58,6 +73,5 @@ class PromptCacheTests(SimpleTestCase):
             ("ollama/qwen", test_openai_chat.answer("ok"), 0),
         ):
             with self.subTest(model):
-                marked, plain = self.send(model, answer, cache=True)
-                self.assertEqual(marked, plain)
+                self.assertNotIn("cache", str(self.send(model, answer)).lower())
                 self.assertEqual(self.usage.cache_read, read)

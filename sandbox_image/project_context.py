@@ -30,6 +30,14 @@ def break_long_lines(text: str, width: int = LINE_WIDTH) -> list[str]:
     return out
 
 
+def files_under(path: str, files: list[str]) -> list[str]:
+    """The files in a directory; all of them for "", "." or "/"."""
+    directory = path.strip().removeprefix("./").strip("/")
+    if directory in ("", "."):
+        return files
+    return [f for f in files if f.startswith(directory + "/")]
+
+
 def tool(method):
     """Mark a ProjectContext method as an LLM tool.
 
@@ -96,9 +104,11 @@ class ProjectContext:
         }
 
     @tool
-    def list_files(self) -> list[str]:
+    def list_files(
+        self, path: Annotated[str, "Only the files in this directory. Empty for all."] = ""
+    ) -> list[str]:
         """List every file path in the project (relative to the project root)."""
-        return self._provider.list_files()
+        return files_under(path, self._provider.list_files())
 
     @tool
     def get_repository_file_content(
@@ -108,9 +118,11 @@ class ProjectContext:
         return self._repository.get_file_content(path)
 
     @tool
-    def list_repository_files(self) -> list[str]:
+    def list_repository_files(
+        self, path: Annotated[str, "Only the files in this directory. Empty for all."] = ""
+    ) -> list[str]:
         """List every file path in the whole repository (relative to the repository root). Same as list_files unless the project lives inside a monorepo."""
-        return self._repository.list_files()
+        return files_under(path, self._repository.list_files())
 
     @tool
     def get_languages(self) -> dict[str, float]:
