@@ -1,4 +1,5 @@
 import json
+from functools import cached_property
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -22,6 +23,7 @@ from app.domain.models import (
 from app.domain.standard_validator import validate_standard_code
 from app.infrastructure.sandbox.runner import SandboxRunner
 from app.presentation.smart_table import StandardRow
+from app.presentation.standard_example import StandardExample
 
 EVENT_CHOICES = ["push", "pull_request", "tag"]
 LANGUAGE_CHOICES = [
@@ -66,12 +68,23 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
             return redirect("dashboard")
         return super().dispatch(request, *args, **kwargs)
 
+    @cached_property
+    def example(self) -> StandardExample | None:
+        """The example the page opens with (``?example=``), if any."""
+        return StandardExample.named(self.request.GET.get("example", ""))
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        if self.example and self.request.method == "GET":
+            kwargs["instance"] = self.example.as_standard()
+        return kwargs
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["event_choices"] = EVENT_CHOICES
         context["language_choices"] = LANGUAGE_CHOICES
         context["tenant_labels"] = StandardLabel.objects.filter(tenant=self.request.tenant)
-        context["selected_events"] = []
+        context["selected_events"] = self.example.events if self.example else []
         context["selected_languages"] = []
         context["selected_label_ids"] = []
         context["ref_pattern"] = ""

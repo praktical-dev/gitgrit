@@ -18,7 +18,7 @@
   <div class="navbar-start">
     {% if user.is_authenticated and current_tenant %}
       <div class="dropdown">
-        <div tabindex="0" role="button" class="btn btn-ghost px-2 sm:px-4 lg:hidden" aria-label="Menu">
+        <div tabindex="0" role="button" class="btn btn-ghost px-2 sm:px-4 lg:hidden" aria-label="Menu" data-tour="menu">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16" /></svg>
         </div>
         <ul tabindex="0" class="dropdown-content menu menu-sm p-2 shadow bg-base-100 rounded-box w-52 z-[1]">
@@ -38,7 +38,7 @@
   <div class="navbar-center hidden lg:flex">
     {# Workspace pages only: without a workspace every one of them redirects. #}
     {% if user.is_authenticated and current_tenant %}
-      <ul class="menu menu-horizontal px-1">
+      <ul class="menu menu-horizontal px-1" data-tour="menu">
         <li><a href="{{ url_dashboard }}" class="{% if request.path == url_dashboard %}text-primary font-semibold{% endif %}">Dashboard</a></li>
         <li><a href="{{ url_projects }}" class="{% if request.path == url_projects %}text-primary font-semibold{% endif %}">Projects</a></li>
         <li><a href="{{ url_stacks }}" class="{% if request.path == url_stacks %}text-primary font-semibold{% endif %}">Stacks</a></li>
@@ -90,7 +90,7 @@
       {% endif %}
 
       <div class="dropdown dropdown-end">
-        <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar">
+        <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar" aria-label="Your profile" data-tour="profile-menu">
           <div class="w-8 rounded-full">
             {% if user.avatar_url %}
               <img alt="Avatar" src="{{ user.avatar_url }}" />
@@ -104,6 +104,15 @@
         <ul tabindex="0" class="dropdown-content menu p-2 shadow bg-base-100 rounded-box w-52 z-[1]">
           <li class="menu-title"><span>{{ user.email }}</span></li>
           <li><a href="{% url 'profile' %}">Profile</a></li>
+          {% if current_tenant %}<li><a href="{% url 'connect_agent' %}">Connect your agent</a></li>{% endif %}
+          {% if request.membership %}
+          <li>
+            <form method="post" action="{% url 'take_tour' %}" class="p-0">
+              {% csrf_token %}
+              <button type="submit" class="w-full text-left px-3 py-1.5 cursor-pointer">Take the tour</button>
+            </form>
+          </li>
+          {% endif %}
           {% if user.is_superuser %}
           <li>
             <a href="{% url 'admin_dashboard' %}" class="justify-between">

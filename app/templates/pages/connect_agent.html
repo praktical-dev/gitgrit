@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Connect your agent — GitGrit{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto flex flex-col gap-6">
+  <div>
+    <h1 class="text-3xl font-bold">Connect your agent</h1>
+    <p class="mt-2 opacity-70">Claude Code, Cursor, Codex or any agent that can run commands can use GitGrit: see what failed and why, fix it, and check again. It works through the <code>gitgrit</code> command line, signed in as you.</p>
+  </div>
+
+  <div class="card bg-base-100 shadow-xl" data-tour="agent-steps">
+    <ol class="card-body gap-6">
+      <li>
+        <h2 class="font-semibold">1. Install the command line</h2>
+        {% if airgapped %}
+        <p class="text-sm opacity-70 mt-1">This instance has no internet access, so ask the person who runs it for the <code>gitgrit</code> program.</p>
+        {% else %}
+        {% include "partials/copy_block.html" with id="agent-install" text="curl -fsSL https://gitgrit.dev/install.sh | sh" %}
+        <p class="text-sm opacity-70 mt-2">For macOS and Linux. On Windows, download it from the <a class="link" href="{{ github_repo_url }}/releases" target="_blank" rel="noopener">releases page</a>.</p>
+        {% endif %}
+      </li>
+      <li>
+        <h2 class="font-semibold flex flex-wrap items-center gap-2">2. Sign in {% if signed_in %}<span class="badge badge-success badge-sm" data-agent-connected>Signed in</span>{% endif %}</h2>
+        {% if other_host %}
+        {% include "partials/copy_block.html" with id="agent-login" text="gitgrit auth login --host "|add:other_host %}
+        {% else %}
+        {% include "partials/copy_block.html" with id="agent-login" text="gitgrit auth login" %}
+        {% endif %}
+        <p class="text-sm opacity-70 mt-2">Run it yourself: it opens your browser. After that, the agent can see and do what you can.</p>
+      </li>
+      <li>
+        <h2 class="font-semibold">3. Tell your agent when to use it</h2>
+        <p class="text-sm opacity-70 mt-1">Add this to the <code>AGENTS.md</code> or <code>CLAUDE.md</code> in your repository.</p>
+        {% include "partials/copy_block.html" with id="agent-note" template="partials/agent_note.txt" %}
+      </li>
+    </ol>
+  </div>
+
+  <div class="text-sm opacity-70 flex flex-col gap-2">
+    <p><b>In CI, or an agent in the cloud:</b> there is no browser to sign in with. An owner or admin creates a token under <a class="link" href="{% url 'tenant_settings' %}#section-api-tokens">Settings, API Tokens</a>. Save it as the secret <code>GITGRIT_TOKEN</code>, never in the repository.</p>
+    <p><b>Writing standards:</b> ask your agent for one. <code>gitgrit standard --help</code> shows it how to test and create them.</p>
+    {% if not airgapped %}<p>More in the <a class="link" href="https://gitgrit.dev/getting-started/cli/" target="_blank" rel="noopener">command line guide</a>.</p>{% endif %}
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll("[data-copy]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent.trim()).then(function () {
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = "Copy"; }, 1500);
+      });
+    });
+  });
+</script>
+{% endblock %}

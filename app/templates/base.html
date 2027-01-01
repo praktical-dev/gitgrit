@@ -227,6 +227,7 @@
   <link href="{% static 'app/schedule_editor.css' %}" rel="stylesheet" type="text/css" />
   <script src="{% static 'app/schedule_editor.js' %}" defer></script>
   <link href="{% static 'app/smart_table.css' %}" rel="stylesheet" type="text/css" />
+  {% if request.membership %}<link href="{% static 'app/guided_tour.css' %}" rel="stylesheet" type="text/css" />{% endif %}
 
   <style>
     [data-theme="dark"] {
@@ -333,5 +334,6 @@
   {% include "components/confirm_dialog.html" %}{% include "components/toasts.html" %}
   {% if user.is_authenticated %}<script type="module" src="{% static 'app/filter_search/start_filter_searches.js' %}"></script><script type="module" src="{% static 'app/smart_table/start_smart_tables.js' %}"></script>{% endif %}
   {% if user.is_authenticated and current_tenant %}{% include "components/notification_panel.html" %}{% endif %}
+  {% if request.membership %}{% include "components/guided_tour.html" %}<script type="module" src="{% static 'app/tour/start_guided_tour.js' %}"></script>{% endif %}
 </body>
 </html>

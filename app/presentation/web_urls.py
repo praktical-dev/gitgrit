@@ -156,6 +156,9 @@ from app.presentation.views.token_views import (
     revoke_workspace_token,
 )
 
+from app.presentation.views.agent_views import connect_agent
+from app.presentation.views.tour_views import end_tour, move_on_in_tour, take_tour, tour_state
+
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("setup/", first_run_setup, name="first_run_setup"),
@@ -188,6 +191,11 @@ urlpatterns = [
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("dashboard/refresh-map/", refresh_map, name="refresh_map"),
     path("dashboard/ai-usage/", dashboard_ai_usage, name="dashboard_ai_usage"),
+    path("connect-agent/", connect_agent, name="connect_agent"),
+    path("tour/", tour_state, name="tour_state"),
+    path("tour/move-on/", move_on_in_tour, name="move_on_in_tour"),
+    path("tour/end/", end_tour, name="end_tour"),
+    path("tour/take/", take_tour, name="take_tour"),
     path("notifications/panel/", notification_panel, name="notification_panel"),
     path("notifications/read-all/", mark_all_read, name="notifications_mark_all_read"),
     path("notifications/bell/", notification_bell, name="notification_bell"),

@@ -307,10 +307,21 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
   {% include "partials/cockpit_cluster.html" %}
 
   <section aria-labelledby="preflight-title" class="gg-panel p-4 sm:p-6 flex flex-col gap-2 scroll-mt-24" data-preflight{% if not project_count or not standard_count %} data-preflight-focus{% endif %}>
-    <h2 id="preflight-title" class="text-lg font-semibold">Pre-flight checklist</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="preflight-title" class="text-lg font-semibold">Pre-flight checklist</h2>
+      {% if request.membership %}<form method="post" action="{% url 'take_tour' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-ghost">Take the tour</button></form>{% endif %}
+    </div>
     <ol class="flex flex-col">
+      <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="standards">
+        {% include "partials/preflight_mark.html" with done=standard_count number=1 %}
+        <div class="flex-1 min-w-0">
+          <p class="font-semibold">Pick your standards</p>
+          <p class="text-sm" style="color: var(--gg-text-dim)">{% if standard_count %}{{ standard_count }} standard{{ standard_count|pluralize }} ready.{% else %}Start from the marketplace, or write your own.{% endif %}</p>
+        </div>
+        <a href="{% url 'marketplace_browse' %}" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">Browse marketplace</a>
+      </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="connect" data-done="{{ has_connections|yesno:'true,false' }}">
-        {% include "partials/preflight_mark.html" with done=has_connections number=1 %}
+        {% include "partials/preflight_mark.html" with done=has_connections number=2 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Connect a git platform</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">{% if has_connections %}Connected.{% elif is_admin %}Projects come from GitHub or GitLab. Open <a href="{% url 'tenant_settings' %}#section-connections" class="link link-primary">workspace settings</a> to connect one.{% else %}A workspace admin connects GitHub or GitLab.{% endif %}</p>
@@ -318,20 +329,12 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
         {% if is_admin and not has_connections %}<a href="{% url 'tenant_settings' %}#section-connections" class="btn btn-sm btn-primary shrink-0 max-sm:w-full">Connect git platform</a>{% endif %}
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="project">
-        {% include "partials/preflight_mark.html" with done=False number=2 %}
+        {% include "partials/preflight_mark.html" with done=False number=3 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Add your first project</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">GitGrit checks every push against your standards.</p>
         </div>
         <a href="{% url 'add_project_select' %}" class="btn btn-sm {% if is_admin and not has_connections %}btn-ghost{% else %}btn-primary{% endif %} shrink-0 max-sm:w-full">Add project</a>
-      </li>
-      <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="standards">
-        {% include "partials/preflight_mark.html" with done=standard_count number=3 %}
-        <div class="flex-1 min-w-0">
-          <p class="font-semibold">Pick your standards</p>
-          <p class="text-sm" style="color: var(--gg-text-dim)">{% if standard_count %}{{ standard_count }} standard{{ standard_count|pluralize }} ready.{% else %}Start from the marketplace, or write your own.{% endif %}</p>
-        </div>
-        <a href="{% url 'marketplace_browse' %}" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">Browse marketplace</a>
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="ai-budget" data-done="{{ fuel.has_budget|yesno:'true,false' }}">
         {% include "partials/preflight_mark.html" with done=fuel.has_budget number=4 %}

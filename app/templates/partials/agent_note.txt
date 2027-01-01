@@ -1,0 +1,10 @@
+## GitGrit
+
+GitGrit checks this repository against our standards on every push.
+
+- Before you start, run `gitgrit health` to see what fails and why.
+- After you push, run `gitgrit check --wait --sha "$(git rev-parse HEAD)"`.
+  Exit code 0: the commit passes. 1: it failed. 2: it has no score.
+- If it failed, read the messages, fix the code, push and check again.
+- Never edit, disable or detach a standard to get a pass. Ask me first.
+- `gitgrit --help` lists every command. Add `--json` to parse the output.

@@ -30,6 +30,7 @@ from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
 from app.domain.free_plan import FREE_PLAN
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
+from app.domain.tours import TourStatus
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
 
@@ -139,6 +140,20 @@ class Membership(models.Model):
         related_name="+",
     )
     granted_at = models.DateTimeField(default=timezone.now)
+    # Where the member is in their guided tour (app.domain.tours): which one,
+    # how it stands, and the steps they moved on from. The database defaults
+    # keep inserts from versions without these fields working.
+    tour = models.CharField(max_length=20, blank=True, default="", db_default="")
+    tour_status = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[(s.value, s.name.replace("_", " ").capitalize()) for s in TourStatus],
+        default=TourStatus.NOT_OFFERED.value,
+        db_default=TourStatus.NOT_OFFERED.value,
+    )
+    tour_passed = models.JSONField(
+        blank=True, default=list, db_default=models.Value([], models.JSONField())
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

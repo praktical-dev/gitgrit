@@ -1,0 +1,7 @@
+{% comment %}The guided tour (app.domain.tours) on this page: the data its script draws the tooltip from
+(app/static/app/tour/). Nothing when the member has no running tour.{% endcomment %}
+{% with tour=guided_tour %}{% if tour %}
+{{ tour|json_script:"guided-tour-data" }}
+<div id="guided-tour" data-page="{{ request.resolver_match.url_name }}" data-csrf="{{ csrf_token }}"
+     data-state-url="{% url 'tour_state' %}" data-move-on-url="{% url 'move_on_in_tour' %}" data-end-url="{% url 'end_tour' %}"></div>
+{% endif %}{% endwith %}
