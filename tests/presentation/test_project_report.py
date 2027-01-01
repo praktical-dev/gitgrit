@@ -42,7 +42,7 @@ class ProjectReportViewTests(TestCase):
         self.assertContains(response, "Not run yet")
         self.assertContains(response, "Base image is unpinned")
         evidence = Evidence.objects.get()
-        self.assertContains(response, reverse("evidence_proof", args=[evidence.pk]))  # click for the proof
+        self.assertContains(response, reverse("evidence_proof", args=[evidence.pk]))  # the lines in their file
         self.assertContains(response, "evidence_proof_modal")
         self.assertContains(response, response.context["fingerprint"])
 

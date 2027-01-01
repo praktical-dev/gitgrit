@@ -36,11 +36,14 @@ Rules:
 5. Evidence is capped (``LIMITS``): a run keeps at most so many items, and a
    quote or claim so many characters, so a runaway standard cannot flood
    the database.
+6. That no file matches is only checkable with the files at hand, so an
+   absent check keeps the list it looked through (``FileList``): every path,
+   up to a cap, with the full count and a hash of them all.
 
 Vocabulary, one class per term: ``EvidenceKind``, ``Supports``,
 ``PathScope``, ``EvidenceItem``, ``InvalidEvidence``, ``EvidenceLimits``,
 ``Source``, ``SourceUnreadable``, ``RootedSource``, ``QuoteText``, ``TextSpan``, ``VerificationState``, ``Verification``,
-``EvidenceVerifier``, ``EvidenceStanding``, ``EvidenceSummary``.
+``EvidenceVerifier``, ``EvidenceStanding``, ``EvidenceSummary``, ``FileList``.
 """
 from app.domain.evidence.evidence_item import EvidenceItem
 from app.domain.evidence.evidence_kind import EvidenceKind
@@ -48,6 +51,7 @@ from app.domain.evidence.evidence_limits import LIMITS, EvidenceLimits
 from app.domain.evidence.evidence_standing import EvidenceStanding
 from app.domain.evidence.evidence_summary import EvidenceSummary
 from app.domain.evidence.evidence_verifier import EvidenceVerifier
+from app.domain.evidence.file_list import FileList
 from app.domain.evidence.invalid_evidence import InvalidEvidence
 from app.domain.evidence.path_scope import PathScope
 from app.domain.evidence.quote_text import QuoteText

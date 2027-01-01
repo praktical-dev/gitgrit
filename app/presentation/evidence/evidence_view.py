@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from urllib.parse import urlencode
+
+from django.urls import reverse
 
 from app.domain.evidence import EvidenceKind, TextSpan, VerificationState
 from app.domain.models import Evidence, Project
+from app.presentation.evidence.file_link import FileLink
 from app.presentation.evidence.glob_label import GlobLabel
 from app.presentation.evidence.highlighted_lines import HighlightedLines
 from app.presentation.evidence.source_link import SourceLink
@@ -14,17 +18,38 @@ class EvidenceView:
     """One evidence item as a page shows it."""
 
     row: Evidence
-    url: str
-    # The Git platform ``url`` opens, by name ("GitHub").
+    # The file it cites, at the exact lines; empty when there is none to open.
+    url: str = ""
+    # The Git platform ``url`` opens, by name ("GitHub"); empty in GitGrit.
     platform: str = ""
-    # Whether its proof can still be opened: a saved report outlives the run.
+    # The files a glob matched, each with its own link.
+    files: tuple[FileLink, ...] = ()
+    # Whether GitGrit can still show it: a saved report outlives the run.
     can_open: bool = True
 
     @classmethod
+    def of(cls, row: Evidence, project: Project, can_open: bool = True) -> EvidenceView:
+        bare = cls(row, can_open=can_open)
+        uploaded = project.is_artifact
+        in_gitgrit = reverse("evidence_file", args=[row.pk]) if uploaded and can_open else ""
+        exists = bare.is_quote or row.path in bare.matches
+        url = (in_gitgrit if uploaded else SourceLink.of(row, project)) if exists else ""
+        files = ()
+        if bare.other_matches:
+            files = tuple(
+                FileLink(
+                    path,
+                    (f"{in_gitgrit}?{urlencode({'path': path})}" if in_gitgrit else "")
+                    if uploaded
+                    else SourceLink.to_file(row, project, path),
+                )
+                for path in bare.matches
+            )
+        return cls(row, url, "" if uploaded else project.get_platform_display(), files, can_open)
+
+    @classmethod
     def all_of(cls, execution) -> list[EvidenceView]:
-        project: Project = execution.project
-        platform = project.get_platform_display()
-        return [cls(row, SourceLink.of(row, project), platform) for row in execution.evidence.all()]
+        return [cls.of(row, execution.project) for row in execution.evidence.all()]
 
     @property
     def location(self) -> str:
@@ -102,10 +127,16 @@ class EvidenceView:
         return HighlightedLines.around(self.proof_lines)
 
     @property
-    def has_file(self) -> bool:
-        """Whether GitGrit can show the whole file this cites (read again at
-        the run's revision), as for a quote it could read."""
-        return self.is_quote and self.row.state != VerificationState.UNVERIFIABLE
+    def shows_in_file(self) -> bool:
+        """Whether the quoted lines can be shown in their whole file, read
+        again at the run's revision."""
+        return self.is_quote and self.can_open and self.row.state != VerificationState.UNVERIFIABLE
+
+    @property
+    def listing_url(self) -> str:
+        """The files an absent check looked through; empty for a run from
+        before they were kept."""
+        return reverse("evidence_files", args=[self.row.listing_id]) if self.row.listing_id else ""
 
     @property
     def location_title(self) -> str:
@@ -124,7 +155,3 @@ class EvidenceView:
         if start:
             return f"Line {start}"
         return row.path
-
-    @property
-    def has_proof(self) -> bool:
-        return bool(self.proof_lines) or bool(self.matches)

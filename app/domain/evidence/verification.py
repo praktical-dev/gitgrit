@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.domain.evidence.file_list import FileList
 from app.domain.evidence.verification_state import VerificationState
 
 
@@ -11,7 +12,7 @@ class Verification:
     really holds (``observed``: the whole lines there, or the matching
     paths), the exact span within them when there is one, the lines around
     it (``context``, the proof a reader sees), a hash of the file it read,
-    and a note saying why."""
+    the files it looked through when none matched, and a note saying why."""
 
     state: VerificationState
     note: str = ""
@@ -23,6 +24,7 @@ class Verification:
     context: str = ""
     context_start_line: int | None = None
     content_sha256: str = ""
+    file_list: FileList | None = None
 
     @property
     def verified(self) -> bool:

@@ -10,7 +10,7 @@ from app.application.standard_results import current_results
 from app.domain.compliance import ComplianceReport, ControlResult, ReportSelection
 from app.domain.evidence import EvidenceSummary
 from app.domain.importance import Importance
-from app.domain.models import Evidence, Project, ProjectStandard, StandardExecution
+from app.domain.models import Project, ProjectStandard, StandardExecution
 
 
 class ProjectReportBuilder:
@@ -35,7 +35,7 @@ class ProjectReportBuilder:
             str(e.standard_id): e
             for e in StandardExecution.objects.filter(pk__in=latest.values())
             .select_related("project", "standard_version", "commit_check")
-            .prefetch_related(Prefetch("evidence", queryset=Evidence.objects.order_by("ordinal")))
+            .prefetch_related(Prefetch("evidence", queryset=EvidenceContent.rows()))
         }
         controls = []
         appendix = {}

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from app.domain.evidence import EvidenceKind
 from app.domain.models import Evidence, Platform, Project
 
 
@@ -34,3 +35,12 @@ class SourceLink:
             else:
                 anchor = f"#L{start}" + (f"-L{end}" if end and end != start else "") if start else ""
         return url + anchor
+
+    @staticmethod
+    def to_file(evidence: Evidence, project: Project, path: str) -> str:
+        """One of the files a glob matched, at the same revision."""
+        match = Evidence(
+            kind=EvidenceKind.FILE_PRESENT, supports=evidence.supports, scope=evidence.scope, path=path,
+            revision=evidence.revision,
+        )
+        return SourceLink.of(match, project)

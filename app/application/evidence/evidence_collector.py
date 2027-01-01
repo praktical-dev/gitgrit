@@ -5,6 +5,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from app.application.evidence.file_listings import FileListings
 from app.domain.evidence import (
     LIMITS,
     EvidenceItem,
@@ -41,7 +42,7 @@ class EvidenceCollector:
         items, rejected = self._parse(raw_items)
         verifier = EvidenceVerifier(sources)
         now = timezone.now()
-        rows = []
+        rows, listings = [], {}
         for ordinal, item in enumerate(items):
             try:
                 finding = verifier.verify(item)
@@ -49,6 +50,9 @@ class EvidenceCollector:
                 logger.exception("Verifying evidence of execution %s", execution.pk)
                 finding = None
                 note = f"Could not be checked: {exc}"
+            files = finding.file_list if finding else None
+            if files and files.sha256 not in listings:
+                listings[files.sha256] = FileListings.keep(execution.project.tenant_id, files)
             rows.append(
                 Evidence(
                     execution=execution,
@@ -74,6 +78,7 @@ class EvidenceCollector:
                     context=finding.context if finding else "",
                     context_start_line=finding.context_start_line if finding else None,
                     content_sha256=finding.content_sha256 if finding else "",
+                    listing=listings[files.sha256] if files else None,
                     verified_at=now,
                 )
             )

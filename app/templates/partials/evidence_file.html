@@ -1,6 +1,10 @@
 {# The whole file an evidence item points at, read again now, the span marked. #}
 {% if file.error %}
   <div role="alert" class="alert alert-warning alert-soft text-sm">{{ file.error }}</div>
+  {% if ev.proof_lines %}
+    <p class="text-xs opacity-70 mt-3 mb-1">The lines GitGrit kept when it checked them:</p>
+    {% include "partials/evidence_code.html" with lines=ev.proof_lines mismatch=ev.mismatch %}
+  {% endif %}
 {% else %}
   {% if file.matches_record is True %}
     <p class="text-xs text-success mb-1">✓ Read again now: the same file GitGrit verified (SHA-256 matches).</p>
@@ -8,11 +12,11 @@
     <p class="text-xs text-warning mb-1">The file at this revision no longer matches the one GitGrit verified (SHA-256 differs).</p>
   {% endif %}
   {% if file.truncated %}<p class="text-xs opacity-70 mb-1">A large file: showing the lines around the evidence.</p>{% endif %}
-  {% include "partials/evidence_code.html" with lines=lines mismatch=ev.mismatch extra_class="max-h-[60vh] overflow-y-auto" %}
+  {% if lines %}{% include "partials/evidence_code.html" with lines=lines mismatch=ev.mismatch extra_class="max-h-[60vh] overflow-y-auto" %}{% else %}<p class="text-sm opacity-70">The file is empty.</p>{% endif %}
   <script>
     (() => {
       const box = document.currentScript.previousElementSibling;
-      const line = box && box.querySelector("[data-span-line]");
+      const line = box?.querySelector("[data-span-line]");
       if (line) box.scrollTop = line.offsetTop - box.clientHeight / 3;
     })();
   </script>

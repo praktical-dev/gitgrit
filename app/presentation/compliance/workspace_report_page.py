@@ -10,7 +10,7 @@ from app.presentation.compliance.outcome_tally import OutcomeTally
 from app.presentation.compliance.report_grid_cell import ReportGridCell
 from app.presentation.compliance.report_row import ReportRow
 from app.presentation.compliance.standard_section import StandardSection
-from app.presentation.evidence import EvidenceView, SourceLink
+from app.presentation.evidence import EvidenceView
 
 
 # These have no result to open: they are listed by project name.
@@ -117,7 +117,6 @@ class WorkspaceReportPage:
             getattr(section, control.conclusion.value).append(project["name"])
             return
         written = ProjectContent.read(project)
-        platform = written.get_platform_display()
         items = [EvidenceContent.read(item) for item in result.get("evidence_items", [])]
         section.rows.append(
             ReportRow(
@@ -125,7 +124,7 @@ class WorkspaceReportPage:
                 title=project["name"],
                 anchor=self._anchor(result["standard_id"], result["project_id"]),
                 evidence=[
-                    EvidenceView(item, SourceLink.of(item, written), platform, str(item.pk) in self._open_proofs)
+                    EvidenceView.of(item, written, can_open=str(item.pk) in self._open_proofs)
                     for item in items
                 ],
                 run_opens=control.execution_id in self._open_runs,

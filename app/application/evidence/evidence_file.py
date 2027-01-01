@@ -23,9 +23,12 @@ class EvidenceFile:
     hashed: the proof in full, for a reader who wants more than the lines
     kept around the span."""
 
-    def read(self, evidence: Evidence) -> EvidenceFileContent:
+    def read(self, evidence: Evidence, path: str = "") -> EvidenceFileContent:
+        """``path``: one of the files a glob matched; else the item's own."""
         project = evidence.execution.project
-        path = evidence.path if evidence.scope == "repository" else project.location.to_repository(evidence.path)
+        path = path or evidence.path
+        if evidence.scope != "repository":
+            path = project.location.to_repository(path)
         try:
             text = self._text(project, path, evidence.revision)
         except SourceUnreadable as exc:

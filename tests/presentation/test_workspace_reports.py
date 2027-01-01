@@ -8,9 +8,10 @@ from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
 
+from app.application.evidence import FileListings
 from app.domain.compliance import ReportFingerprint
 from app.domain.models import (
-    Evidence, Membership, Project, ProjectStandard, Report, ReportCopy, ReportCopyIsFinal, StandardExecution,
+    Evidence, FileListing, Membership, Project, ProjectStandard, Report, ReportCopy, ReportCopyIsFinal, StandardExecution,
 )
 
 MONTH_AGO = timezone.now() - timedelta(days=30)
@@ -180,6 +181,26 @@ class WorkspaceReportTests(TestCase):
         self.assertContains(page, copy.fingerprint)
         with self.assertRaises(ReportCopyIsFinal):
             copy.save()
+
+    def test_a_copy_keeps_the_files_an_absent_check_looked_through(self):
+        run = self.run_of(self.shop, self.pinned, "failed")
+        listing = FileListing.objects.create(tenant=self.tenant, sha256="a" * 64, total=1, paths="README.md")
+        FileListing.objects.update(created_at=MONTH_AGO)
+        run.evidence.update(kind="file_absent", path="LICENSE", note="None of the 1 files matches.", listing=listing)
+        report = self.report(labels=[self.soc2], projects=[self.shop])
+        self.client.post(reverse("save_report_copy", args=[report.pk]))
+        copy = ReportCopy.objects.get()
+        item = copy.content["results"][0]["evidence_items"][0]
+        self.assertEqual(
+            item["verification"]["files_checked"], {"id": str(listing.pk), "count": 1, "sha256": "a" * 64}
+        )
+        self.shop.delete()
+        self.assertEqual(FileListings.drop_unused(), 0)
+        url = reverse("evidence_files", args=[listing.pk])
+        self.assertContains(self.client.get(reverse("report_copy", args=[report.pk, copy.pk])), url)
+        self.assertContains(self.client.get(url), "README.md")
+        copy.delete()
+        self.assertEqual(FileListings.drop_unused(), 1)
 
     def test_the_download_matches_its_fingerprint(self):
         self.run_of(self.shop, self.pinned, "passed")

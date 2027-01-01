@@ -74,14 +74,14 @@ class WorkspaceReportBuilder:
         # is not recorded, but a result saved by then says it was checked.
         latest = results_at(projects, standards, moment.at)
         # Evidence texts are only read when the report carries them.
-        evidence = Evidence.objects.order_by("ordinal")
+        evidence = EvidenceContent.rows() if with_evidence else Evidence.objects.only("execution_id", "state")
         runs = {
             run.pk: run
             for run in StandardExecution.objects.filter(pk__in=latest.values())
             .defer("logs", "details", "examined")
             .select_related("standard_version", "commit_check")
             .prefetch_related(
-                Prefetch("evidence", queryset=evidence if with_evidence else evidence.only("execution_id", "state"))
+                Prefetch("evidence", queryset=evidence)
             )
         }
         for standard in standards:

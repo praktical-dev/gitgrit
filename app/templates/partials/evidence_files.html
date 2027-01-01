@@ -1,0 +1,7 @@
+{# The files an absent check looked through, one a line. Expects `listing` (FileListing). #}
+{% if listing.total %}
+  <pre class="max-h-64 overflow-auto rounded bg-base-200 p-2 font-mono" tabindex="0" aria-label="The files GitGrit looked through">{{ listing.paths }}</pre>
+  {% if listing.shown < listing.total %}<p class="mt-1 opacity-60">The first {{ listing.shown }} of {{ listing.total }} files. All of them were checked.</p>{% endif %}
+{% else %}
+  <p class="opacity-60">There are no files at this commit.</p>
+{% endif %}

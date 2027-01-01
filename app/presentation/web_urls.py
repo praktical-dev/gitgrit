@@ -130,7 +130,7 @@ from app.presentation.views.workspace_report_views import (
     report_list,
     save_report_copy,
 )
-from app.presentation.views.evidence_views import evidence_file, evidence_proof
+from app.presentation.views.evidence_views import evidence_file, evidence_files, evidence_proof
 from app.presentation.views.feedback_views import feedback_history, submit_feedback
 from app.presentation.views.profile_views import (
     ProfileView,
@@ -456,6 +456,7 @@ urlpatterns = [
     path("reports/<uuid:pk>/copies/<uuid:copy_pk>/delete/", delete_report_copy, name="delete_report_copy"),
     path("evidence/<uuid:pk>/", evidence_proof, name="evidence_proof"),
     path("evidence/<uuid:pk>/file/", evidence_file, name="evidence_file"),
+    path("evidence/files/<uuid:pk>/", evidence_files, name="evidence_files"),
     path(
         "standards/versions/<uuid:pk>/",
         StandardVersionDetailView.as_view(),

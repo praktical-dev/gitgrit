@@ -9,6 +9,7 @@ from app.domain.evidence import (
     EvidenceStanding,
     EvidenceSummary,
     EvidenceVerifier,
+    FileList,
     InvalidEvidence,
     PathScope,
     QuoteText,
@@ -181,6 +182,22 @@ class PresenceVerificationTests(SimpleTestCase):
         absent = verifier().verify(self.item("file_absent", "*.md"))
         self.assertEqual(absent.state, State.MISMATCH)
         self.assertEqual(absent.observed, "README.md")
+
+
+class FileListTests(SimpleTestCase):
+    def test_a_capped_list_still_counts_and_hashes_every_file(self):
+        files = FileList.of(["b", "c", "a"], most=2)
+        self.assertEqual((files.paths, files.total), (("a", "b"), 3))
+        self.assertEqual(files.sha256, FileList.of(["c", "a", "b"], most=3).sha256)
+        self.assertNotEqual(files.sha256, FileList.of(["a", "b"], most=2).sha256)
+
+    def absent(self, path):
+        item = EvidenceItem.from_dict({"kind": "file_absent", "path": path, "supports": "fail"})
+        return verifier().verify(item).file_list
+
+    def test_only_a_verified_absence_carries_it(self):
+        self.assertIsNotNone(self.absent("LICENSE*"))
+        self.assertIsNone(self.absent("*.md"))
 
 
 class EvidenceStandingTests(SimpleTestCase):

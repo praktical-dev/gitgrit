@@ -6,6 +6,7 @@ import hashlib
 from app.domain.evidence.evidence_item import EvidenceItem
 from app.domain.evidence.evidence_kind import EvidenceKind
 from app.domain.evidence.evidence_limits import LIMITS, EvidenceLimits
+from app.domain.evidence.file_list import FileList
 from app.domain.evidence.path_scope import PathScope
 from app.domain.evidence.quote_reading import QuoteReading
 from app.domain.evidence.source import Source
@@ -25,6 +26,7 @@ class EvidenceVerifier:
         self._sources = sources
         self._limits = limits
         self._listing: dict[PathScope, list[str]] = {}
+        self._file_lists: dict[PathScope, FileList] = {}
 
     def verify(self, item: EvidenceItem) -> Verification:
         source = self._sources.get(item.scope)
@@ -42,6 +44,11 @@ class EvidenceVerifier:
             self._listing[scope] = list(self._sources[scope].files())
         return self._listing[scope]
 
+    def _file_list(self, scope: PathScope) -> FileList:
+        if scope not in self._file_lists:
+            self._file_lists[scope] = FileList.of(self._files(scope), self._limits.max_listed_files)
+        return self._file_lists[scope]
+
     def _presence(self, item: EvidenceItem) -> Verification:
         files = self._files(item.scope)
         if item.is_glob:
@@ -56,7 +63,9 @@ class EvidenceVerifier:
         if matches:
             return Verification(State.MISMATCH, note=self._found(matches), observed=observed)
         return Verification(
-            State.VERIFIED, note=f"None of the {len(files)} files matches {item.path}."
+            State.VERIFIED,
+            note=f"None of the {len(files)} files matches {item.path}.",
+            file_list=self._file_list(item.scope),
         )
 
     @staticmethod

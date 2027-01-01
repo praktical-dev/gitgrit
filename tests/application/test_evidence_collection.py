@@ -13,7 +13,7 @@ from app import tasks
 from app.application import artifact_service
 from app.application.evidence import EvidenceCollector, EvidenceSources
 from app.domain.evidence import PathScope, RootedSource
-from app.domain.models import ArtifactCommit, Evidence, StandardExecution
+from app.domain.models import ArtifactCommit, Evidence, FileListing, StandardExecution
 from app.infrastructure.evidence import PlatformSource
 from tests.infrastructure.test_archives import make_zip
 from tests.support import defer_patch
@@ -66,6 +66,17 @@ class ArtifactEvidenceTests(TestCase):
         self.assertEqual(execution.examined["rejected_count"], 1)
         self.assertEqual(execution.evidence_summary.standing.value, "contested")
         self.assertNotIn("evidence", execution.details)
+        # Only the absence needs the list of files it was checked against.
+        self.assertEqual([bool(r.listing_id) for r in rows], [False, False, True, False])
+        listing = rows[2].listing
+        self.assertEqual((listing.paths, listing.total, listing.tenant), ("Dockerfile\nREADME.md", 2, self.tenant))
+
+    def test_runs_over_the_same_files_share_one_list(self):
+        absent = {"kind": "file_absent", "path": "LICENSE", "supports": "fail", "claim": "No license"}
+        execution = self.run_with({"passed": False, "score": 0, "message": "x", "evidence": [absent, absent]})
+        sources = {PathScope.PROJECT: mock.Mock(files=lambda: ["README.md", "Dockerfile"])}
+        EvidenceCollector().record(execution, [absent], {}, sources, "another")
+        self.assertEqual(FileListing.objects.count(), 1)
 
     def test_a_run_without_evidence_is_unsupported(self):
         execution = self.run_with({"passed": True, "score": 100, "message": "OK"})

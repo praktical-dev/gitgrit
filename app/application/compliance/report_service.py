@@ -27,10 +27,11 @@ class ReportService:
         return report
 
     @staticmethod
+    @transaction.atomic
     def save_copy(report: Report, generated: WorkspaceReport) -> ReportCopy:
         """Keep ``generated`` exactly as it is (rule 9)."""
         content = generated.content()
-        return ReportCopy.objects.create(
+        copy = ReportCopy.objects.create(
             report=report,
             as_of=generated.moment.at,
             as_of_day=generated.moment.day,
@@ -38,3 +39,7 @@ class ReportService:
             fingerprint=ReportFingerprint.of(content),
             created_by_name=generated.generated_by,
         )
+        items = (item for result in content["results"] for item in result.get("evidence_items", []))
+        checked = (item["verification"]["files_checked"] for item in items)
+        copy.file_listings.set({files["id"] for files in checked if files})
+        return copy

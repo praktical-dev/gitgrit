@@ -1,4 +1,4 @@
-{# One evidence item's proof: the claim, the exact location, and what GitGrit read there. #}
+{# Quoted lines in their file: the claim, the exact location, and the file with the lines marked. #}
 {% load time_tags %}
 <div class="space-y-4">
   <div class="pr-8">
@@ -28,45 +28,22 @@
     </div>
   </dl>
 
-  {% if ev.url %}
-    <a href="{{ ev.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Open at this span on {{ execution.project.get_platform_display }} &nearr;</a>
+  {% if ev.url and ev.platform %}
+    <a href="{{ ev.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Open at this span on {{ ev.platform }} &nearr;</a>
   {% endif %}
 
-  {% if ev.is_quote %}
-    {# When the file says just what was cited, its lines below show it already. #}
-    {% if not ev.verified or not ev.proof_lines %}
+  {% if not ev.verified %}
     <div>
       <p class="text-xs opacity-70 mb-1">Cited by the standard{% if ev.row.item.span %} at {{ ev.row.item.span.label }}{% elif ev.row.start_line %} at {{ ev.row.item.lines_label }}{% endif %}</p>
       <pre class="p-2 rounded text-xs overflow-x-auto {% if ev.mismatch %}bg-error/10{% else %}bg-base-200{% endif %}"><code>{{ ev.row.quote }}</code></pre>
     </div>
-    {% endif %}
-    <div>
-      <p class="text-xs opacity-70 mb-1">{% if ev.mismatch %}What the file really says there{% else %}What GitGrit read at {{ ev.row.revision|slice:":12" }}{% endif %}, with the lines around it</p>
-      {% if ev.proof_lines %}
-        {% include "partials/evidence_code.html" with lines=ev.proof_lines mismatch=ev.mismatch %}
-      {% else %}
-        <p class="text-sm opacity-70">GitGrit could not read this location back.</p>
-      {% endif %}
-    </div>
-  {% elif ev.matches %}
-    <div>
-      <p class="text-xs opacity-70 mb-1">Files matching <code>{{ ev.row.path }}</code> at {{ ev.row.revision|slice:":12" }}</p>
-      <ul class="font-mono text-xs rounded bg-base-200 p-2">{% for path in ev.matches %}<li>{{ path }}</li>{% endfor %}</ul>
-    </div>
+    {% if ev.note %}<p class="text-sm text-error">{{ ev.note }}</p>{% endif %}
   {% endif %}
 
-  {% if ev.note %}<p class="text-sm {% if ev.mismatch %}text-error{% else %}opacity-80{% endif %}">{{ ev.note }}</p>{% endif %}
-
-  {% if ev.is_quote and ev.row.state != 'unverifiable' %}
-    <div id="evidence-whole-file-{{ ev.row.pk }}"
-         {% if open_file %}hx-get="{% url 'evidence_file' ev.row.pk %}" hx-trigger="load" hx-swap="innerHTML"{% endif %}>
-      {% if open_file %}
-        <p class="text-sm opacity-60 flex items-center gap-2"><span class="loading loading-spinner loading-xs"></span> Reading the file at {{ ev.row.revision|slice:":12" }}…</p>
-      {% else %}
-      <button type="button" class="btn btn-sm btn-ghost" hx-get="{% url 'evidence_file' ev.row.pk %}"
-              hx-target="#evidence-whole-file-{{ ev.row.pk }}" hx-swap="innerHTML">Show the whole file</button>
-      {% endif %}
-    </div>
-  {% endif %}
+  {# The lines kept with the evidence, until the whole file takes their place. #}
+  <div hx-get="{% url 'evidence_file' ev.row.pk %}" hx-trigger="load" hx-swap="innerHTML" data-no-loader data-evidence-whole-file>
+    <p class="text-xs opacity-70 mb-1"><span class="loading loading-spinner loading-xs align-middle"></span> Reading the file at {{ ev.row.revision|slice:":12" }}…</p>
+    {% if ev.proof_lines %}{% include "partials/evidence_code.html" with lines=ev.proof_lines mismatch=ev.mismatch %}{% endif %}
+  </div>
   {% if ev.row.content_sha256 %}<p class="text-xs opacity-60 break-all">SHA-256 of the file when GitGrit read it: <code>{{ ev.row.content_sha256 }}</code></p>{% endif %}
 </div>

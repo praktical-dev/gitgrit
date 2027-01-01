@@ -1969,6 +1969,34 @@ class StandardExecution(models.Model):
         return evidence_domain.EvidenceSummary.of(e.state for e in self.evidence.all())
 
 
+class FileListing(models.Model):
+    """The files of a project at some commit, kept because evidence says one
+    is absent from them (``evidence_domain.FileList``). One row per distinct
+    list in a workspace: most commits change no file's name, so many runs
+    share it. Saved report copies hold on to theirs."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="file_listings")
+    sha256 = models.CharField(max_length=64)
+    total = models.PositiveIntegerField()
+    # One path a line, sorted; at most ``LIMITS.max_listed_files`` of them.
+    paths = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "file_listings"
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "sha256"], name="uniq_file_listing_tenant_sha256"),
+        ]
+
+    def __str__(self):
+        return f"{self.total} files ({self.sha256[:12]})"
+
+    @property
+    def shown(self) -> int:
+        return len(self.paths.splitlines())
+
+
 class Evidence(models.Model):
     """One evidence item of a run (``app.domain.evidence``): a claim the
     standard made about the files, and what GitGrit found when it read the
@@ -2016,6 +2044,10 @@ class Evidence(models.Model):
     context = models.TextField(blank=True, default="")
     context_start_line = models.PositiveIntegerField(null=True, blank=True)
     content_sha256 = models.CharField(max_length=64, blank=True, default="")
+    # The files looked through, when it found none matching.
+    listing = models.ForeignKey(
+        FileListing, on_delete=models.SET_NULL, null=True, blank=True, related_name="evidence"
+    )
     verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -2114,8 +2146,8 @@ class ReportCopyIsFinal(Exception):
 
 class ReportCopy(models.Model):
     """A report as it was generated, kept whole (rule 9): ``content`` is
-    everything it states and ``fingerprint`` its SHA-256. It points at
-    nothing it needs, so it outlives the runs and projects it is about."""
+    everything it states and ``fingerprint`` its SHA-256. It holds on to the
+    file lists its evidence cites and needs nothing else, so it outlives the runs and projects it is about."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="copies")
@@ -2124,6 +2156,7 @@ class ReportCopy(models.Model):
     as_of_day = models.DateField(null=True, blank=True)
     content = models.JSONField()
     fingerprint = models.CharField(max_length=64)
+    file_listings = models.ManyToManyField(FileListing, related_name="report_copies", blank=True)
     created_by_name = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
