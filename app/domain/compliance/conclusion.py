@@ -15,11 +15,12 @@ class Conclusion(StrEnum):
     NOT_RUN = "not_run"
     HOLDS_UNVERIFIED = "holds_unverified"
     HOLDS = "holds"
+    DOES_NOT_APPLY = "does_not_apply"
 
     @classmethod
-    def of(cls, status: str | None, standing: EvidenceStanding) -> Conclusion:
+    def of(cls, status: str | None, standing: EvidenceStanding, applies: bool = True) -> Conclusion:
         if not status:
-            return cls.NOT_RUN
+            return cls.NOT_RUN if applies else cls.DOES_NOT_APPLY
         if standing is EvidenceStanding.CONTESTED:
             return cls.CONTESTED
         if status == "error":
@@ -35,6 +36,11 @@ class Conclusion(StrEnum):
         return self in (Conclusion.HOLDS, Conclusion.HOLDS_UNVERIFIED)
 
     @property
+    def is_exception(self) -> bool:
+        """Rule 3: it should hold and does not."""
+        return not self.holds and self is not Conclusion.DOES_NOT_APPLY
+
+    @property
     def rank(self) -> int:
         return list(Conclusion).index(self)
 
@@ -47,6 +53,7 @@ class Conclusion(StrEnum):
             Conclusion.NOT_RUN: "Not run",
             Conclusion.HOLDS_UNVERIFIED: "Holds, evidence incomplete",
             Conclusion.HOLDS: "Holds",
+            Conclusion.DOES_NOT_APPLY: "Does not apply",
         }[self]
 
     @property
@@ -58,4 +65,5 @@ class Conclusion(StrEnum):
             Conclusion.NOT_RUN: "Attached, but no result on the project's branch yet.",
             Conclusion.HOLDS_UNVERIFIED: "Passed, but not every piece of evidence was verified (or none was recorded).",
             Conclusion.HOLDS: "Passed, and GitGrit verified every piece of evidence against the files.",
+            Conclusion.DOES_NOT_APPLY: "Attached, but it is for languages this project does not use, so it never runs here.",
         }[self]

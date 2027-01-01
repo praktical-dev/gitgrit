@@ -8,7 +8,7 @@ from model_bakery import baker
 
 from app.domain.evidence import TextSpan
 from app.domain.models import Evidence, Membership
-from app.presentation.evidence import HighlightedLines, SourceLink
+from app.presentation.evidence import GlobLabel, HighlightedLines, SourceLink
 
 FILE = "FROM node:latest AS build\nWORKDIR /app\n"
 
@@ -27,6 +27,15 @@ class HighlightedLinesTests(SimpleTestCase):
     def test_preview_keeps_the_span_and_a_line_each_side(self):
         rows = HighlightedLines.of("\n".join(str(n) for n in range(1, 13)), 1, TextSpan(6, 1, 6, 2))
         self.assertEqual([r.number for r in HighlightedLines.around(rows)], [5, 6, 7])
+
+
+class GlobLabelTests(SimpleTestCase):
+    def test_a_case_blind_glob_reads_as_a_name(self):
+        self.assertEqual(GlobLabel.of("[Ll][Ii][Cc]*"), "LIC* (any case)")
+
+    def test_other_paths_stay_as_they_are(self):
+        for path in ("Dockerfile:1:6-1:17", "README*", "app/[id]/page.tsx", "v[0-9]*", "[ab]c"):
+            self.assertEqual(GlobLabel.of(path), path)
 
 
 class EvidenceProofViewTests(TestCase):

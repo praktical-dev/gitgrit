@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from app.domain.evidence import EvidenceKind, TextSpan, VerificationState
 from app.domain.models import Evidence, Project
+from app.presentation.evidence.glob_label import GlobLabel
 from app.presentation.evidence.highlighted_lines import HighlightedLines
 from app.presentation.evidence.source_link import SourceLink
 
@@ -22,6 +23,23 @@ class EvidenceView:
         project: Project = execution.project
         platform = project.get_platform_display()
         return [cls(row, SourceLink.of(row, project), platform) for row in execution.evidence.all()]
+
+    @property
+    def location(self) -> str:
+        """Where it points, as a person reads it; "/" marks a path read from
+        the repository's root."""
+        root = "/" if self.row.scope == "repository" else ""
+        return root + GlobLabel.of(self.row.location)
+
+    @property
+    def note(self) -> str:
+        """What the verifier found, its globs readable too."""
+        return GlobLabel.readable(self.row.note)
+
+    @property
+    def says_more(self) -> bool:
+        """Whether the note adds to what the item already shows."""
+        return not self.verified or self.row.kind == EvidenceKind.FILE_ABSENT
 
     @property
     def is_quote(self) -> bool:
@@ -43,6 +61,12 @@ class EvidenceView:
     def matches(self) -> list[str]:
         """The paths a present/absent check found."""
         return [p for p in self.row.observed.split("\n") if p] if not self.is_quote else []
+
+    @property
+    def other_matches(self) -> bool:
+        """Whether the files found say more than the path cited (a glob, or
+        several files)."""
+        return bool(self.matches) and self.matches != [self.row.path]
 
     @property
     def short_sha(self) -> str:

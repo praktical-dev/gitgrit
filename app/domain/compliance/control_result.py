@@ -24,14 +24,16 @@ class ControlResult:
     standard_version: int | None
     evidence: EvidenceSummary
     execution_id: str | None = None
+    # Whether the standard is for this project at all (its languages).
+    applies: bool = True
 
     @property
     def conclusion(self) -> Conclusion:
-        return Conclusion.of(self.status, self.evidence.standing)
+        return Conclusion.of(self.status, self.evidence.standing, self.applies)
 
     @property
     def is_exception(self) -> bool:
-        return not self.conclusion.holds
+        return self.conclusion.is_exception
 
     def sort_key(self):
         return (self.conclusion.rank, list(Importance).index(self.importance), self.standard_name.lower())

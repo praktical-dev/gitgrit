@@ -5,10 +5,11 @@ from django.utils import timezone
 
 from app.application.compliance.project_report import ProjectReport
 from app.application.standard_results import current_results
-from app.domain.compliance import ComplianceReport, ControlResult
+from app.domain.compliance import ComplianceReport, ControlResult, ReportSelection
 from app.domain.evidence import EvidenceSummary
 from app.domain.importance import Importance
 from app.domain.models import Evidence, Project, ProjectStandard, StandardExecution
+from app.domain.standard_criteria import language_matches
 
 
 class ProjectReportBuilder:
@@ -16,10 +17,16 @@ class ProjectReportBuilder:
     attached standard's current result on its home branch (the one project
     health reads, ``standard_results``), with its verified evidence."""
 
-    def build(self, project: Project, generated_by: str = "") -> ProjectReport:
+    def build(
+        self,
+        project: Project,
+        generated_by: str = "",
+        selection: ReportSelection = ReportSelection.ALL,
+        with_evidence: bool = True,
+    ) -> ProjectReport:
         attachments = (
             ProjectStandard.objects.filter(project=project, standard__archived_at__isnull=True)
-            .select_related("standard")
+            .select_related("project", "standard")
             .order_by("standard__name")
         )
         latest = {str(r.standard_id): r.pk for r in current_results([project])}
@@ -43,6 +50,8 @@ class ProjectReportBuilder:
             generated_by=generated_by,
             controls=tuple(controls),
             evidence=appendix,
+            selection=selection,
+            with_evidence=with_evidence,
         )
         return ProjectReport(report=report, executions=executions)
 
@@ -54,6 +63,9 @@ class ProjectReportBuilder:
                 standard_id=str(standard.pk), standard_name=standard.name,
                 importance=Importance(attachment.importance), status=None, score=None, message="",
                 ran_at=None, revision="", standard_version=None, evidence=EvidenceSummary(),
+                applies=language_matches(
+                    (standard.criteria or {}).get("languages", []), attachment.project.languages or []
+                ),
             )
         check = run.commit_check
         return ControlResult(

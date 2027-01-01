@@ -1,6 +1,6 @@
 {# Numbered lines with the evidence span marked. #}
 {# Usage: {% include "partials/evidence_code.html" with lines=ev.proof_lines mismatch=ev.mismatch %} #}
-<div class="rounded bg-base-200 text-xs font-mono overflow-x-auto {{ extra_class|default:'' }}" role="figure" aria-label="Source lines with the evidence marked">
+<div class="rounded bg-base-200 text-xs font-mono overflow-x-auto {{ extra_class|default:'' }}" data-evidence-code role="figure" aria-label="Source lines with the evidence marked">
   <table class="w-full border-collapse">
     <tbody>
       {% for l in lines %}

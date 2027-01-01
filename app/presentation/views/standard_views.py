@@ -11,6 +11,7 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from app.presentation.evidence import EvidenceView
 from app.presentation.bulk_edit_answer import BulkEditAnswer
+from app.application.standard_results import current_results
 from app.application.standard_bulk_edit import StandardBulkEdit
 from app.application.standard_service import StandardService, create_standard_version
 from app.domain.models import (
@@ -142,6 +143,8 @@ class StandardExecutionDetailView(LoginRequiredMixin, DetailView):
         ctx = super().get_context_data(**kwargs)
         ctx["evidence_items"] = EvidenceView.all_of(self.object)
         ctx["evidence_summary"] = self.object.evidence_summary
+        # Whether the project's compliance report reads this very run.
+        ctx["in_report"] = any(r.pk == self.object.pk for r in current_results([self.object.project]))
         return ctx
 
 

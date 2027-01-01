@@ -1,7 +1,7 @@
 {# How well a result's evidence holds up (app.domain.evidence.EvidenceStanding). #}
 {# Usage: {% include "partials/evidence_standing_badge.html" with summary=execution.evidence_summary size="badge-sm" %} #}
 {% with standing=summary.standing %}
-<span class="badge badge-outline {{ size|default:'' }} gap-1 {% if standing == 'verified' %}badge-success{% elif standing == 'contested' %}badge-error{% elif standing == 'partial' %}badge-warning{% else %}opacity-60{% endif %}" title="{{ standing.description }}">
+<span class="badge badge-outline {{ size|default:'' }} gap-1 {% if standing == 'verified' %}badge-success{% elif standing == 'contested' %}badge-error{% elif standing == 'partial' %}badge-warning{% else %}border-base-content/30 opacity-70{% endif %}" title="{{ standing.description }}">
   {% if standing == 'verified' %}<svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clip-rule="evenodd"/></svg>{% elif standing == 'contested' %}<svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.3 2.9a2 2 0 013.4 0l6.1 10.6A2 2 0 0116.1 16.5H3.9a2 2 0 01-1.7-3L8.3 2.9zM10 7a1 1 0 00-1 1v3a1 1 0 102 0V8a1 1 0 00-1-1zm0 7a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg>{% endif %}
   {{ standing.label }}{% if summary.total %} · {{ summary.verified }}/{{ summary.total }}{% endif %}
 </span>

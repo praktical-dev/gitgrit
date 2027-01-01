@@ -39,7 +39,7 @@ class ProjectReportViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Pinned images")
         self.assertContains(response, "License file")
-        self.assertContains(response, "Not run")
+        self.assertContains(response, "Not run yet")
         self.assertContains(response, "Base image is unpinned")
         evidence = Evidence.objects.get()
         self.assertContains(response, reverse("evidence_proof", args=[evidence.pk]))  # click for the proof
@@ -55,6 +55,28 @@ class ProjectReportViewTests(TestCase):
         docker = next(c for c in data["controls"] if c["standard"] == "Pinned images")
         self.assertEqual(docker["conclusion"], "fails")
         self.assertEqual(docker["evidence_items"][0]["verification"]["state"], "verified")
+
+    def test_the_reader_picks_what_it_lists(self):
+        ruby = baker.make("app.Standard", tenant=self.tenant, name="Ruby version", criteria={"languages": ["Ruby"]})
+        ProjectStandard.objects.create(project=self.project, standard=ruby)
+        url = reverse("project_report", args=[self.project.pk])
+
+        self.assertContains(self.client.get(url), "Does not apply")
+        short = self.client.get(url, {"show": "attention", "evidence": "0"})
+
+        self.assertNotContains(short, "Ruby version")
+        self.assertContains(short, "Unpinned base image")
+        self.assertNotContains(short, "Base image is unpinned")
+        self.assertContains(short, "2 of 2 standards")
+        data = self.client.get(reverse("project_report_json", args=[self.project.pk]), {"show": "attention"}).json()
+        self.assertEqual({c["standard"] for c in data["controls"]}, {"Pinned images", "License file"})
+
+    def test_a_run_links_to_its_place_in_the_report(self):
+        run = StandardExecution.objects.get()
+        place = f"{reverse('project_report', args=[self.project.pk])}#control-{self.docker.pk}"
+        self.assertContains(self.client.get(reverse("standard_execution_detail", args=[run.pk])), place)
+        StandardExecution.objects.filter(pk=run.pk).update(ref="feature/x")
+        self.assertNotContains(self.client.get(reverse("standard_execution_detail", args=[run.pk])), place)
 
     def test_another_workspace_cannot_read_it(self):
         other = baker.make("app.Project")
