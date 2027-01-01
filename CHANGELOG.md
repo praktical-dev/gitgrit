@@ -7,6 +7,10 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.34.1] - 2027-01-01
+
+- Standards that `import yaml` work again: 0.34.0 left the library out of the sandbox
+
 ## [0.34.0] - 2027-01-01
 
 - AI standards no longer end in an error when the model leaves the verdict out of its answer: it is asked again
