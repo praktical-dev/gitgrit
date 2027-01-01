@@ -16,7 +16,7 @@ class EvidenceStanding(StrEnum):
         return {
             EvidenceStanding.VERIFIED: "Evidence verified",
             EvidenceStanding.PARTIAL: "Partly verified",
-            EvidenceStanding.CONTESTED: "Evidence contested",
+            EvidenceStanding.CONTESTED: "Evidence contradicted",
             EvidenceStanding.UNSUPPORTED: "No evidence",
         }[self]
 

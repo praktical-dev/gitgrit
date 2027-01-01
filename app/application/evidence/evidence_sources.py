@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 
 from app.domain.evidence import PathScope, RootedSource, Source
 from app.domain.models import Project
@@ -12,11 +13,12 @@ logger = logging.getLogger(__name__)
 
 class EvidenceSources:
     """The files the verifier reads a run's evidence against: the project's
-    and its repository's, at the revision the run read. One per job, so a
-    project's platform client is made once."""
+    and its repository's, at the revision the run read. One per job, whose
+    runs may go at once (``StandardEngine.run_standards``): each thread makes
+    a project's platform client once and never shares it."""
 
     def __init__(self):
-        self._clients: dict = {}
+        self._local = threading.local()
 
     def for_run(self, project: Project, revision: str, commit_dir: str | None = None) -> dict[PathScope, Source]:
         """``commit_dir`` holds an artifact project's files for the run;
@@ -36,11 +38,12 @@ class EvidenceSources:
         }
 
     def _client(self, project: Project):
+        clients = self._local.__dict__.setdefault("clients", {})
         key = project.platform_connection_id
-        if key not in self._clients:
+        if key not in clients:
             try:
-                self._clients[key] = get_platform_client(project.platform_connection)
+                clients[key] = get_platform_client(project.platform_connection)
             except Exception:
                 logger.exception("No platform client to verify evidence for %s", project.name)
-                self._clients[key] = None
-        return self._clients[key]
+                clients[key] = None
+        return clients[key]

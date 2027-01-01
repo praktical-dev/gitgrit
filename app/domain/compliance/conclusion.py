@@ -48,7 +48,7 @@ class Conclusion(StrEnum):
     def label(self) -> str:
         return {
             Conclusion.FAILS: "Does not hold",
-            Conclusion.CONTESTED: "Evidence contested",
+            Conclusion.CONTESTED: "Evidence contradicted",
             Conclusion.ERROR: "Could not be checked",
             Conclusion.NOT_RUN: "Not run",
             Conclusion.HOLDS_UNVERIFIED: "Holds, evidence incomplete",
