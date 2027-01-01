@@ -3,7 +3,7 @@ from __future__ import annotations
 from app.presentation.map_node import NODE_H, NODE_W, MapNode
 
 GAP_X, ROW_H, MARGIN = 70, 110, 20
-MIN_WIDTH = 1000  # the map spans the page; a wider viewBox keeps boxes at their size
+MIN_SCALE = 0.6  # on a narrow screen the map shrinks to this, then scrolls
 
 
 class StackMap:
@@ -43,7 +43,8 @@ class StackMap:
             by_row[rows - 1 - rank[sid]].append(sid)
 
         widest = max((len(r) for r in by_row), default=0)
-        self.width = int(max(MIN_WIDTH, widest * NODE_W + (widest - 1) * GAP_X + 2 * MARGIN))
+        self.width = int(widest * NODE_W + max(widest - 1, 0) * GAP_X + 2 * MARGIN)
+        self.min_width = round(self.width * MIN_SCALE)
         self.height = rows * ROW_H - (ROW_H - NODE_H) + 2 * MARGIN if stacks else 0
 
         self.nodes, at = [], {}

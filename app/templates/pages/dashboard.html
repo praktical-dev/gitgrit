@@ -5,7 +5,8 @@
 
 {% block extra_head %}
   <style>
-    .gg-cockpit { margin-inline: auto; max-width: 1240px; }
+    /* Its own layer: whatever z-index a gauge, tip or menu in here has, it stays under the sticky navbar. */
+    .gg-cockpit { margin-inline: auto; max-width: 1240px; isolation: isolate; }
     .gg-eyebrow { font-family: var(--gg-font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gg-text-dim); }
     .gg-cluster {
       border: 1px solid var(--gg-border); border-radius: 1.25rem;
@@ -24,6 +25,7 @@
     .gg-dial-digits { fill: #e2e8f0; font-family: var(--gg-font-mono); font-weight: 700; }
     .gg-lamp { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.7rem; border-radius: 0.6rem;
                border: 1px solid var(--gg-border); background: #0f1218; color: #3d4556; }
+    .gg-lamp svg { flex: none; }
     .gg-lamp[data-lit] { color: var(--gg-tone-color);
                          border-color: color-mix(in srgb, var(--gg-tone-color) 60%, transparent);
                          background: color-mix(in srgb, var(--gg-tone-color) 9%, #0f1218);
@@ -53,6 +55,29 @@
     .gg-map-grid { background-color: #0f1218; background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px); background-size: 32px 32px; }
     .gg-map-node rect { fill: var(--gg-surface); stroke: var(--gg-border); stroke-width: 1.5; transition: stroke .15s; }
     .gg-map-node:hover rect, .gg-map-node:focus rect { stroke: var(--gg-primary); }
+    @media (max-width: 767px) {
+      /* The health counts' project lists open centred under the row, not off the side of the screen. */
+      [data-health-counts] > .dropdown { position: static; }
+      [data-health-counts] > .dropdown > .dropdown-content { left: 50%; right: auto; translate: -50% 0; max-width: 100%; }
+      /* Tables read as cards: the name and grade first, then the rest, each with its label. */
+      .gg-card-table, .gg-card-table tbody { display: block; }
+      .gg-card-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .gg-card-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding-block: 0.75rem; }
+      .gg-card-table td { display: block; padding: 0; max-width: 100%; text-align: start; }
+      .gg-card-table td[data-cell="name"] { flex: 1 1 calc(100% - 3rem); min-width: 0; }  /* room beside it for a grade only */
+      .gg-card-table td[data-cell="wide"] { flex: 1 0 100%; min-width: 0; }
+      .gg-card-table td[data-label]::before { content: attr(data-label) " "; font-size: 0.75rem; color: var(--gg-text-dim); }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .gg-card-table :is(th, td) { padding-inline: 0.25rem; }  /* every column fits a tablet */
+    }
+    @media (max-width: 639px) {
+      /* Four tabs on one line, sharing its width. */
+      [data-dashboard-tabs] > [role="tablist"] { display: flex; flex-wrap: nowrap; align-self: stretch; }
+      [data-dashboard-tabs] .tab { flex: 1 1 auto; padding-inline: 0.25rem; font-size: 0.6875rem; letter-spacing: 0; white-space: nowrap; }
+      /* The chart shrinks with the screen; its labels must not. */
+      [data-trend] svg text { font-size: 18px; }
+    }
   </style>
 {% endblock %}
 
@@ -62,10 +87,10 @@
 <div class="gg-cockpit flex flex-col gap-7" data-cockpit>
 
   {% comment %}The headline is the status: reassurance first, then what needs you.{% endcomment %}
-  <div class="flex flex-wrap items-end justify-between gap-3">
-    <div class="flex flex-col gap-1.5">
+  <div class="flex items-start sm:items-end justify-between gap-3">
+    <div class="flex flex-col gap-1.5 min-w-0">
       <span class="gg-eyebrow">{{ current_tenant.name }}</span>
-      <h1 class="text-3xl font-bold" data-headline>
+      <h1 class="text-2xl sm:text-3xl font-bold" data-headline>
         You're in control.
         <span class="text-primary">{% if h.failed and h.needs_attention %}{{ h.failed }} failed, {{ h.needs_attention }} need{{ h.needs_attention|pluralize:"s," }} attention.{% elif h.failed %}{{ h.failed }} failed.{% elif h.needs_attention %}{{ h.needs_attention }} need{{ h.needs_attention|pluralize:"s," }} attention.{% else %}Nothing needs you now.{% endif %}</span>
       </h1>
@@ -75,7 +100,7 @@
         <a href="{% url 'standard_list' %}" class="hover:underline"><b class="text-base-content font-semibold">{{ standard_count }}</b> standard{{ standard_count|pluralize }}</a>
       </span>
     </div>
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-3 shrink-0">
       <div class="dropdown dropdown-end">
         <button type="button" tabindex="0" class="btn btn-sm btn-primary gap-1">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="w-4 h-4 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
@@ -103,7 +128,7 @@
 
   {% comment %}Below the cluster, one tab at a time: what needs you, delivery, AI usage, the stack map. The tab
   is kept in the URL's hash, so links into it (the lamps and the fuel gauge) open it.{% endcomment %}
-  <div class="flex flex-col gap-5" data-dashboard-tabs>
+  <div class="flex flex-col gap-5 scroll-mt-20" data-dashboard-tabs>
     <div role="tablist" aria-label="Dashboard views" class="tabs tabs-boxed self-start bg-base-100">
       <a role="tab" href="#tab-overview" class="tab tab-active" aria-selected="true" aria-controls="tab-overview" data-tab="tab-overview">Needs you</a>
       <a role="tab" href="#tab-delivery" class="tab" aria-selected="false" aria-controls="tab-delivery" data-tab="tab-delivery">Delivery</a>
@@ -114,22 +139,22 @@
     <div id="tab-overview" role="tabpanel" data-tab-panel>
   <div class="grid gap-5 items-start grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
     {% comment %}The projects that need you: failed first, each with its grade and why.{% endcomment %}
-    <section id="where" aria-labelledby="where-title" class="gg-panel p-6 flex flex-col gap-3.5 min-w-0" data-light-targets>
+    <section id="where" aria-labelledby="where-title" class="gg-panel p-4 sm:p-6 flex flex-col gap-3.5 min-w-0" data-light-targets>
       <h2 id="where-title" class="text-lg font-semibold">Where the lights point</h2>
       {% if attention_rows %}
         <div class="overflow-x-auto">
-          <table class="table table-sm">
+          <table class="table table-sm gg-card-table">
             <thead>
               <tr class="gg-eyebrow"><th>Project</th><th>Grade</th><th class="w-full">Why</th><th>Owner</th><th>Stack</th></tr>
             </thead>
             <tbody>
               {% for row, why in attention_rows|slice:":5" %}
                 <tr data-row-tone="{{ row.tone }}">
-                  <td class="font-mono text-sm whitespace-nowrap max-w-[14rem] truncate"><a href="{% url 'project_detail' row.project.pk %}" class="link link-hover" title="{{ row.project.name }}">{{ row.project.name }}</a></td>
+                  <td data-cell="name" class="font-mono text-sm whitespace-nowrap max-w-[14rem] truncate"><a href="{% url 'project_detail' row.project.pk %}" class="link link-hover" title="{{ row.project.name }}">{{ row.project.name }}</a></td>
                   <td>{% if row.score and row.score.outcome != "no_score" %}{% score row.score.value failed=row.score.failed size="sm" %}{% else %}<span style="color: var(--gg-text-dim)">&mdash;</span>{% endif %}</td>
-                  <td class="text-sm min-w-[12rem]"{% if row.tone != "failed" %} style="color: var(--gg-text-dim)"{% endif %}><div class="line-clamp-2 break-words" data-why-text>{{ why|default:"Grade below A" }}</div><button type="button" class="link link-primary link-hover text-xs" data-why-toggle aria-expanded="false" hidden>See more</button></td>
-                  <td class="text-sm whitespace-nowrap">{% if row.owner %}{{ row.owner }}{% else %}<span style="color: var(--gg-text-dim)">No owner</span>{% endif %}</td>
-                  <td class="text-sm whitespace-nowrap" style="color: var(--gg-text-dim)">{{ row.stacks|join:", "|default:"—" }}</td>
+                  <td data-cell="wide" class="text-sm min-w-[12rem]"{% if row.tone != "failed" %} style="color: var(--gg-text-dim)"{% endif %}><div class="line-clamp-2 break-words" data-why-text>{{ why|default:"Grade below A" }}</div><button type="button" class="link link-primary link-hover text-xs" data-why-toggle aria-expanded="false" hidden>See more</button></td>
+                  <td data-label="Owner" class="text-sm whitespace-nowrap">{% if row.owner %}{{ row.owner }}{% else %}<span style="color: var(--gg-text-dim)">No owner</span>{% endif %}</td>
+                  <td data-label="Stack" class="text-sm md:whitespace-nowrap" style="color: var(--gg-text-dim)">{{ row.stacks|join:", "|default:"—" }}</td>
                 </tr>
               {% endfor %}
             </tbody>
@@ -142,7 +167,7 @@
     </section>
 
     {% comment %}Healthy projects, week by week: is the workspace getting better?{% endcomment %}
-    <section aria-labelledby="trend-title" class="gg-panel p-6 flex flex-col gap-3.5 min-w-0" data-trend>
+    <section aria-labelledby="trend-title" class="gg-panel p-4 sm:p-6 flex flex-col gap-3.5 min-w-0" data-trend>
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex flex-col gap-1">
           <h2 id="trend-title" class="gg-eyebrow">Healthy projects &middot; last 4 weeks</h2>
@@ -156,7 +181,7 @@
           <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3.5 border-t-2 border-dashed" style="border-color: #5a6478" aria-hidden="true"></span>All projects</span>
         </div>
       </div>
-      <svg viewBox="0 0 560 240" class="w-full h-auto" role="img"
+      <svg viewBox="0 0 560 240" class="w-full h-auto max-w-2xl xl:max-w-none mx-auto" role="img"
            aria-label="Healthy projects over the last 4 weeks:{% for p in trend.healthy %} {{ p.value }} on {{ p.label }}{% if not forloop.last %},{% endif %}{% endfor %}, of {{ trend.last.total }}.">
         <g stroke="#171b25" stroke-width="1">{% for y, v in trend.ticks %}<line x1="40" y1="{{ y }}" x2="540" y2="{{ y }}"/>{% endfor %}</g>
         <g fill="#8892a4" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="end">{% for y, v in trend.ticks %}<text x="32" y="{{ y }}" dy="4">{{ v }}</text>{% endfor %}</g>
@@ -175,14 +200,14 @@
 
     <div id="tab-map" role="tabpanel" data-tab-panel hidden>
   {% comment %}Stack map: dependants above what they depend on; each stack's projects counted by health.{% endcomment %}
-  <section aria-labelledby="map-title" class="gg-map-grid rounded-xl border border-base-300 px-8 pt-6 pb-5 flex flex-col gap-3 min-w-0 overflow-hidden" style="box-shadow: var(--gg-shadow-inset), var(--gg-shadow-card)" data-stack-map data-stack-health>
+  <section aria-labelledby="map-title" class="gg-map-grid rounded-xl border border-base-300 px-4 sm:px-8 pt-6 pb-5 flex flex-col gap-3 min-w-0 overflow-hidden" style="box-shadow: var(--gg-shadow-inset), var(--gg-shadow-card)" data-stack-map data-stack-health>
     <div class="flex flex-wrap items-baseline justify-between gap-3">
       <h2 id="map-title" class="gg-eyebrow">Stack map{% if map_updated_at %} <span class="normal-case tracking-normal opacity-70" id="map-updated">&middot; updated {% local_time map_updated_at "d/m/y" %}</span>{% endif %}</h2>
       {% if map_freshness %}{% include "partials/map_freshness.html" %}{% endif %}
       <a href="{% url 'stack_list' %}" class="link link-primary link-hover text-sm">All stacks &rarr;</a>
     </div>
     {% if stack_map.nodes %}
-      <div class="overflow-x-auto"><div style="min-width: 640px;">
+      <div class="overflow-x-auto"><div class="mx-auto" style="max-width: {{ stack_map.width }}px; min-width: {{ stack_map.min_width }}px;">
         <svg viewBox="0 0 {{ stack_map.width }} {{ stack_map.height }}" class="w-full h-auto block" role="img" aria-label="Stack map: each stack with its projects counted by health; arrows point to what a stack depends on.">
           <defs><marker id="gg-map-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="rgba(255,255,255,0.4)"/></marker></defs>
           <g fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" stroke-linejoin="round">{% for d in stack_map.edges %}<path d="{{ d }}" marker-end="url(#gg-map-arrow)"/>{% endfor %}</g>
@@ -275,54 +300,54 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div class="flex flex-col gap-1.5">
       <span class="gg-eyebrow">{{ current_tenant.name }}</span>
-      <h1 class="text-3xl font-bold">You're in control. <span class="text-primary">Let's get your first project checked.</span></h1>
+      <h1 class="text-2xl sm:text-3xl font-bold">You're in control. <span class="text-primary">Let's get your first project checked.</span></h1>
     </div>
   </div>
 
   {% include "partials/cockpit_cluster.html" %}
 
-  <section aria-labelledby="preflight-title" class="gg-panel p-6 flex flex-col gap-2 scroll-mt-24" data-preflight{% if not project_count or not standard_count %} data-preflight-focus{% endif %}>
+  <section aria-labelledby="preflight-title" class="gg-panel p-4 sm:p-6 flex flex-col gap-2 scroll-mt-24" data-preflight{% if not project_count or not standard_count %} data-preflight-focus{% endif %}>
     <h2 id="preflight-title" class="text-lg font-semibold">Pre-flight checklist</h2>
     <ol class="flex flex-col">
-      <li class="flex items-start gap-4 py-3 border-b border-base-300" data-step="connect" data-done="{{ has_connections|yesno:'true,false' }}">
+      <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="connect" data-done="{{ has_connections|yesno:'true,false' }}">
         {% include "partials/preflight_mark.html" with done=has_connections number=1 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Connect a git platform</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">{% if has_connections %}Connected.{% elif is_admin %}Projects come from GitHub or GitLab. Open <a href="{% url 'tenant_settings' %}#section-connections" class="link link-primary">workspace settings</a> to connect one.{% else %}A workspace admin connects GitHub or GitLab.{% endif %}</p>
         </div>
-        {% if is_admin and not has_connections %}<a href="{% url 'tenant_settings' %}#section-connections" class="btn btn-sm btn-primary shrink-0">Connect git platform</a>{% endif %}
+        {% if is_admin and not has_connections %}<a href="{% url 'tenant_settings' %}#section-connections" class="btn btn-sm btn-primary shrink-0 max-sm:w-full">Connect git platform</a>{% endif %}
       </li>
-      <li class="flex items-start gap-4 py-3 border-b border-base-300" data-step="project">
+      <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="project">
         {% include "partials/preflight_mark.html" with done=False number=2 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Add your first project</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">GitGrit checks every push against your standards.</p>
         </div>
-        <a href="{% url 'add_project_select' %}" class="btn btn-sm {% if is_admin and not has_connections %}btn-ghost{% else %}btn-primary{% endif %} shrink-0">Add project</a>
+        <a href="{% url 'add_project_select' %}" class="btn btn-sm {% if is_admin and not has_connections %}btn-ghost{% else %}btn-primary{% endif %} shrink-0 max-sm:w-full">Add project</a>
       </li>
-      <li class="flex items-start gap-4 py-3 border-b border-base-300" data-step="standards">
+      <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="standards">
         {% include "partials/preflight_mark.html" with done=standard_count number=3 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Pick your standards</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">{% if standard_count %}{{ standard_count }} standard{{ standard_count|pluralize }} ready.{% else %}Start from the marketplace, or write your own.{% endif %}</p>
         </div>
-        <a href="{% url 'marketplace_browse' %}" class="btn btn-sm btn-ghost shrink-0">Browse marketplace</a>
+        <a href="{% url 'marketplace_browse' %}" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">Browse marketplace</a>
       </li>
-      <li class="flex items-start gap-4 py-3 border-b border-base-300" data-step="ai-budget" data-done="{{ fuel.has_budget|yesno:'true,false' }}">
+      <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="ai-budget" data-done="{{ fuel.has_budget|yesno:'true,false' }}">
         {% include "partials/preflight_mark.html" with done=fuel.has_budget number=4 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Give your AI models a budget <span class="font-normal text-sm" style="color: var(--gg-text-dim)">(for LLM standards and the dependency map)</span></p>
           <p class="text-sm" style="color: var(--gg-text-dim)">{% if fuel.has_budget %}{{ fuel.summary.total }} budget{{ fuel.summary.total|pluralize }} set.{% else %}Only models with a budget can run, so nothing spends before you decide it may.{% endif %}</p>
         </div>
-        {% if is_admin %}<a href="{% url 'tenant_settings' %}#section-llm" class="btn btn-sm btn-ghost shrink-0">{% if fuel.has_budget %}Budgets{% else %}Set budgets{% endif %}</a>{% endif %}
+        {% if is_admin %}<a href="{% url 'tenant_settings' %}#section-llm" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">{% if fuel.has_budget %}Budgets{% else %}Set budgets{% endif %}</a>{% endif %}
       </li>
-      <li class="flex items-start gap-4 py-3" data-step="stack">
+      <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3" data-step="stack">
         {% include "partials/preflight_mark.html" with done=False number=5 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Group projects into a stack</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">A stack is a system: its projects, their health and a map of how they connect.</p>
         </div>
-        <a href="{% url 'create_stack' %}" class="btn btn-sm btn-ghost shrink-0">Create stack</a>
+        <a href="{% url 'create_stack' %}" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">Create stack</a>
       </li>
     </ol>
   </section>
