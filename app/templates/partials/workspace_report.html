@@ -47,7 +47,7 @@ report and a saved copy.{% endcomment %}{% load time_tags %}
     <h2 class="card-title">Overview</h2>
     <div class="overflow-x-auto">
       <table class="table table-sm report-grid">
-        <thead><tr><th class="sticky left-0 z-10 max-sm:bg-base-100{% if page.projects|length > 6 %} bg-base-100{% endif %}">Standard</th>{% for project in page.projects %}<th class="text-center font-medium" title="{{ project.name }}"><span class="block max-w-28 truncate mx-auto">{{ project.name }}</span></th>{% endfor %}</tr></thead>
+        <thead><tr><th class="sticky left-0 z-10 max-sm:bg-base-100{% if page.projects|length > 6 %} bg-base-100{% endif %}">Standard</th>{% for project in page.projects %}<th class="text-center align-bottom font-medium" title="{{ project.name }}"><span class="block min-w-20 max-w-28 whitespace-normal wrap-anywhere line-clamp-3 mx-auto">{{ project.name }}</span></th>{% endfor %}</tr></thead>
         <tbody>
           {% for s in page.standards %}
             <tr>
