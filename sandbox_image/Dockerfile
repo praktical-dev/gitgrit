@@ -4,8 +4,9 @@ FROM python:3.13-slim
 # rebuilt.
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
-# The only package here is pydantic, for the answers of LLM-based standards; the
-# LLM client (llm_client/) is our own and uses the standard library. Hashes make
+# pydantic is for the answers of LLM-based standards; the LLM client (llm_client/)
+# is our own and uses the standard library. pyyaml is for standards that read
+# YAML, such as CI workflows: customers' code imports it, so it stays. Hashes make
 # pip refuse a package that changed after we pinned it. To update:
 #   uv pip compile --generate-hashes --python-version 3.13 --universal \
 #     sandbox_image/requirements.in -o sandbox_image/requirements.txt
