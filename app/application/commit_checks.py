@@ -96,14 +96,17 @@ def pin_head_commits(project, executions) -> None:
     manual or coverage-change run) to its branch's head commit, before the
     runs read the repository. A check the platform cannot resolve stays
     unpinned and its runs read the branch."""
-    checks = {e.commit_check for e in executions if e.commit_check and not e.commit_check.commit_sha}
-    for check in checks:
+    unpinned = [e.commit_check for e in executions if e.commit_check and not e.commit_check.commit_sha]
+    for check in set(unpinned):
         head = resolve_head_commit(project, check.branch)
         if head.get("sha"):
             CommitCheck.objects.filter(pk=check.pk, commit_sha="").update(
                 commit_sha=head["sha"],
                 committed_at=parse_datetime(head["date"]) if head.get("date") else None,
             )
+    # Each run holds its own copy of its check, and reads the commit there.
+    for check in unpinned:
+        check.refresh_from_db(fields=["commit_sha", "committed_at"])
 
 
 @dataclass
