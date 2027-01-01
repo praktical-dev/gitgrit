@@ -5,8 +5,9 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class TourSpot:
-    """One tooltip: what it says about the element ``anchor`` (a CSS
-    selector) selects on ``page`` (a URL name). ``until`` is a selector: once
+    """One tooltip: what it says about the element ``anchor`` selects on
+    ``page`` (a URL name). An anchor is a CSS selector, or several joined by
+    ", ", the preferred one first. ``until`` is a selector: once
     it matches, the member has moved past this spot. ``body`` is our own HTML,
     never anything a user typed."""
 

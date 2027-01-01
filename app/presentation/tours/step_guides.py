@@ -47,7 +47,7 @@ _AGENT = StepGuide(
             "[data-tour=agent-steps]",
             "Put your agent to work",
             "Your agent uses GitGrit through the command line: it reads what failed, fixes it "
-            "and checks again. Follow these three steps. The tour moves on once you have signed in.",
+            "and checks again. Do all three steps: the last one tells your agent when to use it.",
         ),
     ),
 )
@@ -163,8 +163,8 @@ def _result(title: str) -> StepGuide:
                 "[data-overview-health]",
                 title,
                 "It is the grade of the newest commit on the main branch. Each standard that "
-                "fails lowers it, and a <b>Required</b> one that fails makes it an F. The first "
-                "results can take a minute.",
+                "fails lowers it, and a <b>Required</b> one that fails makes it an F. No grade yet? "
+                "The checks are still running: reload the page in a minute.",
             ),
             TourSpot(
                 "project_detail",
@@ -207,8 +207,15 @@ _WRITE = StepGuide(
             "create_standard",
             "[data-tour=standard-tests]",
             "Try it before you save",
-            "Under <b>Tests</b>, press <b>Run</b> on a test case. It runs your function on a "
-            "made-up project and compares the answer with the one you expect.",
+            "Open <b>Tests</b>. A test case is a made-up project and the answer you expect for it.",
+            until="#tab-tests:not(.hidden)",
+        ),
+        TourSpot(
+            "create_standard",
+            "#tab-tests",
+            "Run the test cases",
+            "Press <b>Run</b> on each. GitGrit runs your function and shows where its answer "
+            "differs from the one you expect.",
         ),
         TourSpot(
             "create_standard",

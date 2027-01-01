@@ -124,10 +124,19 @@ export class GuidedTour {
     for (let index = this.passedSpots; index < spots.length; index += 1) {
       const { anchor, until } = spots[index];
       if (until && document.querySelector(until)) continue;
-      const element = [...document.querySelectorAll(anchor)].find((found) => (
+      const element = this._seen(anchor);
+      if (element) return { index, element, ...spots[index] };
+    }
+    return null;
+  }
+
+  // The anchor's selectors are in order of preference, unlike a selector list, which finds the first on the page.
+  _seen(anchor) {
+    for (const selector of anchor.split(', ')) {
+      const element = [...document.querySelectorAll(selector)].find((found) => (
         found.checkVisibility({ visibilityProperty: true }) && found.getBoundingClientRect().width
       ));
-      if (element) return { index, element, ...spots[index] };
+      if (element) return element;
     }
     return null;
   }
@@ -164,7 +173,7 @@ export class GuidedTour {
       hint = more ? '' : 'The tour moves on when this is done.';
     }
     if (this.tour.asks && !this.tour.putOff) buttons.unshift({ text: 'Do this later', action: 'moveOn' });
-    return { progress: this._progress(), title, body, hint, buttons };
+    return { progress: this._progress(), title, body, hint, buttons, over: this.tour.last };
   }
 
   // On a page the step does not happen on: the way there.

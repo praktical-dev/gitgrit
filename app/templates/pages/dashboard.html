@@ -318,7 +318,7 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
           <p class="font-semibold">Pick your standards</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">{% if standard_count %}{{ standard_count }} standard{{ standard_count|pluralize }} ready.{% else %}Start from the marketplace, or write your own.{% endif %}</p>
         </div>
-        <a href="{% url 'marketplace_browse' %}" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">Browse marketplace</a>
+        <a href="{% url 'marketplace_browse' %}" class="btn btn-sm {% if standard_count %}btn-ghost{% else %}btn-primary{% endif %} shrink-0 max-sm:w-full">Browse marketplace</a>
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="connect" data-done="{{ has_connections|yesno:'true,false' }}">
         {% include "partials/preflight_mark.html" with done=has_connections number=2 %}
@@ -326,7 +326,7 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
           <p class="font-semibold">Connect a git platform</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">{% if has_connections %}Connected.{% elif is_admin %}Projects come from GitHub or GitLab. Open <a href="{% url 'tenant_settings' %}#section-connections" class="link link-primary">workspace settings</a> to connect one.{% else %}A workspace admin connects GitHub or GitLab.{% endif %}</p>
         </div>
-        {% if is_admin and not has_connections %}<a href="{% url 'tenant_settings' %}#section-connections" class="btn btn-sm btn-primary shrink-0 max-sm:w-full">Connect git platform</a>{% endif %}
+        {% if is_admin and not has_connections %}<a href="{% url 'tenant_settings' %}#section-connections" class="btn btn-sm {% if standard_count %}btn-primary{% else %}btn-ghost{% endif %} shrink-0 max-sm:w-full">Connect git platform</a>{% endif %}
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="project">
         {% include "partials/preflight_mark.html" with done=False number=3 %}
@@ -334,7 +334,7 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
           <p class="font-semibold">Add your first project</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">GitGrit checks every push against your standards.</p>
         </div>
-        <a href="{% url 'add_project_select' %}" class="btn btn-sm {% if is_admin and not has_connections %}btn-ghost{% else %}btn-primary{% endif %} shrink-0 max-sm:w-full">Add project</a>
+        <a href="{% url 'add_project_select' %}" class="btn btn-sm {% if not standard_count or is_admin and not has_connections %}btn-ghost{% else %}btn-primary{% endif %} shrink-0 max-sm:w-full">Add project</a>
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="ai-budget" data-done="{{ fuel.has_budget|yesno:'true,false' }}">
         {% include "partials/preflight_mark.html" with done=fuel.has_budget number=4 %}

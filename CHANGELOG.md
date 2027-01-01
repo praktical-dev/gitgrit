@@ -7,6 +7,11 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Guided tour: whoever starts a workspace is led, on the real pages, from installing standards to a first grade, a standard of their own and a connected agent. Everyone who joins later gets a short tour of what is there. "Take the tour" in the profile menu starts it again
+- New page "Connect your agent": install the command line, sign in, and the note to put in `AGENTS.md`
+- A new standard can start from an example: `/standards/new/?example=runbook`
+- Pre-flight checklist: standards first, then the connection and the project
+
 ## [0.32.1] - 2027-01-01
 
 - Dashboard: fits phones and tablets (gauges, tables, AI budgets and the stack map), and nothing on it covers the navbar when it scrolls
