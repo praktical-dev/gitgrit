@@ -34,13 +34,15 @@ class TestStackManagement(PublicAPITestCase):
         stack = baker.make("app.Stack", tenant=self.tenant, name="Web")
         assert self.send("patch", f"{self.ws}/stacks/{stack.pk}/", {"name": " "}).status_code == 400
 
-    def test_members_manage_stacks(self):
-        member = baker.make("app.User")
-        baker.make("app.Membership", user=member, tenant=self.tenant, role="member")
+    def test_maintainers_manage_stacks_and_members_do_not(self):
         from tests.api.test_public_api import make_oauth_token
 
-        self.auth = {"Authorization": f"Bearer {make_oauth_token(member)}"}
-        assert self.send("post", f"{self.ws}/stacks/", {"name": "Web"}).status_code == 201
+        for role, status in (("maintainer", 201), ("member", 403)):
+            with self.subTest(role=role):
+                user = baker.make("app.User")
+                baker.make("app.Membership", user=user, tenant=self.tenant, role=role)
+                self.auth = {"Authorization": f"Bearer {make_oauth_token(user)}"}
+                assert self.send("post", f"{self.ws}/stacks/", {"name": role}).status_code == status
 
     def test_another_workspaces_stack_is_404(self):
         other = baker.make("app.Stack", tenant=baker.make("app.Tenant"))

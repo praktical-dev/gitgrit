@@ -231,7 +231,7 @@ class TestMemberRoles(TestCase):
         assert self._role_url(self.admin) in html
         assert self._role_url(self.member) in html
         assert self._role_url(self.owner) not in html
-        assert 'value="owner"' in html
+        assert 'data-role-option="owner"' in html
         assert reverse("remove_member", args=[self.owner.pk]) not in html
 
     def test_admin_dropdown_has_no_owner_option(self):
@@ -239,7 +239,7 @@ class TestMemberRoles(TestCase):
 
         assert self._role_url(self.member) in html
         assert self._role_url(self.owner) not in html
-        assert '<option value="owner"' not in html
+        assert 'data-role-option="owner"' not in html
 
     def test_member_sees_no_dropdown(self):
         assert "change_member_role" not in self._settings_html(self.member)

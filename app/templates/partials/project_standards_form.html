@@ -4,7 +4,9 @@
 <form method="post" action="{% url 'project_standards' project.pk %}">
   {% csrf_token %}
   {% include "partials/standard_picker.html" %}
+  {% if can.attach_standards %}
   <div class="flex justify-end pt-4">
     <button type="submit" class="btn btn-primary btn-sm">Save</button>
   </div>
+  {% endif %}
 </form>

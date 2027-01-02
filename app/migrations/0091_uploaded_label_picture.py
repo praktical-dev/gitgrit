@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('app', '0089_standard_guidance'),
+        ('app', '0090_standard_guidance'),
     ]
 
     operations = [

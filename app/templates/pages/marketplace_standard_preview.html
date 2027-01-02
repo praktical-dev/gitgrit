@@ -11,21 +11,21 @@
     <div>
       {% if installed_standard %}
         {% if update_available %}
-          <form method="post" action="{% url 'update_marketplace_standard' mp_standard.slug %}" class="inline">
+          {% if can.manage_standards %}<form method="post" action="{% url 'update_marketplace_standard' mp_standard.slug %}" class="inline">
             {% csrf_token %}
             <button type="submit" class="btn btn-warning btn-sm"
                     onclick="return confirm('This will overwrite your current standard code with the marketplace version. Continue?')">
               Update to v{{ mp_standard.version }}
             </button>
-          </form>
+          </form>{% endif %}
         {% else %}
           <span class="badge badge-success">Installed (v{{ installed_standard.source_version }})</span>
         {% endif %}
       {% else %}
-        <form method="post" action="{% url 'install_marketplace_standard' mp_standard.slug %}" class="inline">
+        {% if can.manage_standards %}<form method="post" action="{% url 'install_marketplace_standard' mp_standard.slug %}" class="inline">
           {% csrf_token %}
           <button type="submit" class="btn btn-primary btn-sm" data-tour="install-standard">Install</button>
-        </form>
+        </form>{% endif %}
       {% endif %}
     </div>
   </div>

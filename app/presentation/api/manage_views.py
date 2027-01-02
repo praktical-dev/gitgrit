@@ -3,8 +3,8 @@ attached standards and the marketplace.
 
 Thin wrappers over ``project_management``, ``marketplace_service`` and
 ``StandardService`` — the same services the web views use — so the CLI and
-the browser stay in step. Connections are for owners and admins; everything
-else is open to any member and to workspace tokens.
+the browser stay in step. Each view names the permission its changes take
+(``app.domain.workspace_permissions``).
 """
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -15,6 +15,7 @@ from app.application import project_management as pm
 from app.application.errors import NotFoundError
 from app.application.standard_service import StandardService
 from app.domain.models import AuthMethod, MarketplacePack, MarketplaceStandard, Project
+from app.domain.workspace_permissions import Permission
 from app.presentation.api import serializers as s
 from app.presentation.api import views
 from app.presentation.api.views import ProjectListView, WorkspaceAPIView
@@ -106,6 +107,8 @@ def _pack(pack: MarketplacePack, installed: dict) -> dict:
 
 
 class ConnectionListView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_CONNECTIONS}
+
     @extend_schema(
         operation_id="list_connections",
         tags=["connections"],
@@ -128,7 +131,6 @@ class ConnectionListView(WorkspaceAPIView):
         responses={201: s.ConnectionSerializer},
     )
     def post(self, request, **_):
-        self.require_admin()
         body = s.ConnectionCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
@@ -143,6 +145,8 @@ class ConnectionListView(WorkspaceAPIView):
 
 
 class RepositoryListView(WorkspaceAPIView):
+    permissions = {"GET": Permission.SET_UP_PROJECTS}
+
     @extend_schema(
         operation_id="list_repositories",
         tags=["connections"],
@@ -163,6 +167,8 @@ class RepositoryListView(WorkspaceAPIView):
 
 class ProjectsView(ProjectListView):
     """The projects collection: listing (inherited) and adding."""
+
+    permissions = {"POST": Permission.SET_UP_PROJECTS}
 
     @extend_schema(
         operation_id="create_project",
@@ -240,6 +246,8 @@ class ProjectsView(ProjectListView):
 
 
 class ProjectDetailView(WorkspaceAPIView):
+    permissions = {"PATCH": Permission.SET_UP_PROJECTS, "DELETE": Permission.DELETE_PROJECTS}
+
     @extend_schema(
         operation_id="get_project",
         tags=["projects"],
@@ -279,6 +287,8 @@ class ProjectDetailView(WorkspaceAPIView):
 class ProjectStandardsView(views.ProjectStandardsView):
     """A project's standards: the active ones (inherited), attaching, detaching."""
 
+    permissions = {"POST": Permission.ATTACH_STANDARDS}
+
     @extend_schema(
         operation_id="attach_project_standards",
         tags=["projects"],
@@ -297,6 +307,8 @@ class ProjectStandardsView(views.ProjectStandardsView):
 
 
 class ProjectStandardView(WorkspaceAPIView):
+    permissions = {"DELETE": Permission.MANAGE_ATTACHMENTS, "PATCH": Permission.MANAGE_ATTACHMENTS}
+
     @extend_schema(
         operation_id="detach_project_standard",
         tags=["projects"],
@@ -338,6 +350,8 @@ def _changed(result) -> Response:
 
 
 class StandardEnableView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STANDARDS}
+
     enabled = True
 
     @extend_schema(
@@ -410,6 +424,8 @@ class MarketplacePackView(WorkspaceAPIView):
 
 
 class MarketplacePackInstallView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STANDARDS}
+
     @extend_schema(
         operation_id="install_marketplace_pack",
         tags=["marketplace"],
@@ -430,6 +446,8 @@ class MarketplacePackInstallView(WorkspaceAPIView):
 
 
 class MarketplaceStandardInstallView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STANDARDS}
+
     @extend_schema(
         operation_id="install_marketplace_standard",
         tags=["marketplace"],
@@ -444,6 +462,8 @@ class MarketplaceStandardInstallView(WorkspaceAPIView):
 
 
 class MarketplaceStandardUpdateView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STANDARDS}
+
     @extend_schema(
         operation_id="update_marketplace_standard",
         tags=["marketplace"],

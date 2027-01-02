@@ -10,7 +10,7 @@ state that says how delivery will be counted. A version's SHA opens its files, a
       </svg>
       <h2 class="card-title">No versions in the last 13 weeks</h2>
       <p class="opacity-70 max-w-md">Each new version uploaded to {{ project.default_branch }} counts as a delivery. Upload one and GitGrit tracks how often this project ships.</p>
-      <button type="button" class="btn btn-primary btn-sm mt-2" onclick="document.getElementById('upload_modal').showModal()" data-delivery-upload>Upload commit</button>
+      {% if can.run_checks %}<button type="button" class="btn btn-primary btn-sm mt-2" onclick="document.getElementById('upload_modal').showModal()" data-delivery-upload>Upload commit</button>{% endif %}
     </div>
   </div>
 {% else %}

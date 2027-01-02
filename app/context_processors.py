@@ -4,8 +4,10 @@ from app.application import invitations
 from app.application.access import pending_access_request_count
 from app.domain.notifications.inbox import Inbox
 from app.domain.models import Membership, Tenant
+from app.domain.workspace_permissions import Permission
 from app.infrastructure import turnstile
 from app.presentation.tours import TourGuide
+from app.workspace_access import actor_of
 
 # Users with this many workspaces or fewer get a plain list; above it the
 # switcher shows a search box.
@@ -21,6 +23,13 @@ def version_context(request):
         "git_sha_short": settings.GIT_SHA[:7] if settings.GIT_SHA else "",
         "github_repo_url": "https://github.com/praktical-dev/gitgrit",
     }
+
+
+def _permissions(request) -> dict[str, bool]:
+    """What the user may do in the active workspace, for hiding what they
+    can't: ``{% if can.manage_standards %}``, one key per ``Permission``."""
+    actor = actor_of(request)
+    return {p.name.lower(): actor is not None and actor.can(p) for p in Permission}
 
 
 def tenant_context(request):
@@ -53,6 +62,7 @@ def tenant_context(request):
         "workspace_count": workspace_count,
         "show_workspace_search": workspace_count > WORKSPACE_SEARCH_THRESHOLD,
         "support_view": getattr(request, "tenant_is_support_view", False),
+        "can": _permissions(request),
     })
     if request.user.is_superuser:
         ctx["pending_access_requests"] = pending_access_request_count()

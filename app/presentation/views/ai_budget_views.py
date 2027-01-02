@@ -14,12 +14,13 @@ from django.views.decorators.http import require_POST
 from app.application.ai_usage import BudgetableModelsQuery, BudgetError, BudgetService, BudgetWatch
 from app.domain.ai_usage import BudgetPeriod
 from app.domain.models import LLMBudget
+from app.domain.workspace_permissions import Permission
 from app.presentation.budget_row import BudgetRow
 from app.presentation.htmx import toast
-from app.workspace_access import is_workspace_admin
+from app.presentation.permission_guard import needs
 
 
-def ai_budgets_context(tenant, is_admin: bool) -> dict:
+def ai_budgets_context(tenant) -> dict:
     budgets = LLMBudget.objects.filter(tenant=tenant).select_related("provider").order_by(
         "provider__display_name", "model", "period"
     )
@@ -31,7 +32,6 @@ def ai_budgets_context(tenant, is_admin: bool) -> dict:
         "budget_rows": [BudgetRow(b, BudgetWatch.used(b)) for b in budgets],
         "budget_model_options": options,
         "budget_periods": list(BudgetPeriod),
-        "is_admin": is_admin,
     }
 
 
@@ -39,7 +39,7 @@ def _panel(request):
     return render(
         request,
         "partials/ai_budgets_panel.html",
-        ai_budgets_context(request.tenant, is_workspace_admin(request)),
+        ai_budgets_context(request.tenant),
     )
 
 
@@ -63,9 +63,8 @@ def _answer(request, error=None, success=None, event=None):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_AI)
 def save_ai_budget(request):
-    if not request.tenant or not is_workspace_admin(request):
-        return _answer(request, error="Only workspace owners and admins can set AI budgets.")
     provider_id, _, model = request.POST.get("model_key", "").partition("|")
     try:
         budget = BudgetService.save(
@@ -87,8 +86,7 @@ def save_ai_budget(request):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_AI)
 def delete_ai_budget(request, budget_id):
-    if not request.tenant or not is_workspace_admin(request):
-        return _answer(request, error="Only workspace owners and admins can remove AI budgets.")
     BudgetService.delete(request.tenant, budget_id)
     return _answer(request, success="Budget removed.")

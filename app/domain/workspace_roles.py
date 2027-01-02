@@ -9,7 +9,7 @@ The rules:
 - A workspace always has at least one owner, so it is never empty either.
   Its last owner can't step down, be removed or leave; deleting the whole
   workspace is the only way out.
-- Owners and admins manage members and admins.
+- Owners and admins manage everyone but owners.
 - Only owners make someone an owner, or change or remove an owner.
 - Members join by accepting an invitation; owners and admins send them
   (only owners invite an owner). The exceptions are a superuser's: approving
@@ -17,6 +17,9 @@ The rules:
 - Anyone may leave, except the last owner.
 - Only owners delete the workspace.
 - A superuser acts as an owner in every workspace (the support view).
+
+What each role may do to everything else in the workspace (standards,
+projects, settings) is in ``app.domain.workspace_permissions``.
 """
 
 from __future__ import annotations
@@ -24,12 +27,19 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from app.domain.events import MemberJoined, MemberRemoved, MemberRoleChanged
+from app.domain.workspace_permissions import (
+    ADMIN,
+    MAINTAINER,
+    MEMBER,
+    OWNER,
+    ROLE_LABELS,
+    ROLES,
+    VIEWER,
+    Permission,
+    permissions_of,
+)
 
-OWNER = "owner"
-ADMIN = "admin"
-MEMBER = "member"
-ROLES = (OWNER, ADMIN, MEMBER)
-ROLE_LABELS = {OWNER: "Owner", ADMIN: "Admin", MEMBER: "Member"}
+__all__ = ["ADMIN", "MAINTAINER", "MEMBER", "OWNER", "ROLES", "ROLE_LABELS", "VIEWER"]
 
 
 class MembershipRuleError(Exception):
@@ -69,9 +79,10 @@ class Seat:
 @dataclass(frozen=True)
 class Actor:
     """Whoever is asking: their own role here (None when they aren't a
-    member) and whether they are a superuser."""
+    member) and whether they are a superuser. ``user_id`` is None for a
+    workspace token, which acts with a role but is nobody."""
 
-    user_id: str
+    user_id: str | None
     role: str | None = None
     is_superuser: bool = False
 
@@ -79,9 +90,12 @@ class Actor:
     def acting_role(self) -> str | None:
         return OWNER if self.is_superuser else self.role
 
+    def can(self, permission: Permission) -> bool:
+        return permission in permissions_of(self.acting_role)
+
     @property
     def manages_members(self) -> bool:
-        return self.acting_role in (OWNER, ADMIN)
+        return self.can(Permission.MANAGE_PEOPLE)
 
     @property
     def manages_owners(self) -> bool:

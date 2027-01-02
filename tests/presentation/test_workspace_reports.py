@@ -21,7 +21,7 @@ class WorkspaceReportTests(TestCase):
     def setUp(self):
         self.user = baker.make("app.User", time_zone="Europe/Madrid")
         self.tenant = baker.make("app.Tenant", name="Acme")
-        baker.make("app.Membership", user=self.user, tenant=self.tenant, role=Membership.Role.MEMBER)
+        baker.make("app.Membership", user=self.user, tenant=self.tenant, role=Membership.Role.MAINTAINER)
         self.soc2 = baker.make("app.StandardLabel", tenant=self.tenant, name="soc2")
         self.pinned = self.standard("Pinned images", self.soc2)
         self.license = self.standard("License file")

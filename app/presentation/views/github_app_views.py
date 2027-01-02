@@ -24,7 +24,8 @@ from django.views.decorators.http import require_POST
 
 from app.domain.models import AuthMethod, Platform, PlatformConnection
 from app.infrastructure import github_app
-from app.workspace_access import is_workspace_admin
+from app.domain.workspace_permissions import Permission
+from app.workspace_access import can
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +53,9 @@ def _require_app_enabled():
 
 
 def _admin_membership(request) -> bool:
-    """True when the request user may manage the active workspace: a real
-    OWNER/ADMIN member, or a superuser in the support view."""
-    return is_workspace_admin(request)
+    """True when the request user may manage the active workspace's
+    connections: a real owner or admin, or a superuser in the support view."""
+    return can(request, Permission.MANAGE_CONNECTIONS)
 
 
 def _sign_state(request) -> str:

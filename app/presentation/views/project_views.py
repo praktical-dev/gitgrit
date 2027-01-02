@@ -1,4 +1,5 @@
 import logging
+from functools import partial
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -43,6 +44,9 @@ from app.domain.models import (
     Standard,
     StandardExecution,
 )
+from app.domain.workspace_permissions import Permission
+from app.presentation.permission_guard import NeedsPermission, needs, refuse
+from app.workspace_access import can
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +87,13 @@ def _posted_schedules(post) -> dict:
     }
 
 
-def _picker_context(tenant, project=None, user=None) -> dict:
+def _picker_context(tenant, project=None, request=None) -> dict:
     """What the standards table needs: the workspace's standards, which are
-    attached, and each attached standard's importance and what runs it."""
+    attached, each attached standard's importance and what runs it, and which
+    rows whoever is asking can't change (``locked``)."""
+    user = request.user if request else None
+    may_attach = request is None or can(request, Permission.ATTACH_STANDARDS)
+    may_change_attached = request is None or can(request, Permission.MANAGE_ATTACHMENTS)
     attachments = list(
         ProjectStandard.objects.filter(project=project) if project else ProjectStandard.objects.none()
     )
@@ -101,6 +109,7 @@ def _picker_context(tenant, project=None, user=None) -> dict:
         # The row's importance: the attached standard's, else what attaching
         # it would start at.
         standard.importance = attachment.importance if attachment else importance.DEFAULT.value
+        standard.locked = not (may_change_attached if attachment else may_attach)
         standard.schedule_chip = ScheduleChip.of(
             attachment.standard_schedule if attachment else schedules.StandardSchedule(), viewer_time_zone
         )
@@ -310,6 +319,7 @@ def project_commit_check(request, pk, check_id):
 
 @login_required
 @require_POST
+@needs(Permission.RUN_CHECKS)
 def run_on_branch(request, pk):
     """Run the project's current standards that apply to a branch: on the
     branch's latest commit, or on one commit (``sha``). Answers with the
@@ -328,7 +338,8 @@ def run_on_branch(request, pk):
     return _history(request, project, branch, _page(request.POST.get("page")), notice=notice, open_sha=sha)
 
 
-class EditProjectView(LoginRequiredMixin, UpdateView):
+class EditProjectView(LoginRequiredMixin, NeedsPermission, UpdateView):
+    permission = Permission.SET_UP_PROJECTS
     template_name = "pages/project_form.html"
     model = Project
     fields = ["lifecycle", "owner"]
@@ -352,6 +363,7 @@ class EditProjectView(LoginRequiredMixin, UpdateView):
 
 
 @login_required
+@needs(Permission.SET_UP_PROJECTS)
 def add_project_select(request):
     """Step 1: Select a platform connection."""
     tenant = request.tenant
@@ -374,6 +386,7 @@ def add_project_select(request):
 
 
 @login_required
+@needs(Permission.SET_UP_PROJECTS)
 def add_project_search(request, connection_id):
     """Step 2: Search projects and fill metadata."""
     tenant = request.tenant
@@ -444,6 +457,7 @@ def add_project_search(request, connection_id):
 
 
 @login_required
+@needs(Permission.SET_UP_PROJECTS, as_json=True)
 def root_path_options(request, connection_id):
     """The directories a project of the chosen repository could be rooted
     at, for the add-project form's root-path autocomplete (JSON)."""
@@ -463,6 +477,7 @@ def root_path_options(request, connection_id):
 
 
 @login_required
+@needs(Permission.SET_UP_PROJECTS, as_json=True)
 def search_projects_api(request):
     """Search endpoint for HTMX — returns HTML partial or JSON."""
     tenant = request.tenant
@@ -497,6 +512,7 @@ def search_projects_api(request):
 
 @login_required
 @require_POST
+@needs(Permission.DELETE_PROJECTS)
 def delete_project(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -513,6 +529,7 @@ def delete_project(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.RUN_CHECKS)
 def run_project_standards(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -587,11 +604,14 @@ def run_project_standards(request, pk):
 
 
 @login_required
+@needs(Permission.ATTACH_STANDARDS, to_change_only=True)
 def project_standards(request, pk):
     """Manage which workspace standards are attached to a project.
 
     GET returns the searchable picker partial, embedded in the project page's
     Standards tab; POST replaces the attachment set and returns to that tab.
+    From someone who may attach standards but not change attached ones, POST
+    only adds: what is attached already stays as it is.
     """
     tenant = request.tenant
     if not tenant:
@@ -602,7 +622,12 @@ def project_standards(request, pk):
 
     if request.method == "POST":
         try:
-            result = project_management.set_project_standards(
+            save = (
+                project_management.set_project_standards
+                if can(request, Permission.MANAGE_ATTACHMENTS)
+                else project_management.attach_standards
+            )
+            result = save(
                 project,
                 request.POST.getlist("standards"),
                 importances=_posted_importances(request.POST),
@@ -652,13 +677,14 @@ def project_standards(request, pk):
         "partials/project_standards_form.html",
         {
             "project": project,
-            **_picker_context(tenant, project, request.user),
+            **_picker_context(tenant, project, request),
         },
     )
 
 
 @login_required
 @require_POST
+@needs(Permission.SET_UP_PROJECTS)
 def retry_webhook(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -680,6 +706,7 @@ def retry_webhook(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.SET_UP_PROJECTS)
 def add_suggested_projects(request, pk):
     """Add one suggested project (``path``) or, without one, every open
     suggestion of this whole-repository project. Answers HTMX with the
@@ -710,7 +737,13 @@ def add_suggested_projects(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.SET_UP_PROJECTS)
 def bulk_edit_projects(request):
     """The Projects page's bulk bar: owner, lifecycle, stack, or attach or
-    detach a standard on the selected projects (``ProjectBulkEdit``)."""
-    return BulkEditAnswer.to(request, ProjectBulkEdit, importance_value=request.POST.get("importance", ""))
+    detach a standard on the selected projects (``ProjectBulkEdit``, which
+    says what each of those takes)."""
+    permission = ProjectBulkEdit.ACTIONS.get(request.POST.get("action", ""))
+    if permission and not can(request, permission):
+        return refuse(request, permission)
+    edit = partial(ProjectBulkEdit, change_attached=can(request, Permission.MANAGE_ATTACHMENTS))
+    return BulkEditAnswer.to(request, edit, importance_value=request.POST.get("importance", ""))

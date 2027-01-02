@@ -2098,7 +2098,7 @@ type Workspace struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
 
-	// Role owner, admin or member; null for a workspace token, which has no user.
+	// Role owner, admin, maintainer, member or viewer: what the token may do there. A workspace token has a role of its own, never above maintainer.
 	Role *string `json:"role"`
 }
 

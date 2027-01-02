@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from app.application.dependency_map import DependencyMapGuessing, DependencyMapSettings, DependencyMapStatus
 from app.domain.dependency_map import InvalidMapSetting, MapGuessingOff, MapSchedulePreset
 from app.domain.schedules import InvalidSchedule
+from app.domain.workspace_permissions import Permission
 from app.presentation.api import dependency_map_serializers as ds
 from app.presentation.api.views import WorkspaceAPIView
 
@@ -26,6 +27,8 @@ def _body(tenant) -> dict:
 
 
 class DependencyMapView(WorkspaceAPIView):
+    permissions = {"PATCH": Permission.MANAGE_SETTINGS}
+
     @extend_schema(
         operation_id="get_dependency_map_setting",
         tags=["dependency-map"],
@@ -47,7 +50,6 @@ class DependencyMapView(WorkspaceAPIView):
         responses={200: ds.DependencyMapSerializer},
     )
     def patch(self, request, workspace_id):
-        self.require_admin()
         data = ds.DependencyMapUpdateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = dict(data.validated_data)
@@ -61,6 +63,8 @@ class DependencyMapView(WorkspaceAPIView):
 
 
 class DependencyMapGuessNowView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_SETTINGS}
+
     @extend_schema(
         operation_id="guess_dependency_map_now",
         tags=["dependency-map"],
@@ -70,7 +74,6 @@ class DependencyMapGuessNowView(WorkspaceAPIView):
         responses={202: ds.GuessNowSerializer},
     )
     def post(self, request, workspace_id):
-        self.require_admin()
         try:
             queued = DependencyMapGuessing.guess_now(self.tenant)
         except MapGuessingOff as exc:

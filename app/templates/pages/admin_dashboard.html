@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load role_tags static %}
 
 {% block title %}Admin — GitGrit{% endblock %}
 
@@ -71,11 +72,11 @@
     function sync(form) {
       var role = form.elements.role;
       var isNew = form.elements.workspace_mode.value !== "existing";
-      for (var i = 0; i < role.options.length; i++) {
-        role.options[i].disabled = isNew && role.options[i].value !== "owner";
-      }
-      if (isNew) role.value = "owner";
-      else if (!form.dataset.roleTouched) role.value = "member";
+      form.querySelectorAll("[data-role-option]").forEach(function (option) {
+        option.disabled = isNew && option.dataset.roleOption !== "owner";
+      });
+      var to = isNew ? "owner" : form.dataset.roleTouched ? role.value : "member";
+      if (role.value !== to) RoleGuide.show(form.querySelector("[data-role-picker]"), to);
     }
     document.addEventListener("change", function (e) {
       var form = e.target.closest && e.target.closest("[data-approve-form]");
@@ -88,4 +89,5 @@
     });
   })();
 </script>
+{% role_comparison %}<script src="{% static 'app/role_picker.js' %}" defer></script>
 {% endblock %}

@@ -22,7 +22,9 @@ from django.views.decorators.http import require_POST
 from app.application import artifact_service, workspace_limits
 from app.domain.models import Platform, Project, Stack
 from app.domain.artifacts import DEFAULT_LIMITS, UploadRejected
+from app.domain.workspace_permissions import Permission
 from app.presentation.htmx import toast
+from app.presentation.permission_guard import needs
 from app.presentation.views.project_views import results_context
 
 # Shown as text up to this size; past it the viewer says how big it is.
@@ -54,6 +56,7 @@ def _archive_from(request):
 
 
 @login_required
+@needs(Permission.SET_UP_PROJECTS)
 def add_artifact_project(request):
     """Create an artifact project by hand, optionally with its first commit."""
     tenant = request.tenant
@@ -104,6 +107,7 @@ def add_artifact_project(request):
 
 @login_required
 @require_POST
+@needs(Permission.RUN_CHECKS)
 def upload_project_commit(request, pk):
     """The project page's Upload commit dialog (HTMX). On success the dialog
     closes and the Results tab and the overview card reload in place (the

@@ -18,6 +18,7 @@ surfaces, sections by small-caps labels.{% endcomment %}{% load score_tags %}
           {% endfor %}
         </select>
       </form>
+      {% if can.run_checks %}
       {% if rows or not project.is_artifact %}
       <button type="button" class="btn btn-primary"
               hx-post="{{ run_url }}" hx-vals='{"branch": "{{ branch|escapejs }}", "page": "{{ page }}"}'
@@ -25,6 +26,7 @@ surfaces, sections by small-caps labels.{% endcomment %}{% load score_tags %}
               title="Run the current standards that apply to {{ branch }} on its latest commit">Run on latest commit</button>
       {% else %}
       <button type="button" class="btn btn-primary" onclick="document.getElementById('upload_modal').showModal()">Upload a commit</button>
+      {% endif %}
       {% endif %}
     </div>
     {% if notice %}<p class="text-sm text-info -mt-4" data-run-notice>{{ notice }}</p>{% endif %}
@@ -71,10 +73,12 @@ surfaces, sections by small-caps labels.{% endcomment %}{% load score_tags %}
               {% else %}
                 <div class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-base-200">
                   {% include "partials/project_history_commit_line.html" %}
+                  {% if can.run_checks %}
                   <button type="button" class="btn btn-ghost btn-xs shrink-0"
                           hx-post="{{ run_url }}" hx-vals='{"branch": "{{ branch|escapejs }}", "sha": "{{ row.sha }}", "committed_at": "{{ row.date|date:'c' }}", "page": "{{ page }}"}'
                           hx-target="#project-history" hx-swap="outerHTML" data-no-loader
                           title="Run the current standards on {{ row.short_sha }}">Run</button>
+                  {% endif %}
                 </div>
               {% endif %}
             </li>

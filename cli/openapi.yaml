@@ -13,7 +13,7 @@ paths:
       operationId: get_me
       description: 'What the token acts as and the workspaces it can reach: every
         workspace the user belongs to for an OAuth or personal token; just its own,
-        with no user, for a workspace token.'
+        with no user, for a workspace token. `role` is what it may do there.'
       summary: Who am I
       tags:
       - auth
@@ -4951,8 +4951,8 @@ components:
         role:
           type: string
           nullable: true
-          description: owner, admin or member; null for a workspace token, which has
-            no user.
+          description: 'owner, admin, maintainer, member or viewer: what the token
+            may do there. A workspace token has a role of its own, never above maintainer.'
       required:
       - id
       - name

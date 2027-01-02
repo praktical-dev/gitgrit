@@ -16,14 +16,16 @@ page, its PDF, its JSON and a saved copy always carry the same choice.{% endcomm
       {% if report.description %}<p class="text-sm opacity-70 mt-1">{{ report.description }}</p>{% endif %}
     </div>
     <div class="flex flex-wrap shrink-0 gap-2 no-print">
-      <a href="{% url 'edit_report' report.pk %}" class="btn btn-sm btn-ghost">Edit</a>
+      {% if can.manage_reports %}<a href="{% url 'edit_report' report.pk %}" class="btn btn-sm btn-ghost">Edit</a>{% endif %}
       <button type="button" class="btn btn-sm btn-outline" data-download-report data-filename="{{ page.name|slugify|default:"report" }}-{{ page.as_of|date:'Y-m-d' }}.json">Download JSON</button>
       <button type="button" class="btn btn-sm btn-outline" onclick="window.print()">Print / save PDF</button>
+      {% if can.manage_reports %}
       <form method="post" action="{% url 'save_report_copy' report.pk %}">
         {% csrf_token %}
         {% for name, value in choices.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         <button type="submit" class="btn btn-sm btn-primary" title="Keep this report as it is now. A copy never changes.">Save a copy</button>
       </form>
+      {% endif %}
     </div>
   </div>
 
@@ -63,9 +65,10 @@ page, its PDF, its JSON and a saved copy always carry the same choice.{% endcomm
       {% else %}
         <p class="text-sm opacity-70">None yet. <span class="font-medium">Save a copy</span> keeps the report with its evidence exactly as it is, whatever happens later to the projects or standards.</p>
       {% endif %}
-      <button type="button" class="btn btn-sm btn-ghost text-error self-end" onclick="document.getElementById('delete_report_modal').showModal()">Delete report</button>
+      {% if can.manage_reports %}<button type="button" class="btn btn-sm btn-ghost text-error self-end" onclick="document.getElementById('delete_report_modal').showModal()">Delete report</button>{% endif %}
     </div>
   </section>
+  {% if can.manage_reports %}
   <dialog id="delete_report_modal" class="modal">
     <div class="modal-box">
       <h3 class="font-bold text-lg">Delete {{ report.name }}?</h3>
@@ -76,6 +79,7 @@ page, its PDF, its JSON and a saved copy always carry the same choice.{% endcomm
       </div>
     </div>
   </dialog>
+  {% endif %}
 </div>
 
 {% include "partials/evidence_proof_dialog.html" %}

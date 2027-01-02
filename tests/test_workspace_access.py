@@ -1,9 +1,9 @@
-"""is_workspace_admin decides who may manage the active workspace.
+"""can() decides who may do what in the active workspace.
 
-Owners and admins qualify through their membership. A superuser qualifies in
-every workspace, which is what makes the support view useful. Members and
-non-members do not. The one place superuser status does not count is
-revealing a connection's stored access token.
+A membership's role decides (app.domain.workspace_permissions). A superuser
+acts as an owner in every workspace, which is what makes the support view
+useful. Non-members may do nothing. The one place superuser status does not
+count is revealing a connection's stored access token.
 """
 from unittest import mock
 
@@ -15,12 +15,17 @@ from model_bakery import baker
 
 from app.admin import UserAdmin
 from app.domain.models import User
+from app.domain.workspace_permissions import Permission
 from app.workspace_access import (
     ACTIVE_TENANT_KEY,
     SUPPORT_VIEW_STARTED_KEY,
+    can,
     has_admin_membership,
-    is_workspace_admin,
 )
+
+
+def _manages(request):
+    return can(request, Permission.MANAGE_SETTINGS)
 
 
 def _request(user, tenant):
@@ -31,7 +36,7 @@ def _request(user, tenant):
 
 
 @pytest.mark.django_db
-class TestIsWorkspaceAdmin(TestCase):
+class TestCan(TestCase):
     def setUp(self):
         self.tenant = baker.make("app.Tenant", name="Room One", slug="room-one")
 
@@ -41,26 +46,35 @@ class TestIsWorkspaceAdmin(TestCase):
         return user
 
     def test_owner_is_admin(self):
-        assert is_workspace_admin(_request(self._user_with_role("owner"), self.tenant))
+        assert _manages(_request(self._user_with_role("owner"), self.tenant))
 
     def test_admin_is_admin(self):
-        assert is_workspace_admin(_request(self._user_with_role("admin"), self.tenant))
+        assert _manages(_request(self._user_with_role("admin"), self.tenant))
 
     def test_member_is_not_admin(self):
-        assert not is_workspace_admin(
+        assert not _manages(
             _request(self._user_with_role("member"), self.tenant)
         )
 
+    def test_a_member_runs_checks_and_a_viewer_does_not(self):
+        assert can(_request(self._user_with_role("member"), self.tenant), Permission.RUN_CHECKS)
+        assert not can(_request(self._user_with_role("viewer"), self.tenant), Permission.RUN_CHECKS)
+
+    def test_another_workspaces_membership_does_not_count(self):
+        request = _request(self._user_with_role("owner"), baker.make("app.Tenant", name="B", slug="b"))
+        request.membership = request.user.memberships.get()
+        assert not _manages(request)
+
     def test_non_member_is_not_admin(self):
-        assert not is_workspace_admin(_request(baker.make("app.User"), self.tenant))
+        assert not _manages(_request(baker.make("app.User"), self.tenant))
 
     def test_superuser_is_admin_without_membership(self):
         user = baker.make("app.User", is_superuser=True)
-        assert is_workspace_admin(_request(user, self.tenant))
+        assert _manages(_request(user, self.tenant))
 
     def test_no_active_workspace_is_never_admin(self):
         user = baker.make("app.User", is_superuser=True)
-        assert not is_workspace_admin(_request(user, None))
+        assert not _manages(_request(user, None))
 
     def test_has_admin_membership_ignores_superuser(self):
         user = baker.make("app.User", is_superuser=True)
@@ -102,7 +116,7 @@ class TestSupportViewAccess(TestCase):
         response = self.client.get(reverse("tenant_settings"))
 
         assert response.status_code == 200
-        assert response.context["is_admin"] is True
+        assert response.context["can"]["manage_settings"] is True
         assert response.context["can_leave"] is False
 
     def test_reveal_token_denied_in_support_view(self):

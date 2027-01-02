@@ -8,10 +8,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from app.application.delivery import DeliveryReport, DeliverySyncRequest, DeliverySyncSchedule
+from app.domain.workspace_permissions import Permission
 from app.presentation.delivery_freshness import DeliveryFreshness
 from app.models import DeliverySettings, Project
 from app.presentation.delivery_chart import DeliveryChart
 from app.presentation.delivery_settings_form import DeliverySettingsForm
+from app.presentation.permission_guard import needs
 from app.templatetags.time_tags import duration
 
 
@@ -95,6 +97,7 @@ def project_delivery(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.RUN_CHECKS)
 def project_delivery_refresh(request, pk):
     """Sync now, unless the last sync was moments ago (then the tab says
     when Refresh works again)."""
@@ -105,6 +108,7 @@ def project_delivery_refresh(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.SET_UP_PROJECTS)
 def project_delivery_settings(request, pk):
     """Save how deployments are counted, then count them again."""
     project = _project(request, pk)

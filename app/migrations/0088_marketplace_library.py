@@ -6,28 +6,28 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('app', '0086_tour_statistics'),
+        ('app', '0087_workspace_roles'),
     ]
 
     operations = [
         migrations.AddField(
             model_name='marketplacestandard',
             name='controls',
-            field=models.JSONField(blank=True, default=dict),
+            field=models.JSONField(blank=True, db_default={}, default=dict),
         ),
         migrations.AddField(
             model_name='marketplacestandard',
             name='recommended_importance',
-            field=models.CharField(choices=[('required', 'Required'), ('major', 'Major'), ('minor', 'Minor')], default='major', max_length=20),
+            field=models.CharField(choices=[('required', 'Required'), ('major', 'Major'), ('minor', 'Minor')], db_default='major', default='major', max_length=20),
         ),
         migrations.AddField(
             model_name='marketplacestandard',
             name='references',
-            field=models.JSONField(blank=True, default=list),
+            field=models.JSONField(blank=True, db_default=[], default=list),
         ),
         migrations.AddField(
             model_name='marketplacestandard',
             name='remediation',
-            field=models.TextField(blank=True, default=''),
+            field=models.TextField(blank=True, db_default='', default=''),
         ),
     ]

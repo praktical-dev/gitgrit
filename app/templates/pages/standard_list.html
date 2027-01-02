@@ -7,10 +7,10 @@
 <div class="flex flex-wrap gap-3 justify-between items-center mb-6">
   <h1 class="text-3xl font-bold">Standards</h1>
   <div class="flex gap-2">
-    <button type="button" class="btn btn-ghost btn-sm" onclick="label_pictures_modal.showModal()"
-            hx-get="{% url 'label_pictures' %}" hx-target="#label-pictures">Labels</button>
+    {% if can.manage_standards %}<button type="button" class="btn btn-ghost btn-sm" onclick="label_pictures_modal.showModal()"
+            hx-get="{% url 'label_pictures' %}" hx-target="#label-pictures">Labels</button>{% endif %}
     <a href="{% url 'marketplace_browse' %}" class="btn btn-ghost btn-sm">Browse Marketplace</a>
-    <a href="{% url 'create_standard' %}" class="btn btn-primary btn-sm" data-tour="new-standard">New Standard</a>
+    {% if can.manage_standards %}<a href="{% url 'create_standard' %}" class="btn btn-primary btn-sm" data-tour="new-standard">New Standard</a>{% endif %}
   </div>
 </div>
 
@@ -27,7 +27,7 @@
           <table class="table gg-smart-table">
             <thead>
               <tr data-bulk-header>
-                {% include "partials/bulk_select_cell.html" with noun="standard" %}
+                {% if can.manage_standards %}{% include "partials/bulk_select_cell.html" with noun="standard" %}{% else %}<th class="gg-smart-select"></th>{% endif %}
                 <th data-smart-sort="name">Name</th>
                 <th>Labels</th>
                 <th>Events</th>
@@ -37,6 +37,7 @@
                 <th></th>
               </tr>
               {# Replaces the header row while any standard is selected (bulk edit). #}
+              {% if can.manage_standards %}
               <tr class="hidden gg-bulk-bar" data-bulk-bar>
                 {% include "partials/bulk_select_cell.html" with noun="standard" %}
                 <th colspan="7">
@@ -78,6 +79,7 @@
                   </div>
                 </th>
               </tr>
+              {% endif %}
             </thead>
             <tbody data-smart-table-body>
               {% for row in rows %}
@@ -102,7 +104,7 @@
                     data-group-event="{{ row.event_values }}"
                     data-group-source="{{ row.source_value }}"
                     {% if standard.draft %}data-draft{% endif %}>
-                  <td class="gg-smart-select"><input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ standard.pk }}" aria-label="Select {{ standard.name }}"></td>
+                  <td class="gg-smart-select">{% if can.manage_standards %}<input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ standard.pk }}" aria-label="Select {{ standard.name }}">{% endif %}</td>
                   <td class="max-w-xs">
                     <a href="{% url 'standard_detail' standard.pk %}" class="link link-hover font-medium">{{ standard.name }}</a>
                     {% if standard.description %}
@@ -145,10 +147,10 @@
                   </td>
                   <td>
                     <div class="flex gap-1">
-                      <span hx-post="{% url 'toggle_standard' standard.pk %}"
+                      <span {% if can.manage_standards %}hx-post="{% url 'toggle_standard' standard.pk %}"
                             hx-swap="outerHTML"
-                            class="badge {% if standard.enabled %}badge-success{% else %}badge-error{% endif %} badge-sm cursor-pointer"
-                            title="Click to toggle">
+                            title="Click to toggle"{% endif %}
+                            class="badge {% if standard.enabled %}badge-success{% else %}badge-error{% endif %} badge-sm{% if can.manage_standards %} cursor-pointer{% endif %}">
                         {% if standard.enabled %}Enabled{% else %}Disabled{% endif %}
                       </span>
                       {% if standard.draft %}
@@ -160,6 +162,7 @@
                     </div>
                   </td>
                   <td class="text-right whitespace-nowrap">
+                    {% if can.manage_standards %}
                     <a href="{% url 'edit_standard' standard.pk %}" class="btn btn-ghost btn-xs">Edit</a>
                     <form method="post" action="{% url 'delete_standard' standard.pk %}" class="inline">
                       {% csrf_token %}
@@ -168,6 +171,7 @@
                         Delete
                       </button>
                     </form>
+                    {% endif %}
                   </td>
                 </tr>
                 {% endwith %}
@@ -185,8 +189,12 @@
   <div class="card bg-base-100 shadow-xl">
     <div class="card-body items-center text-center py-12">
       <h2 class="card-title">No standards yet</h2>
+      {% if can.manage_standards %}
       <p class="opacity-70 mb-4">Create compliance standards to evaluate your repositories.</p>
       <a href="{% url 'create_standard' %}" class="btn btn-primary">New Standard</a>
+      {% else %}
+      <p class="opacity-70">Standards show here once a maintainer adds them.</p>
+      {% endif %}
     </div>
   </div>
 {% endif %}
@@ -210,6 +218,7 @@
   });
 </script>
 
+{% if can.manage_standards %}
 <dialog id="label_pictures_modal" class="modal" aria-labelledby="label-pictures-title">
   <div class="modal-box max-w-2xl">
     <h2 id="label-pictures-title" class="text-lg font-bold">Labels</h2>
@@ -219,4 +228,5 @@
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
+{% endif %}
 {% endblock %}

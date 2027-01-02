@@ -8,7 +8,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from app.domain.models import APIToken
-from app.workspace_access import is_workspace_admin
+from app.domain.workspace_permissions import MEMBER, Permission
+from app.presentation.permission_guard import needs
 
 WORKSPACE_TOKENS_URL = "tenant_settings"
 WORKSPACE_TOKENS_ANCHOR = "#section-api-tokens"
@@ -52,27 +53,29 @@ def revoke_personal_token(request, token_id):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_TOKENS)
 def create_workspace_token(request):
     tenant = request.tenant
-    if not tenant or not is_workspace_admin(request):
-        messages.error(request, "Only workspace admins can create workspace tokens.")
-        return _workspace_tokens(request)
     name = _token_name(request)
     if not name:
         messages.error(request, "Token name is required.")
         return _workspace_tokens(request)
-    token, raw = APIToken.issue(name=name, created_by=request.user, tenant=tenant)
+    try:
+        token, raw = APIToken.issue(
+            name=name, created_by=request.user, tenant=tenant, role=request.POST.get("role") or MEMBER
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return _workspace_tokens(request)
     _flash_token(request, token, raw)
     return _workspace_tokens(request)
 
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_TOKENS)
 def revoke_workspace_token(request, token_id):
     tenant = request.tenant
-    if not tenant or not is_workspace_admin(request):
-        messages.error(request, "Only workspace admins can revoke workspace tokens.")
-        return _workspace_tokens(request)
     token = get_object_or_404(
         APIToken, id=token_id, kind=APIToken.Kind.WORKSPACE, tenant=tenant
     )

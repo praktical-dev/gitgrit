@@ -387,10 +387,18 @@ def set_project_standards(
     return {"standards": standards, "runs": run_newly_attached(project, standards, previously)}
 
 
-def attach_standards(project: Project, standard_ids) -> dict:
+def attach_standards(project: Project, standard_ids, importances=None, schedules=None) -> dict:
+    """Attach ``standard_ids`` beside what is already attached, which stays
+    exactly as it is: ``importances`` and ``schedules`` (as
+    ``set_project_standards`` takes them) count for newly attached ones only."""
     current = set(project.standards.values_list("pk", flat=True))
-    wanted = _workspace_standards(project.tenant, standard_ids)
-    return set_project_standards(project, current | {s.pk for s in wanted})
+    new = {s.pk for s in _workspace_standards(project.tenant, standard_ids)} - current
+    return set_project_standards(
+        project,
+        current | new,
+        importances=_only(new, importances),
+        schedules=_only(new, schedules),
+    )
 
 
 def detach_standards(project: Project, standard_ids) -> dict:
@@ -431,6 +439,14 @@ def set_importance(project: Project, standard_id, value) -> ProjectStandard:
     ProjectStandard.set_importances(project, {attachment.standard_id: chosen})
     attachment.importance = chosen.value
     return attachment
+
+
+def _only(standard_pks, settings: dict | None) -> dict | None:
+    """``settings`` (standard id -> anything) for ``standard_pks`` alone."""
+    if settings is None:
+        return None
+    wanted = {str(pk) for pk in standard_pks}
+    return {key: value for key, value in settings.items() if str(key) in wanted}
 
 
 def parse_importances(importances: dict) -> dict:

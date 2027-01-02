@@ -1,5 +1,6 @@
 """The Standards page's Labels dialog: a picture for each of the workspace's
-labels, from the library or uploaded."""
+labels, from the library or uploaded. Labels belong to standards, so whoever
+manages those picks them; everyone sees them."""
 import json
 
 from django.contrib.auth.decorators import login_required
@@ -11,7 +12,9 @@ from app.application.errors import NotFoundError
 from app.application.label_pictures import LabelPictures
 from app.application.marketplace_library import label_catalogue
 from app.domain.label_pictures import PictureRejected
+from app.domain.workspace_permissions import Permission
 from app.infrastructure.label_picture_file import LabelPictureFile
+from app.presentation.permission_guard import needs
 
 
 def _pictures(request) -> LabelPictures:
@@ -37,6 +40,7 @@ def _whole_list(request, pictures: LabelPictures, **context) -> HttpResponse:
 
 @login_required
 @require_GET
+@needs(Permission.MANAGE_STANDARDS)
 def label_pictures(request):
     response = _whole_list(request, _pictures(request))
     del response["HX-Trigger"]
@@ -45,6 +49,7 @@ def label_pictures(request):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def choose_label_picture(request, pk):
     pictures = _pictures(request)
     try:
@@ -61,6 +66,7 @@ def choose_label_picture(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def upload_label_picture(request, pk):
     pictures = _pictures(request)
     file = request.FILES.get("file")
@@ -77,6 +83,7 @@ def upload_label_picture(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def remove_label_picture(request, pk):
     pictures = _pictures(request)
     try:

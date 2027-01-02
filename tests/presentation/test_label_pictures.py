@@ -18,7 +18,7 @@ class WorkspaceStandardTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username="ada", email="ada@example.com", password="x")
         self.tenant = Tenant.objects.create(name="Acme", slug="acme")
-        Membership.objects.create(user=user, tenant=self.tenant)
+        self.membership = Membership.objects.create(user=user, tenant=self.tenant, role="maintainer")
         self.client.force_login(user)
         self.label = StandardLabel.objects.create(tenant=self.tenant, name="platform")
         self.standard = Standard.objects.create(tenant=self.tenant, name="Uses our library", code=CODE)
@@ -39,6 +39,20 @@ class WorkspaceStandardTests(TestCase):
         self.assertIn(PYTHON, self.client.get(reverse("standard_detail", args=[self.standard.pk])).content.decode())
         self.choose(self.label, "")
         self.assertNotIn(PYTHON, self.listed())
+
+    def test_a_member_sees_the_pictures_and_changes_none(self):
+        self.upload(self.label)
+        picture = LabelPicture.objects.get()
+        self.membership.role = "member"
+        self.membership.save()
+        self.assertEqual(self.client.get(reverse("uploaded_label_picture", args=[picture.pk])).status_code, 200)
+        self.assertNotIn("label_pictures_modal", self.client.get(reverse("standard_list")).content.decode())
+        self.choose(self.label, "python")
+        self.upload(self.label, color="red")
+        self.client.post(reverse("remove_label_picture", args=[picture.pk]))
+        self.label.refresh_from_db()
+        self.assertEqual((self.label.picture, self.label.uploaded_picture), ("", picture))
+        self.assertEqual(LabelPicture.objects.count(), 1)
 
     def test_only_the_librarys_pictures_and_the_workspaces_labels(self):
         self.assertEqual(self.choose(self.label, "../logo").status_code, 400)
@@ -82,7 +96,7 @@ class WorkspaceStandardTests(TestCase):
         picture = LabelPicture.objects.get()
         stranger = get_user_model().objects.create_user(username="eve", email="eve@example.com", password="x")
         theirs = Tenant.objects.create(name="Other", slug="other")
-        Membership.objects.create(user=stranger, tenant=theirs)
+        Membership.objects.create(user=stranger, tenant=theirs, role="maintainer")
         label = StandardLabel.objects.create(tenant=theirs, name="theirs")
         self.client.force_login(stranger)
         address = reverse("uploaded_label_picture", args=[picture.pk])

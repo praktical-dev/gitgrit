@@ -28,14 +28,14 @@ out. The period switch swaps this partial in place (web_views.dashboard_ai_usage
                   aria-pressed="{% if p == r.period %}true{% else %}false{% endif %}" data-no-loader>{% if p.value == "day" %}Today{% elif p.value == "week" %}This week{% else %}This month{% endif %}</button>
         {% endfor %}
       </div>
-      {% if is_admin %}<a href="{% url 'tenant_settings' %}#section-llm" class="link link-primary link-hover text-sm whitespace-nowrap">Set budgets &rarr;</a>{% endif %}
+      {% if can.manage_ai %}<a href="{% url 'tenant_settings' %}#section-llm" class="link link-primary link-hover text-sm whitespace-nowrap">Set budgets &rarr;</a>{% endif %}
     </div>
   </div>
 
   {% if r.is_empty %}
     <p class="gg-panel p-5 text-sm" style="color: var(--gg-text-dim)">
       No AI models set up yet. LLM standards and the dependency map run on your own provider and model.
-      {% if is_admin %}<a href="{% url 'tenant_settings' %}#section-llm" class="link link-primary">Add a provider</a>{% endif %}
+      {% if can.manage_ai %}<a href="{% url 'tenant_settings' %}#section-llm" class="link link-primary">Add a provider</a>{% endif %}
     </p>
   {% else %}
     {% comment %}By provider and model: input and output side by side, each model's budgets as meters.{% endcomment %}

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('app', '0090_uploaded_label_picture'),
+        ('app', '0091_uploaded_label_picture'),
     ]
 
     operations = [

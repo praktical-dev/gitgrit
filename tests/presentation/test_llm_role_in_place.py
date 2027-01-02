@@ -93,10 +93,7 @@ class LLMRoleInPlaceTests(TestCase):
 
         response = self.post({"provider_id": self.provider.id, "model": "opus"}, **HX)
 
-        assert response.status_code == 200
+        assert response.status_code == 403
         assert response["HX-Reswap"] == "none"
-        body = response.content.decode()
-        assert 'id="flash-messages" hx-swap-oob="true"' in body
-        assert "permission" in body
-        assert "<form" not in body
+        assert "You need to be an admin" in response["HX-Trigger"]
         assert not LLMRole.objects.filter(tenant=self.tenant).exists()

@@ -16,6 +16,7 @@ from app.application.stack_health import StackHealth
 from app.domain.ai_usage import BudgetPeriod, BudgetSummary
 from app.domain.models import LLMBudget, Project, Stack
 from app.domain.score_representation import ScoreTone
+from app.domain.workspace_permissions import Permission
 from app.presentation.api import cockpit_serializers as cs
 from app.presentation.api.views import WorkspaceAPIView
 from app.presentation.health_note import HealthNote
@@ -241,6 +242,8 @@ class AIModelsView(WorkspaceAPIView):
 
 
 class AIBudgetsView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_AI}
+
     @extend_schema(
         operation_id="list_ai_budgets",
         tags=["ai"],
@@ -260,7 +263,6 @@ class AIBudgetsView(WorkspaceAPIView):
         responses={201: cs.BudgetSerializer},
     )
     def post(self, request, workspace_id):
-        self.require_admin()
         data = cs.BudgetCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         budget = _save(self.tenant, {"input_limit": None, "output_limit": None, **data.validated_data})
@@ -268,6 +270,8 @@ class AIBudgetsView(WorkspaceAPIView):
 
 
 class AIBudgetView(WorkspaceAPIView):
+    permissions = {"PATCH": Permission.MANAGE_AI, "DELETE": Permission.MANAGE_AI}
+
     def _get(self, budget_id) -> LLMBudget:
         budget = LLMBudget.objects.filter(tenant=self.tenant, pk=budget_id).select_related("provider").first()
         if budget is None:
@@ -282,7 +286,6 @@ class AIBudgetView(WorkspaceAPIView):
         responses={200: cs.BudgetSerializer},
     )
     def patch(self, request, workspace_id, budget_id):
-        self.require_admin()
         budget = self._get(budget_id)
         data = cs.BudgetUpdateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -307,7 +310,6 @@ class AIBudgetView(WorkspaceAPIView):
         responses={204: None},
     )
     def delete(self, request, workspace_id, budget_id):
-        self.require_admin()
         BudgetService.delete(self.tenant, self._get(budget_id).pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -320,6 +322,8 @@ def _save(tenant, fields: dict, budget_id=None) -> LLMBudget:
 
 
 class StackListView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STACKS}
+
     @extend_schema(
         operation_id="list_stacks",
         tags=["stacks"],
@@ -357,6 +361,8 @@ class StackListView(WorkspaceAPIView):
 
 
 class StackDetailView(WorkspaceAPIView):
+    permissions = {"PATCH": Permission.MANAGE_STACKS, "DELETE": Permission.MANAGE_STACKS}
+
     @extend_schema(
         operation_id="get_stack",
         tags=["stacks"],
@@ -420,6 +426,8 @@ class StackDetailView(WorkspaceAPIView):
 
 
 class StackProjectsView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STACKS}
+
     @extend_schema(
         operation_id="add_stack_projects",
         tags=["stacks"],
@@ -439,6 +447,8 @@ class StackProjectsView(WorkspaceAPIView):
 
 
 class StackProjectView(WorkspaceAPIView):
+    permissions = {"DELETE": Permission.MANAGE_STACKS}
+
     @extend_schema(
         operation_id="remove_stack_project",
         tags=["stacks"],
@@ -454,6 +464,8 @@ class StackProjectView(WorkspaceAPIView):
 
 
 class StackRefreshView(WorkspaceAPIView):
+    permissions = {"POST": Permission.RUN_CHECKS}  # and a superuser, below
+
     @extend_schema(
         operation_id="refresh_stack_map",
         tags=["stacks"],

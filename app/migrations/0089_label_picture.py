@@ -6,13 +6,13 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('app', '0087_marketplace_library'),
+        ('app', '0088_marketplace_library'),
     ]
 
     operations = [
         migrations.AddField(
             model_name='standardlabel',
             name='picture',
-            field=models.CharField(blank=True, default='', max_length=100),
+            field=models.CharField(blank=True, db_default='', default='', max_length=100),
         ),
     ]

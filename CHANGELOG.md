@@ -7,6 +7,13 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.36.0] - 2027-01-02
+
+- Roles: two new ones, **Maintainer** and **Viewer**. Maintainers decide what is enforced: they write, change and detach standards, remove projects, and manage stacks and reports. Members add projects, attach standards and run checks. Viewers only look. Everyone who was a member is now a maintainer, so nobody loses anything; new invitations start as Member
+- Picking a role shows what each one can do, changing one lists what the person gains or loses, and "What each role can do" compares them all
+- Workspace API tokens have a role: viewer, member or maintainer. Existing tokens are maintainers, new ones start as Member
+- Pages show only what your role can do, and the API refuses the same things
+
 ## [0.35.0] - 2027-01-02
 
 - Guided tour: whoever starts a workspace is led, on the real pages, from installing standards to a first grade with its evidence, a standard of their own, a compliance report, a connected agent and how to read the dashboard. It lights the button to click next and never opens a page for you. Everyone who joins later gets a short tour of what is there. "Take the tour" in the profile menu starts it again

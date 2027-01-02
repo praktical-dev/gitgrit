@@ -9,6 +9,7 @@
     <a href="{% url 'standard_list' %}" class="text-sm opacity-70 hover:opacity-100">&larr; Standards</a>
     <h1 class="text-3xl font-bold">{{ standard.name }}</h1>
   </div>
+  {% if can.manage_standards %}
   <div class="flex gap-2">
     <a href="{% url 'edit_standard' standard.pk %}" class="btn btn-ghost btn-sm">Edit</a>
     <form method="post" action="{% url 'delete_standard' standard.pk %}">
@@ -19,6 +20,7 @@
       </button>
     </form>
   </div>
+  {% endif %}
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -55,7 +57,7 @@
                     <td class="text-sm">{{ v.changed_by.email|default:"\u2014" }}</td>
                     <td class="text-sm opacity-70">{{ v.created_at|timesince }} ago</td>
                     <td class="text-right">
-                      {% if not forloop.first %}
+                      {% if not forloop.first and can.manage_standards %}
                         <form method="post" action="{% url 'revert_standard_version' v.pk %}">
                           {% csrf_token %}
                           <button type="submit" class="btn btn-ghost btn-xs"
@@ -63,7 +65,7 @@
                             Revert
                           </button>
                         </form>
-                      {% else %}
+                      {% elif forloop.first %}
                         <span class="badge badge-ghost badge-xs">current</span>
                       {% endif %}
                     </td>
@@ -148,7 +150,7 @@
                 </a>
                 <span class="opacity-50">(installed v{{ standard.source_version }})</span>
               </p>
-              {% if standard.source_version < standard.source_marketplace_standard.version %}
+              {% if can.manage_standards and standard.source_version < standard.source_marketplace_standard.version %}
                 <form method="post" action="{% url 'update_marketplace_standard' standard.source_marketplace_standard.slug %}" class="mt-1">
                   {% csrf_token %}
                   <button type="submit" class="btn btn-warning btn-xs"
