@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load filter_search_tags smart_table_tags time_tags %}
+{% load filter_search_tags label_tags smart_table_tags time_tags %}
 
 {% block title %}Standards — GitGrit{% endblock %}
 
@@ -102,10 +102,15 @@
                     {% if standard.draft %}data-draft{% endif %}>
                   <td class="gg-smart-select"><input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ standard.pk }}" aria-label="Select {{ standard.name }}"></td>
                   <td class="max-w-xs">
-                    <a href="{% url 'standard_detail' standard.pk %}" class="link link-hover font-medium">{{ standard.name }}</a>
-                    {% if standard.description %}
-                      <p class="text-xs opacity-60 truncate">{{ standard.description }}</p>
-                    {% endif %}
+                    <div class="gg-standard-name">
+                      {% standard_picture standard.labels.all %}
+                      <div class="min-w-0">
+                        <a href="{% url 'standard_detail' standard.pk %}" class="link link-hover font-medium">{{ standard.name }}</a>
+                        {% if standard.description %}
+                          <p class="text-xs opacity-60 truncate">{{ standard.description }}</p>
+                        {% endif %}
+                      </div>
+                    </div>
                   </td>
                   <td>
                     <div class="flex flex-wrap gap-1">

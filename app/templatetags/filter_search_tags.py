@@ -56,13 +56,14 @@ def stack_list_filter_search(rows):
 
 
 @register.inclusion_tag("partials/filter_search.html")
-def filter_search(search, label="Filter"):
+def filter_search(search, label="Filter", query=""):
     """The search box for ``search`` (a ``FilterSearch``); ``label`` names it
-    for screen readers."""
+    for screen readers, and ``query`` is what it starts with."""
     return {
         "search": search,
         "config": search.as_dict(),
         "label": label,
+        "query": query,
         "uid": uuid.uuid4().hex[:8],
     }
 

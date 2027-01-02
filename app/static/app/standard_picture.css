@@ -1,0 +1,33 @@
+/* The picture of a standard's label, beside the standard's name on every
+   screen (partials/standard_picture.html). */
+.gg-standard-name {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Without a picture the frame stays, so names in a list line up. */
+.gg-standard-picture {
+  flex: none;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: var(--gg-bg-300);
+}
+
+.gg-standard-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The object fills the middle of its picture. */
+  transform: scale(1.1);
+}
+
+.gg-standard-picture-small {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.gg-standard-picture-large {
+  width: 5rem;
+  height: 5rem;
+}

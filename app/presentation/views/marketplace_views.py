@@ -1,48 +1,63 @@
+from collections import Counter
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import Http404
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
-from django.views.generic import DetailView, ListView
+from django.views.generic import DetailView, ListView, TemplateView
 
 from app.presentation.bulk_edit_answer import BulkEditAnswer
 from app.application.marketplace_bulk_install import MarketplaceBulkInstall
+from app.application.marketplace_library import label_catalogue
 from app.application import marketplace_service
 from app.application.errors import NotFoundError
-from app.domain.models import MarketplacePack, MarketplaceStandard
+from app.domain.models import MarketplaceStandard
 from app.presentation.smart_table import MarketplaceRow
 
 
-class MarketplaceBrowseView(LoginRequiredMixin, ListView):
-    template_name = "pages/marketplace_browse.html"
-    context_object_name = "standards"
+class MarketplaceBrowseView(LoginRequiredMixin, TemplateView):
+    """The Marketplace's front page: a tile for each label with a picture."""
 
-    def get_queryset(self):
-        return MarketplaceStandard.objects.prefetch_related("packs")
+    template_name = "pages/marketplace_browse.html"
 
     def get_context_data(self, **kwargs):
-        """The packs, and a row per standard (``MarketplaceRow``): its packs
-        and whether the workspace has it; the page's smart table sorts and
-        groups them in place."""
+        labels = list(MarketplaceStandard.objects.values_list("suggested_labels", flat=True))
+        counts = Counter(name for names in labels for name in set(names))
+        return super().get_context_data(
+            standard_count=len(labels),
+            tiles=[(label, counts[label.name]) for label in label_catalogue().pictured if counts[label.name]],
+            **kwargs,
+        )
+
+
+class MarketplaceExploreView(LoginRequiredMixin, ListView):
+    """Every standard in one table, a row each (``MarketplaceRow``) with
+    whether the workspace has it; the page's smart table filters, sorts and
+    groups them in place."""
+
+    template_name = "pages/marketplace_explore.html"
+    context_object_name = "standards"
+    queryset = MarketplaceStandard.objects.all()
+
+    def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["packs"] = MarketplacePack.objects.prefetch_related("standards").all()
         ctx["rows"] = MarketplaceRow.for_standards(ctx["standards"], self.request.tenant)
         return ctx
 
 
-class MarketplacePackDetailView(LoginRequiredMixin, DetailView):
-    template_name = "pages/marketplace_pack_detail.html"
-    model = MarketplacePack
-    slug_url_kwarg = "slug"
-    context_object_name = "pack"
+class MarketplaceLabelView(MarketplaceExploreView):
+    """The standards with one label, in the same table under its picture."""
+
+    def get_queryset(self):
+        self.label = label_catalogue().get(self.kwargs["name"])
+        if self.label is None:
+            raise Http404
+        return super().get_queryset().filter(suggested_labels__contains=[self.label.name])
 
     def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["installed_map"] = marketplace_service.installed_by_slug(
-            self.request.tenant, self.object.standards.all()
-        )
-        return ctx
+        return super().get_context_data(label=self.label, **kwargs)
 
 
 class MarketplaceStandardPreviewView(LoginRequiredMixin, DetailView):
@@ -96,27 +111,6 @@ def update_marketplace_standard(request, slug):
     if runs:
         messages.info(request, runs["message"])
     return redirect("standard_detail", pk=standard.pk)
-
-
-@login_required
-@require_POST
-def install_marketplace_pack(request, slug):
-    tenant = request.tenant
-    if not tenant:
-        messages.error(request, "No active workspace.")
-        return redirect("marketplace_browse")
-    try:
-        result = marketplace_service.install_pack(tenant, request.user, slug)
-    except NotFoundError:
-        raise Http404
-
-    parts = []
-    if result["installed"]:
-        parts.append(f"{len(result['installed'])} installed")
-    if result["skipped"]:
-        parts.append(f"{len(result['skipped'])} already existed")
-    messages.success(request, f'Pack "{result["pack"].name}": {", ".join(parts)}.')
-    return redirect("marketplace_pack_detail", slug=result["pack"].slug)
 
 
 @login_required

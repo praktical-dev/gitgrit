@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.application import marketplace_service
+from app.domain.importance import Importance
 
 # Between several values in one data-filter-/data-group- attribute.
 SEPARATOR = "|"
@@ -14,8 +15,8 @@ AVAILABLE = "available"
 
 @dataclass
 class MarketplaceRow:
-    """A Marketplace standard as the Marketplace table shows it: the packs it
-    is in, and whether the workspace has it — installed, installed with a
+    """A Marketplace standard as the Marketplace table shows it: whether
+    the workspace has it — installed, installed with a
     newer version out (``update``), or not yet (``available``)."""
 
     standard: object
@@ -23,15 +24,19 @@ class MarketplaceRow:
 
     @classmethod
     def for_standards(cls, standards, tenant) -> list["MarketplaceRow"]:
-        """A row per standard; the workspace's copies read at once.
-        ``standards`` should prefetch ``packs``."""
+        """A row per standard; the workspace's copies read at once."""
         standards = list(standards)
         copies = marketplace_service.installed_by_slug(tenant)
         return [cls(standard=s, installed=copies.get(s.slug)) for s in standards]
 
     @property
-    def packs(self) -> tuple:
-        return tuple(sorted(self.standard.packs.all(), key=lambda p: p.name.lower()))
+    def framework_names(self) -> str:
+        return SEPARATOR.join(self._clean(name) for name in self.standard.controls or {})
+
+    @property
+    def sort_importance(self) -> int:
+        """Most important first."""
+        return list(Importance).index(self.standard.recommended_importance)
 
     @property
     def status(self) -> str:
@@ -47,10 +52,6 @@ class MarketplaceRow:
     @property
     def events(self) -> tuple[str, ...]:
         return tuple(str(e) for e in (self.standard.criteria or {}).get("events", []) or ())
-
-    @property
-    def pack_names(self) -> str:
-        return SEPARATOR.join(self._clean(p.name) for p in self.packs)
 
     @property
     def label_names(self) -> str:

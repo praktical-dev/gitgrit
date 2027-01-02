@@ -1,0 +1,1 @@
+{% load static %}{% if label or size == "small" %}<span class="gg-standard-picture gg-standard-picture-{{ size }}"{% if label %} title="{{ label.title }}"{% endif %}>{% if label %}<img src="{% static label.picture_path %}" alt="" width="768" height="515" loading="lazy">{% endif %}</span>{% endif %}

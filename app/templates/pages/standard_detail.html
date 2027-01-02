@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load label_tags static %}
 
 {% block title %}{{ standard.name }} — GitGrit{% endblock %}
 
@@ -7,7 +7,7 @@
 <div class="flex justify-between items-center mb-6">
   <div>
     <a href="{% url 'standard_list' %}" class="text-sm opacity-70 hover:opacity-100">&larr; Standards</a>
-    <h1 class="text-3xl font-bold">{{ standard.name }}</h1>
+    <h1 class="gg-standard-name text-3xl font-bold">{% standard_picture standard.labels.all "large" %}{{ standard.name }}</h1>
   </div>
   <div class="flex gap-2">
     <a href="{% url 'edit_standard' standard.pk %}" class="btn btn-ghost btn-sm">Edit</a>

@@ -128,9 +128,9 @@ from app.presentation.views.profile_views import (
 from app.presentation.views.marketplace_views import (
     bulk_install_marketplace,
     MarketplaceBrowseView,
-    MarketplacePackDetailView,
+    MarketplaceExploreView,
+    MarketplaceLabelView,
     MarketplaceStandardPreviewView,
-    install_marketplace_pack,
     install_marketplace_standard,
     update_marketplace_standard,
 )
@@ -459,17 +459,9 @@ urlpatterns = [
     path("feedback/history/", feedback_history, name="feedback_history"),
     # Marketplace
     path("marketplace/", MarketplaceBrowseView.as_view(), name="marketplace_browse"),
+    path("marketplace/explore/", MarketplaceExploreView.as_view(), name="marketplace_explore"),
+    path("marketplace/labels/<str:name>/", MarketplaceLabelView.as_view(), name="marketplace_label"),
     path("marketplace/bulk/", bulk_install_marketplace, name="bulk_install_marketplace"),
-    path(
-        "marketplace/packs/<slug:slug>/",
-        MarketplacePackDetailView.as_view(),
-        name="marketplace_pack_detail",
-    ),
-    path(
-        "marketplace/packs/<slug:slug>/install/",
-        install_marketplace_pack,
-        name="install_marketplace_pack",
-    ),
     path(
         "marketplace/standards/<slug:slug>/",
         MarketplaceStandardPreviewView.as_view(),

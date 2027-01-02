@@ -43,7 +43,7 @@
         <li><a href="{{ url_projects }}" class="{% if request.path == url_projects %}text-primary font-semibold{% endif %}">Projects</a></li>
         <li><a href="{{ url_stacks }}" class="{% if request.path == url_stacks %}text-primary font-semibold{% endif %}">Stacks</a></li>
         <li><a href="{{ url_standards }}" class="{% if request.path == url_standards %}text-primary font-semibold{% endif %}">Standards</a></li>
-        <li><a href="{{ url_marketplace }}" class="{% if request.path == url_marketplace %}text-primary font-semibold{% endif %}">Marketplace</a></li>
+        <li><a href="{{ url_marketplace }}" class="{% if url_marketplace in request.path %}text-primary font-semibold{% endif %}">Marketplace</a></li>
       </ul>
     {% endif %}
   </div>

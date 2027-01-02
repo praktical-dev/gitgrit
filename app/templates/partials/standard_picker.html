@@ -6,7 +6,7 @@
 {# schedule editor (partials/schedule_editor.html; needs trigger_options). #}
 {# Bulk edit as on GitHub: select rows (the left column), and the table's header turns into an action bar #}
 {# (Attach, Detach, Importance) for them. The Attached toggle is the form's "standards" field. #}
-{% load filter_search_tags %}
+{% load label_tags filter_search_tags %}
 <div class="standard-picker" data-filter-scope>
   <div class="mb-3">
     {% standard_picker_filter_search workspace_standards with_runs=project as picker_filter_search %}
@@ -112,13 +112,18 @@
                      onchange="updateStandardPickerSelection(this.closest('.standard-picker'))">
             </td>
             <td>
-              <a href="{% url 'standard_detail' standard.pk %}" target="_blank" rel="noopener"
-                 class="link link-hover font-medium" data-standard-name>{{ standard.name }}</a>
-              {% if standard.draft %}
-                <span class="badge badge-warning badge-sm align-middle">Draft</span>
-              {% elif not standard.enabled %}
-                <span class="badge badge-error badge-sm align-middle">Disabled</span>
-              {% endif %}
+              <div class="gg-standard-name">
+                {% standard_picture standard.labels.all %}
+                <div>
+                  <a href="{% url 'standard_detail' standard.pk %}" target="_blank" rel="noopener"
+                     class="link link-hover font-medium" data-standard-name>{{ standard.name }}</a>
+                  {% if standard.draft %}
+                    <span class="badge badge-warning badge-sm align-middle">Draft</span>
+                  {% elif not standard.enabled %}
+                    <span class="badge badge-error badge-sm align-middle">Disabled</span>
+                  {% endif %}
+                </div>
+              </div>
             </td>
             <td>
               <input type="checkbox" name="standards" value="{{ standard.pk }}"

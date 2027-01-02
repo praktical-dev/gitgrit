@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ label.title|default:"All standards" }} — Marketplace — GitGrit{% endblock %}
+
+{% block content %}
+<header class="gg-market-label">
+  {% if label.picture %}<img src="{% static label.picture_path %}" alt="" width="768" height="515">{% endif %}
+  <div>
+    <a href="{% url 'marketplace_browse' %}" class="text-sm opacity-70 hover:opacity-100">&larr; Marketplace</a>
+    <h1 class="text-3xl font-bold mt-1">{{ label.title|default:"All standards" }}</h1>
+    <p class="mt-1 opacity-70">{{ label.description|default:"Filter by label, importance or framework." }}</p>
+  </div>
+</header>
+{% include "partials/marketplace_table.html" %}
+{% endblock %}

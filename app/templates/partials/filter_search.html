@@ -9,7 +9,7 @@ app/static/app/filter_search/).{% endcomment %}
     <label class="input input-bordered flex w-full items-center gap-2">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0 opacity-50" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.33 3.33a.75.75 0 1 1-1.06 1.06l-3.33-3.33A7 7 0 0 1 2 9Z" clip-rule="evenodd"/></svg>
       <input type="text" class="grow min-w-0 font-mono text-sm" data-filter-input
-             placeholder="{{ search.placeholder }}" aria-label="{{ label }}"
+             value="{{ query|default:'' }}" placeholder="{{ search.placeholder }}" aria-label="{{ label }}"
              autocomplete="off" autocapitalize="off" spellcheck="false"
              role="combobox" aria-autocomplete="list" aria-expanded="false"
              aria-controls="filter-suggestions-{{ uid }}">

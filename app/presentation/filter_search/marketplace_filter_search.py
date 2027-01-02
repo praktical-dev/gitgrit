@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.domain import importance
 from app.presentation.filter_search.filter_field import FilterField
 from app.presentation.filter_search.filter_search import FilterSearch
 from app.presentation.filter_search.filter_value import FilterValue
@@ -8,8 +9,8 @@ from app.presentation.filter_search.filter_value import FilterValue
 class MarketplaceFilterSearch:
     """The filters of the Marketplace: whether the workspace has a standard
     (``is:installed``, ``is:update`` for a newer version out, ``is:available``
-    for not yet), its packs, labels, author and events, its name and
-    description."""
+    for not yet), its recommended importance, frameworks, labels, author and events,
+    its name and description."""
 
     STATUSES = (
         FilterValue("available", "Not installed"),
@@ -24,8 +25,13 @@ class MarketplaceFilterSearch:
             fields=(
                 FilterField(key="is", label="Installed", values=cls.STATUSES, has_menu=True),
                 FilterField(
-                    key="pack", label="Pack",
-                    values=cls._names({p.name for r in rows for p in r.packs}),
+                    key="importance", label="Importance",
+                    values=tuple(FilterValue(value, label) for value, label in importance.choices()),
+                    has_menu=True,
+                ),
+                FilterField(
+                    key="framework", label="Framework",
+                    values=cls._names({name for r in rows for name in r.standard.controls or {}}),
                     has_menu=True, searched_by_words=True,
                 ),
                 FilterField(
@@ -53,7 +59,7 @@ class MarketplaceFilterSearch:
                     matches_part=True, searched_by_words=True, hint="words in the description",
                 ),
             ),
-            placeholder="Filter the Marketplace: is:available pack:security label:ci",
+            placeholder="Filter the Marketplace: is:available label:security importance:required",
         )
 
     @staticmethod
