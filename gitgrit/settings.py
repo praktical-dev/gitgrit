@@ -48,6 +48,9 @@ GIT_SHA = os.environ.get("GIT_SHA", "")
 GIT_TAG = os.environ.get("GIT_TAG", "")
 
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000")
+# The website and docs the app links to. Staging sets its own, so that its
+# links stay on staging.
+DOCS_URL = (os.environ.get("DOCS_URL") or "https://gitgrit.dev").rstrip("/")
 AIRGAPPED = os.environ.get("AIRGAPPED", "False") == "True"
 # How often each project's delivery data (deployments, pull requests, the
 # running version) is synced from its Git platform, in minutes. Each project

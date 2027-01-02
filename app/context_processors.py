@@ -27,6 +27,7 @@ def tenant_context(request):
     ctx = {
         "airgapped": settings.AIRGAPPED,
         "site_url": settings.SITE_URL,
+        "docs_url": settings.DOCS_URL,
         "auth_provider_github_enabled": settings.AUTH_PROVIDER_GITHUB_ENABLED,
         "auth_provider_gitlab_enabled": settings.AUTH_PROVIDER_GITLAB_ENABLED,
         "auth_provider_google_enabled": settings.AUTH_PROVIDER_GOOGLE_ENABLED,

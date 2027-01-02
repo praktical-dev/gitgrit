@@ -16,7 +16,7 @@
         {% if airgapped %}
         <p class="text-sm opacity-70 mt-1">This instance has no internet access, so ask the person who runs it for the <code>gitgrit</code> program.</p>
         {% else %}
-        {% include "partials/copy_block.html" with id="agent-install" text="curl -fsSL https://gitgrit.dev/install.sh | sh" %}
+        {% with install="curl -fsSL "|add:docs_url|add:"/install.sh | sh" %}{% include "partials/copy_block.html" with id="agent-install" text=install %}{% endwith %}
         <p class="text-sm opacity-70 mt-2">For macOS and Linux. On Windows, download it from the <a class="link" href="{{ github_repo_url }}/releases" target="_blank" rel="noopener">releases page</a>.</p>
         {% endif %}
       </li>
@@ -40,7 +40,7 @@
   <div class="text-sm opacity-70 flex flex-col gap-2">
     <p><b>In CI, or an agent in the cloud:</b> there is no browser to sign in with. An owner or admin creates a token under <a class="link" href="{% url 'tenant_settings' %}#section-api-tokens">Settings, API Tokens</a>. Save it as the secret <code>GITGRIT_TOKEN</code>, never in the repository.</p>
     <p><b>Writing standards:</b> ask your agent for one. <code>gitgrit standard --help</code> shows it how to test and create them.</p>
-    {% if not airgapped %}<p>More in the <a class="link" href="https://gitgrit.dev/getting-started/cli/" target="_blank" rel="noopener">command line guide</a>.</p>{% endif %}
+    {% if not airgapped %}<p>More in the <a class="link" href="{{ docs_url }}/getting-started/cli/" target="_blank" rel="noopener">command line guide</a>.</p>{% endif %}
   </div>
 </div>
 

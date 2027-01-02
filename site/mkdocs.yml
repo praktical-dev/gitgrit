@@ -52,6 +52,7 @@ plugins:
       cards_layout: gitgrit-page
 
 hooks:
+  - hooks/environment_links.py  # staging links to the staging app and website
   - hooks/whats_new.py   # generates whats-new.md from GitHub releases
   - hooks/repo_stars.py  # header star count at build time, not from the visitor's browser
   - hooks/cache_bust.py  # ?v=<hash> on extra_css so a deploy never pairs new HTML with cached CSS
@@ -139,6 +140,9 @@ extra_css:
   - stylesheets/custom.css    # Material theme variable mappings and component overrides
 
 extra:
+  # The app the site links to. Write https://app.gitgrit.dev in pages and
+  # templates: hooks/environment_links.py puts this one in its place.
+  app_url: !ENV [DOCS_APP_URL, "https://app.gitgrit.dev"]
   is_staging: !ENV [DOCS_IS_STAGING, false]
   # PostHog, only after the visitor allows analytics in the cookie banner
   # (@praktical/site-kit, overrides/partials/consent.html; the PostHog
