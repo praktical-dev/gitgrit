@@ -3,5 +3,6 @@
 {% with tour=guided_tour %}{% if tour %}
 {{ tour|json_script:"guided-tour-data" }}
 <div id="guided-tour" data-page="{{ request.resolver_match.url_name }}" data-csrf="{{ csrf_token }}"
-     data-state-url="{% url 'tour_state' %}" data-move-on-url="{% url 'move_on_in_tour' %}" data-end-url="{% url 'end_tour' %}"></div>
+     data-state-url="{% url 'tour_state' %}" data-move-on-url="{% url 'move_on_in_tour' %}" data-end-url="{% url 'end_tour' %}"
+     data-time-url="{% url 'spend_time_on_tour' %}" data-why-url="{% url 'explain_ending_tour' %}"></div>
 {% endif %}{% endwith %}

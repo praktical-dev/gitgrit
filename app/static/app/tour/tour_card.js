@@ -14,16 +14,18 @@ export class TourCard {
     root.append(this.element);
   }
 
-  // `buttons`: [{ text, action, primary }]. `over`: nothing is left to end. `body` is GitGrit's own HTML (app.presentation.tours).
-  show({ progress, title, body, hint, buttons, over }) {
+  // `buttons`: [{ text, action, primary }]. `over`: nothing is left to end, `gone`: nor to hide.
+  // `question`: a TourQuestion. `body` is GitGrit's own HTML (app.presentation.tours).
+  show({ progress, title, body, hint, buttons, over, gone, question }) {
     const top = this._div('gg-tour-top');
-    top.append(progress, this._button({ text: 'Hide', action: 'hide' }));
+    top.append(progress);
+    if (!gone) top.append(this._button({ text: 'Hide', action: 'hide' }));
     const heading = document.createElement('h2');
     heading.textContent = title;
     const text = document.createElement('div');
     text.innerHTML = body;
     const actions = this._div('gg-tour-actions');
-    if (!over) {
+    if (!over && !gone) {
       const end = this._button({ text: 'End tour', action: 'end' });
       end.classList.add('gg-tour-end');
       actions.append(end);
@@ -35,6 +37,7 @@ export class TourCard {
       line.textContent = hint;
       this.element.append(line);
     }
+    if (question) this.element.append(question.element);
     this.element.append(actions);
     this.element.hidden = false;
   }

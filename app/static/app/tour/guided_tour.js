@@ -1,5 +1,7 @@
 import { TourCard } from './tour_card.js';
+import { TourClock } from './tour_clock.js';
 import { TourLight } from './tour_light.js';
+import { TourQuestion } from './tour_question.js';
 
 const HIDDEN_KEY = 'gg-tour-hidden';
 
@@ -11,12 +13,15 @@ export class GuidedTour {
     this.root = root;
     this.tour = tour;
     this.passedSpots = 0;
+    this.clock = new TourClock();
     this.light = new TourLight(root);
     this.card = new TourCard(root, {
       next: () => this.nextSpot(),
       moveOn: () => this.moveOn(),
       hide: () => this.setHidden(true),
       end: () => this.end(),
+      send: () => this.sendReason(),
+      close: () => this.close(),
     });
     this.pill = this._pill();
   }
@@ -38,14 +43,20 @@ export class GuidedTour {
       subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'open', 'hidden'],
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && this.root.contains(document.activeElement)) this.setHidden(true);
+      if (event.key !== 'Escape' || !this.root.contains(document.activeElement)) return;
+      if (this.tour) this.setHidden(true);
+      else this.close();
     });
     document.addEventListener('htmx:afterRequest', (event) => {
       if (event.detail.requestConfig?.verb !== 'get') this.refresh();
     });
     // Back from another tab or a terminal, where a step may have been done.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.refresh(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this._tellTime();
+      else this.refresh();
+    });
     window.addEventListener('focus', () => this.refresh());
+    window.addEventListener('pagehide', () => this._tellTime());
   }
 
   get hidden() {
@@ -77,15 +88,28 @@ export class GuidedTour {
   }
 
   async moveOn() {
-    const tour = await this._ask(this.root.dataset.moveOnUrl, { step: this.tour.step });
-    if (tour === undefined) return;
-    this._arrive(tour);
-    if (tour) this.card.focus();
+    const opinion = this.tour.last ? this._rating().values : {};
+    const answer = await this._ask(this.root.dataset.moveOnUrl, { step: this.tour.step, seconds: this.clock.read(), ...opinion });
+    if (!answer) return;
+    this._arrive(answer.tour);
+    if (answer.tour) this.card.focus();
   }
 
   async end() {
-    const tour = await this._ask(this.root.dataset.endUrl, {});
-    if (tour !== undefined) this._arrive(tour);
+    const answer = await this._ask(this.root.dataset.endUrl, { seconds: this.clock.read() });
+    if (!answer) return;
+    this._arrive(null);
+    if (answer.ask) this._askWhy(answer.ask);
+  }
+
+  async sendReason() {
+    const { run, question } = this.leaving;
+    this.close();
+    await this._ask(this.root.dataset.whyUrl, { run, ...question.values });
+  }
+
+  close() {
+    this.card.hide();
   }
 
   async refresh() {
@@ -94,7 +118,9 @@ export class GuidedTour {
     const response = await fetch(url, { headers: { Accept: 'application/json' } }).catch(() => null);
     if (!response?.ok || response.redirected) return;
     const { tour } = await response.json();
-    if (tour?.step !== this.tour?.step) this._arrive(tour);
+    if (tour?.step === this.tour?.step) return;
+    this._tellTime();
+    this._arrive(tour);
   }
 
   _arrive(tour) {
@@ -103,14 +129,57 @@ export class GuidedTour {
     this.draw();
   }
 
-  // The answer's tour, or undefined when the server could not be asked.
+  // How useful the tour was, asked on its last card.
+  _rating() {
+    this.rating ||= new TourQuestion({
+      name: 'rating',
+      question: 'How useful was this tour?',
+      choices: [1, 2, 3, 4, 5].map((value) => ({ value, label: `${value}` })),
+      ends: ['Not useful', 'Very useful'],
+      comment: 'What would make it better?',
+      commentLater: true,
+    });
+    return this.rating;
+  }
+
+  _askWhy({ run, reasons }) {
+    const question = new TourQuestion({
+      name: 'reason', question: 'What made you stop?', choices: reasons, comment: 'Anything else?',
+    });
+    this.leaving = { run, question };
+    this.card.show({
+      progress: 'Guided tour',
+      title: 'Tour ended',
+      body: 'You can take it again from your profile menu.',
+      buttons: [{ text: 'Skip', action: 'close' }, { text: 'Send', action: 'send', primary: true }],
+      gone: true,
+      question,
+    });
+    this.card.dock();
+    this.card.focus();
+  }
+
+  // For the statistics, when the page is left: the browser sends it even then.
+  _tellTime() {
+    const seconds = this.clock.read();
+    if (!this.tour || seconds < 0.2) return;
+    fetch(this.root.dataset.timeUrl, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'X-CSRFToken': this.root.dataset.csrf },
+      body: new URLSearchParams({ step: this.tour.step, seconds }),
+    }).catch(() => {});
+  }
+
+  // The server's answer, or null when it could not be asked.
   async _ask(url, values) {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'X-CSRFToken': this.root.dataset.csrf },
       body: new URLSearchParams({ page: this.root.dataset.page, ...values }),
     }).catch(() => null);
-    return response?.ok && !response.redirected ? (await response.json()).tour : undefined;
+    if (!response?.ok || response.redirected) return null;
+    return response.status === 204 ? {} : response.json();
   }
 
   // The first tooltip not moved past whose element can be seen.
@@ -184,7 +253,8 @@ export class GuidedTour {
       hint = more ? '' : 'The tour moves on when this is done.';
     }
     if (this.tour.asks && !this.tour.putOff) buttons.unshift({ text: 'Do this later', action: 'moveOn' });
-    return { progress: this._progress(index), title, body, hint, buttons, over: this.tour.last };
+    const question = this.tour.last ? this._rating() : null;
+    return { progress: this._progress(index), title, body, hint, buttons, over: this.tour.last, question };
   }
 
   // On a page the step does not happen on: what to click to get there.

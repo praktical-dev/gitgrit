@@ -4,8 +4,9 @@ from functools import cached_property
 
 from django.db import transaction
 
+from app.application.tours.tour_recorder import TourRecorder
 from app.application.tours.workspace_facts import WorkspaceFacts
-from app.domain.models import Membership, Project
+from app.domain.models import Membership, Project, TourRun
 from app.domain.tours import Tour, TourCatalog, TourStatus, TourStep
 from app.domain.workspace_roles import ADMIN, OWNER
 
@@ -16,6 +17,8 @@ class MemberTour:
 
     def __init__(self, membership: Membership):
         self._membership = membership
+        # The record of the go that just closed, for asking what they thought of it.
+        self.closed_run: TourRun | None = None
 
     @classmethod
     def offer_to(cls, membership: Membership) -> None:
@@ -41,10 +44,10 @@ class MemberTour:
             return None
         return self.tour.current(self._membership.tour_passed, WorkspaceFacts.of(self._membership))
 
-    def move_on_from(self, step_key: str) -> MemberTour:
+    def move_on_from(self, step_key: str, seconds: float = 0) -> MemberTour:
         """The member is through with a step, or puts it off. Returns their
         tour as it is then. An unknown step, or no running tour, changes
-        nothing."""
+        nothing. ``seconds`` is how long they were on it since last told."""
         with transaction.atomic():
             membership = Membership.objects.select_for_update().get(pk=self._membership.pk)
             now = MemberTour(membership)
@@ -58,11 +61,23 @@ class MemberTour:
             if moved.step is None:
                 membership.tour_status = TourStatus.FINISHED
             moved._save()
-        return MemberTour(membership)
+            over = membership.tour_status == TourStatus.FINISHED
+            run = TourRecorder(membership).moved_on(now.tour, step_key, seconds, finished=over)
+        after = MemberTour(membership)
+        after.closed_run = run if over else None
+        return after
 
-    def end(self) -> None:
+    def spent(self, step_key: str, seconds: float) -> None:
+        """They were on a step for a while."""
+        if self.tour:
+            TourRecorder(self._membership).spent(self.tour, step_key, seconds)
+
+    def end(self, seconds: float = 0) -> None:
         if self.tour is None:
             return
+        if self.step:
+            recorder = TourRecorder(self._membership)
+            self.closed_run = recorder.ended(self.tour, self.step.key, seconds)
         self._membership.tour = self.tour.key
         self._membership.tour_status = TourStatus.ENDED
         self._save()
@@ -70,6 +85,7 @@ class MemberTour:
     def start_again(self) -> MemberTour:
         """From the first step: the setup tour while there are no projects
         or theirs was never finished, else the teammate tour."""
+        TourRecorder(self._membership).starting_again()
         unfinished = self._membership.tour_status in (TourStatus.RUNNING, TourStatus.ENDED)
         tour = TourCatalog.named(self._membership.tour) if unfinished else None
         self._start(tour or self._tour_for(self._membership))

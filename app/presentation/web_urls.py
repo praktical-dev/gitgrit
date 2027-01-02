@@ -170,7 +170,15 @@ from app.presentation.views.token_views import (
 )
 
 from app.presentation.views.agent_views import connect_agent
-from app.presentation.views.tour_views import end_tour, move_on_in_tour, take_tour, tour_state
+from app.presentation.views.tour_views import (
+    end_tour,
+    explain_ending_tour,
+    move_on_in_tour,
+    spend_time_on_tour,
+    take_tour,
+    tour_state,
+)
+from app.presentation.views.tour_statistics_views import admin_tours
 
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
@@ -179,6 +187,7 @@ urlpatterns = [
     path("access/resend/", resend_confirmation, name="resend_confirmation"),
     path("staff/", admin_dashboard, name="admin_dashboard"),
     path("staff/runtimes/", admin_runtimes, name="admin_runtimes"),
+    path("staff/tours/", admin_tours, name="admin_tours"),
     path("staff/host/", admin_host_sizing, name="admin_host_sizing"),
     path("runtimes/", workspace_runtimes, name="workspace_runtimes"),
     path("staff/access-requests/", access_request_list, name="access_request_list"),
@@ -208,6 +217,8 @@ urlpatterns = [
     path("tour/", tour_state, name="tour_state"),
     path("tour/move-on/", move_on_in_tour, name="move_on_in_tour"),
     path("tour/end/", end_tour, name="end_tour"),
+    path("tour/time/", spend_time_on_tour, name="spend_time_on_tour"),
+    path("tour/why/", explain_ending_tour, name="explain_ending_tour"),
     path("tour/take/", take_tour, name="take_tour"),
     path("notifications/panel/", notification_panel, name="notification_panel"),
     path("notifications/read-all/", mark_all_read, name="notifications_mark_all_read"),

@@ -524,6 +524,9 @@ SANDBOX = {
 
 # How long the worker host's minute samples (``HostSample``) are kept.
 HOST_SAMPLE_RETENTION_DAYS = int(os.environ.get("HOST_SAMPLE_RETENTION_DAYS", "30"))
+# How long the guided tours' statistics (``TourRun``) keep who took them, where
+# and their comment. Their numbers stay.
+TOUR_RUN_RETENTION_DAYS = int(os.environ.get("TOUR_RUN_RETENTION_DAYS", "365"))
 # A worker that has not reported for this long is offline on the dashboards.
 # It reports about once a minute (WorkerRegistry.beat).
 WORKER_OFFLINE_AFTER_SECONDS = int(os.environ.get("WORKER_OFFLINE_AFTER_SECONDS", "180"))

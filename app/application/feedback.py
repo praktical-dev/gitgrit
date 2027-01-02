@@ -20,7 +20,13 @@ def submit(user, tenant, body: str, context: dict) -> FeedbackReport:
         body=body,
         context=context,
     )
-    _tell_team(report, page=str(context.get("url") or ""))
+    tell_team(
+        email=report.user_email,
+        workspace=report.tenant_slug,
+        body=report.body,
+        page=str(context.get("url") or ""),
+        review_path=reverse("admin:app_feedbackreport_change", args=[report.pk]),
+    )
     return report
 
 
@@ -30,8 +36,9 @@ def history(user):
     return list(reversed(latest))
 
 
-def _tell_team(report: FeedbackReport, *, page: str) -> None:
-    who = report.user_email or "someone"
+def tell_team(*, email: str, workspace: str, body: str, review_path: str, page: str = "") -> None:
+    """Email every superuser, and the team's chat, what someone wrote."""
+    who = email or "someone"
     superusers = list(
         get_user_model()
         .objects.filter(is_superuser=True, is_active=True)
@@ -42,15 +49,15 @@ def _tell_team(report: FeedbackReport, *, page: str) -> None:
         "feedback_received",
         superusers,
         {
-            "email": report.user_email,
-            "workspace": report.tenant_slug,
-            "body": report.body,
+            "email": email,
+            "workspace": workspace,
+            "body": body,
             "page": page,
-            "review_path": reverse("admin:app_feedbackreport_change", args=[report.pk]),
+            "review_path": review_path,
         },
     )
-    where = f" ({report.tenant_slug})" if report.tenant_slug else ""
+    where = f" ({workspace})" if workspace else ""
     alert_team_later(
         f"GitGrit feedback from {who}{where}",
-        report.body + (f"\n\nPage: {page}" if page else ""),
+        body + (f"\n\nPage: {page}" if page else ""),
     )

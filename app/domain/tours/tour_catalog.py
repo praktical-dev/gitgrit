@@ -50,6 +50,10 @@ class TourCatalog:
     _by_key = {tour.key: tour for tour in (SETUP, TEAMMATE)}
 
     @classmethod
+    def every(cls) -> tuple[Tour, ...]:
+        return tuple(cls._by_key.values())
+
+    @classmethod
     def named(cls, key: str) -> Tour | None:
         return cls._by_key.get(key)
 

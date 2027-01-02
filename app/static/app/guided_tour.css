@@ -24,15 +24,32 @@
 .gg-tour-card code { font-family: var(--gg-font-mono); font-size: 0.85em; color: var(--gg-secondary); }
 .gg-tour-top, .gg-tour-actions { display: flex; align-items: center; gap: 0.5rem; }
 .gg-tour-top { justify-content: space-between; color: color-mix(in srgb, var(--gg-text) 72%, transparent); font-size: 0.8rem; }
-.gg-tour-actions { flex-wrap: wrap; margin-top: 0.35rem; }
+/* They stay in sight when the card's text has to scroll. */
+.gg-tour-actions { flex-wrap: wrap; position: sticky; bottom: -1rem; margin-bottom: -1rem; padding: 0.35rem 0 1rem; background: var(--gg-bg-100); }
 .gg-tour-actions > .gg-tour-end { margin-right: auto; }
 .gg-tour-say { margin-top: 0.4rem; padding-left: 0.6rem; border-left: 3px solid var(--color-primary); }
 .gg-tour-hint { color: color-mix(in srgb, var(--gg-text) 72%, transparent); font-size: 0.82rem; }
+.gg-tour-question { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.35rem; }
+.gg-tour-question legend { font-weight: 600; margin-bottom: 0.4rem; }
+.gg-tour-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
+.gg-tour-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.gg-tour-choice {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: 0 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--gg-text) 45%, transparent); border-radius: 0.5rem; cursor: pointer;
+}
+.gg-tour-choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.gg-tour-choice:hover { border-color: var(--color-primary); }
+.gg-tour-choice:has(:checked) { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-content); font-weight: 700; }
+.gg-tour-choice:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.gg-tour-ends { display: flex; justify-content: space-between; margin-top: 0.3rem; font-size: 0.78rem; color: color-mix(in srgb, var(--gg-text) 72%, transparent); }
+.gg-tour-comment textarea { display: block; width: 100%; margin-top: 0.25rem; }
+.gg-tour-comment[hidden] { display: none; }
 .gg-tour-card[data-docked] { left: 1rem; bottom: 1rem; }
 .gg-tour-pill { position: fixed; left: 1rem; bottom: 1rem; z-index: 46; }
 @media (max-width: 639px) {
   body { padding-bottom: var(--gg-tour-room, 0); }
   /* A phone has no room beside the element: the card sits at the bottom. */
   .gg-tour-card, .gg-tour-card[data-docked] { left: 0.5rem; right: 0.5rem; bottom: 0.5rem; top: auto; width: auto; max-height: 48dvh; }
+  .gg-tour-card:has(.gg-tour-question) { max-height: 70dvh; }
 }
 @media (prefers-reduced-motion: reduce) { .gg-tour-light { transition: none; } .gg-tour-light[data-click]::after { animation: none; } }

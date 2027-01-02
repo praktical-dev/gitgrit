@@ -13,10 +13,28 @@ Rules:
 4. A tour is offered once. The member may end it at any point and start it
    again whenever they like.
 """
+from app.domain.tours.run_result import RunResult
+from app.domain.tours.step_outcome import StepOutcome
+from app.domain.tours.stop_reason import StopReason
 from app.domain.tours.tour import Tour
 from app.domain.tours.tour_catalog import SETUP, TEAMMATE, TourCatalog
+from app.domain.tours.tour_journal import TourJournal
+from app.domain.tours.tour_rating import TourRating
 from app.domain.tours.tour_status import TourStatus
 from app.domain.tours.tour_step import TourStep
 from app.domain.tours.workspace_fact import WorkspaceFact
 
-__all__ = ["SETUP", "TEAMMATE", "Tour", "TourCatalog", "TourStatus", "TourStep", "WorkspaceFact"]
+__all__ = [
+    "SETUP",
+    "TEAMMATE",
+    "RunResult",
+    "StepOutcome",
+    "StopReason",
+    "Tour",
+    "TourCatalog",
+    "TourJournal",
+    "TourRating",
+    "TourStatus",
+    "TourStep",
+    "WorkspaceFact",
+]
