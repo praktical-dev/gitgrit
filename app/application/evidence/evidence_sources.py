@@ -5,6 +5,7 @@ import threading
 
 from app.domain.evidence import PathScope, RootedSource, Source
 from app.domain.models import Project
+from app.infrastructure.commit_files import DownloadedCommit, DownloadedSource
 from app.infrastructure.evidence import DirectorySource, PlatformSource
 from app.infrastructure.platform_client import get_platform_client
 
@@ -20,9 +21,13 @@ class EvidenceSources:
     def __init__(self):
         self._local = threading.local()
 
-    def for_run(self, project: Project, revision: str, commit_dir: str | None = None) -> dict[PathScope, Source]:
+    def for_run(
+        self, project: Project, revision: str, commit_dir: str | None = None,
+        downloaded: DownloadedCommit | None = None,
+    ) -> dict[PathScope, Source]:
         """``commit_dir`` holds an artifact project's files for the run;
-        a Git project is read from its platform at ``revision``."""
+        a Git project is read from its platform at ``revision``, or from the
+        commit ``downloaded`` for the job."""
         if project.is_artifact:
             if not commit_dir:
                 return {}
@@ -32,6 +37,8 @@ class EvidenceSources:
             if client is None:
                 return {}
             repository = PlatformSource(client, project.full_path, revision)
+            if downloaded:
+                repository = DownloadedSource(downloaded, repository)
         return {
             PathScope.PROJECT: RootedSource(repository, project.location),
             PathScope.REPOSITORY: repository,

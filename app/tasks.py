@@ -297,6 +297,7 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
                 )
                 continue
             to_run.append(execution)
+        engine.download_commits(project, to_run)
         # Several at once, each waiting for its memory limit to fit in the
         # worker's sandbox budget (``RunPool``, ``SandboxMemoryGate``).
         RunPool(settings.SANDBOX["RUNS_PER_JOB"]).run(

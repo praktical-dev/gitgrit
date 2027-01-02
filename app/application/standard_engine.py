@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 from django.db.models import QuerySet
@@ -20,6 +21,8 @@ from app.domain.models import (
 )
 from app.domain.standards import BranchFilter, FilterSubject, StandardCode, StandardResult
 from app.infrastructure import archives, upload_storage
+from app.infrastructure.commit_files import CommitDownload, DownloadedCommit
+from app.infrastructure.platform_client import get_platform_client
 from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 from app.infrastructure.sandbox.runner import SANDBOX_TMP, SandboxRunner
 from app.application.ai_usage import BudgetWatch, UsageRecorder
@@ -62,6 +65,9 @@ class StandardEngine:
         # Artifact projects: commit SHA -> host directory holding that commit's
         # extracted files, shared by every run of the job (see close()).
         self._commit_dirs: dict[str, str] = {}
+        # GitHub and GitLab projects: (project id, commit SHA) -> the commit
+        # downloaded for the job (see download_commits).
+        self._downloads: dict[tuple, DownloadedCommit] = {}
         self._evidence_sources = EvidenceSources()
         # A job's runs may go at once (``run_standards``): one extracts a
         # commit's files while the others wait for them.
@@ -179,8 +185,33 @@ class StandardEngine:
         commit_dir = self._commit_dir(project, revision) if project.is_artifact else None
         return self._evidence_sources.for_run(project, revision, commit_dir)
 
+    # Below this many runs of a commit, reading the few files they need is
+    # quicker than downloading all of them.
+    WORTH_DOWNLOADING = 5
+
+    def download_commits(self, project: Project, executions) -> None:
+        """Download each commit that enough of these runs read, before they
+        start: hundreds of standards reading file by file would use up the
+        platform's hourly limit. Without one, a run reads through the API."""
+        if project.is_artifact:
+            return
+        runs = Counter(e.commit_check.commit_sha for e in executions if e.commit_check)
+        for sha, count in runs.items():
+            if not sha or count < self.WORTH_DOWNLOADING:
+                continue
+            try:
+                client = get_platform_client(project.platform_connection)
+            except Exception:
+                logger.warning("No platform client to download %s", project.name, exc_info=True)
+                return
+            if commit := CommitDownload(SANDBOX_TMP).fetch(client, project.full_path, sha):
+                self._downloads[project.pk, sha] = commit
+
     def close(self) -> None:
-        """Remove the commit files extracted for this job's runs."""
+        """Remove the commit files kept for this job's runs."""
+        for commit in self._downloads.values():
+            commit.remove()
+        self._downloads.clear()
         for path in self._commit_dirs.values():
             shutil.rmtree(path, ignore_errors=True)
         self._commit_dirs.clear()
@@ -266,7 +297,8 @@ class StandardEngine:
         examined = result.pop("examined", None) or {}
         try:
             commit_dir = self._commit_dir(project, read_at) if project.is_artifact and raw else None
-            sources = self._evidence_sources.for_run(project, revision, commit_dir) if raw else {}
+            downloaded = self._downloads.get((project.pk, revision))
+            sources = self._evidence_sources.for_run(project, revision, commit_dir, downloaded) if raw else {}
             EvidenceCollector().record(execution, raw, examined, sources, revision)
         except Exception:
             logger.exception("Recording the evidence of execution %s", execution.pk)
@@ -306,6 +338,10 @@ class StandardEngine:
         refused = self._budget_refusal(project, code, input_config.get("llm_roles") or {})
         if refused:
             result = {"passed": False, "score": 0, "message": refused, "details": {"error": True, "ai_budget": True}}
+        elif downloaded := self._downloads.get((project.pk, read_at)):
+            result = self._timed(
+                execution, given, lambda: self.runner.run(code, config, repository_dir=str(downloaded.directory))
+            )
         elif not project.is_artifact:
             result = self._timed(execution, given, lambda: self.runner.run(code, config))
         elif project_dir := self._commit_dir(project, read_at):

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import logging
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from urllib.parse import quote
 
 import requests
@@ -50,6 +51,25 @@ class PlatformClient(ABC):
         A very large repository's list may be cut short; with ``whole``,
         that raises ``IncompleteTree`` instead."""
         return []
+
+    def get_file_ids(self, full_path: str, ref: str) -> dict[str, str]:
+        """Every file of a commit with Git's id for its content. Raises
+        ``IncompleteTree`` rather than leave some out. Override per platform."""
+        return {}
+
+    def open_archive(self, full_path: str, sha: str):
+        """A commit as a ``.tar.gz`` stream, to use with ``with``. One request
+        of the platform's limit. Override per platform."""
+        raise NotImplementedError
+
+    @staticmethod
+    @contextmanager
+    def _stream(url: str, **request):
+        with requests.get(url, stream=True, timeout=(10, 30), **request) as resp:
+            resp.raise_for_status()
+            if resp.status_code != 200:
+                raise requests.RequestException(f"The archive was answered with {resp.status_code}.")
+            yield resp.raw
 
     def get_file_content(self, full_path: str, path: str, ref: str = "") -> str | None:
         """Return a file's decoded text, or None if missing/binary. Override per platform."""
@@ -187,6 +207,16 @@ class GitHubClient(PlatformClient):
         return resp.json().get("default_branch", "main")
 
     def get_tree(self, full_path: str, ref: str = "", *, whole: bool = False) -> list[str]:
+        return [item["path"] for item in self._tree(full_path, ref, whole)]
+
+    def get_file_ids(self, full_path: str, ref: str) -> dict[str, str]:
+        return {item["path"]: item["sha"] for item in self._tree(full_path, ref, whole=True)}
+
+    def open_archive(self, full_path: str, sha: str):
+        # It redirects to another host, where ``requests`` drops the token.
+        return self._stream(f"{self.base_url}/repos/{full_path}/tarball/{sha}", headers=self._headers)
+
+    def _tree(self, full_path: str, ref: str, whole: bool) -> list[dict]:
         branch = ref or self._default_branch(full_path)
         resp = requests.get(
             f"{self.base_url}/repos/{full_path}/git/trees/{branch}",
@@ -198,11 +228,7 @@ class GitHubClient(PlatformClient):
         listing = resp.json()
         if whole and listing.get("truncated"):
             raise IncompleteTree("GitHub listed only part of this very large repository's files.")
-        return [
-            item["path"]
-            for item in listing.get("tree", [])
-            if item.get("type") == "blob"
-        ]
+        return [item for item in listing.get("tree", []) if item.get("type") == "blob"]
 
     def get_file_content(self, full_path: str, path: str, ref: str = "") -> str | None:
         resp = requests.get(
@@ -417,10 +443,23 @@ class GitLabClient(PlatformClient):
         """Every file path in the repository (blobs only), for a project
         rooted inside a monorepo: its languages and the root-path
         suggestions. GitLab reads the default branch when no ref is given."""
+        return [item["path"] for item in self._tree(full_path, ref, whole)]
+
+    def get_file_ids(self, full_path: str, ref: str) -> dict[str, str]:
+        return {item["path"]: item["id"] for item in self._tree(full_path, ref, whole=True)}
+
+    def open_archive(self, full_path: str, sha: str):
+        # Unlike GitHub's, this token would follow a redirect anywhere.
+        return self._stream(
+            f"{self._api_base}/projects/{quote(full_path, safe='')}/repository/archive.tar.gz",
+            headers=self._headers, params={"sha": sha}, allow_redirects=False,
+        )
+
+    def _tree(self, full_path: str, ref: str, whole: bool) -> list[dict]:
         params = {"recursive": "true", "per_page": 100}
         if ref:
             params["ref"] = ref
-        files: list[str] = []
+        files: list[dict] = []
         for page in range(1, self.MAX_TREE_PAGES + 1):
             resp = requests.get(
                 f"{self._api_base}/projects/{quote(full_path, safe='')}/repository/tree",
@@ -430,7 +469,7 @@ class GitLabClient(PlatformClient):
             )
             resp.raise_for_status()
             batch = resp.json()
-            files += [item["path"] for item in batch if item.get("type") == "blob"]
+            files += [item for item in batch if item.get("type") == "blob"]
             if len(batch) < 100:
                 break
         else:
