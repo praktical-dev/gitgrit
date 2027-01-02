@@ -7,6 +7,17 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.35.0] - 2027-01-02
+
+- Guided tour: whoever starts a workspace is led, on the real pages, from installing standards to a first grade with its evidence, a standard of their own, a compliance report, a connected agent and how to read the dashboard. It lights the button to click next and never opens a page for you. Everyone who joins later gets a short tour of what is there. "Take the tour" in the profile menu starts it again
+- New page "Connect your agent": install the command line, sign in, and the note to put in `AGENTS.md`
+- New Standard: **Start from an example** fills in a small standard that works and records evidence
+- Pre-flight checklist: standards first, then the connection and the project
+- Admin, **Guided tour**: every tour taken, step by step, with its time, rating and comment, then the totals. The tour ends by asking how useful it was, and ending it early asks why; both can be skipped. People, workspaces and comments are cleared after 12 months (`TOUR_RUN_RETENTION_DAYS`). Nothing leaves your own instance's database, except comments, which reach your superusers by email like feedback does
+- Clark, GitGrit's badger, answers the feedback button, with a link to the docs at the top of the chat
+- Staging links to staging: `DOCS_URL` is the website the app links to, and `DOCS_APP_URL` the app the website links to. Both default to production
+- Privacy Policy: what the guided tour records, why, and for how long
+
 ## [0.34.1] - 2027-01-01
 
 - Standards that `import yaml` work again: 0.34.0 left the library out of the sandbox

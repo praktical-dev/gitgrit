@@ -1,0 +1,74 @@
+{% comment %}Admin, Guided tour (tour_statistics_views.admin_tours): every tour taken in the period, then
+the totals. Swapped in place by the period tabs. Expects `section` (TourStatisticsSection).{% endcomment %}
+{% load runtime_tags time_tags %}
+<div id="admin-tours" class="space-y-6">
+  <style>.tour-run-steps[aria-expanded="true"] span { rotate: 90deg; }</style>
+  {% url 'admin_tours' as here %}
+  {% include "partials/runtimes/period_picker.html" with periods=section.periods current=section.period url=here target="#admin-tours" %}
+
+  {% with rows=section.rows total=section.count %}
+  <div>
+    <h3 class="font-semibold mb-2">Every tour taken</h3>
+    {% if rows %}
+    <div class="overflow-auto max-h-[28rem]">
+      <table class="table table-sm table-pin-rows" data-tour-runs>
+        <thead><tr><th>Who</th><th>Workspace</th><th>Tour</th><th>Started</th><th>Result</th><th class="text-right">Time</th><th class="text-right">Rating</th><th>What they said</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr class="align-top">
+            <td>
+              <button type="button" class="tour-run-steps cursor-pointer whitespace-nowrap" aria-expanded="false"
+                      onclick="const steps = this.closest('tr').nextElementSibling; steps.hidden = !steps.hidden; this.setAttribute('aria-expanded', !steps.hidden)"><span aria-hidden="true" class="inline-block mr-1">▸</span>{% firstof row.run.user.email "No longer kept" %}</button>
+            </td>
+            <td>{{ row.run.tenant.name|default:"—" }}</td>
+            <td>{{ row.tour }}</td>
+            <td class="whitespace-nowrap">{% local_time row.run.started_at "j M, H:i" %}</td>
+            <td><span class="whitespace-nowrap">{{ row.result }}</span>{% if row.stopped_at %}<div class="text-xs opacity-70">at “{{ row.stopped_at }}”</div>{% endif %}</td>
+            <td class="text-right tabular-nums whitespace-nowrap">{{ row.seconds|secs }}</td>
+            <td class="text-right tabular-nums">{{ row.run.rating|default:"—" }}</td>
+            <td class="min-w-48">{% if row.run.stop_reason %}<div>{{ row.run.get_stop_reason_display }}</div>{% endif %}<div class="whitespace-pre-line break-words">{{ row.run.comment }}</div></td>
+          </tr>
+          <tr hidden>
+            <td colspan="8" class="pl-8 bg-base-200">
+              <table class="table table-xs w-auto">
+                <thead><tr><th>Step</th><th>What happened</th><th class="text-right">Time</th></tr></thead>
+                <tbody>{% for title, step in row.steps %}<tr><td>{{ title }}</td><td>{% if step.outcome %}{{ step.get_outcome_display }}{% else %}Not finished{% endif %}</td><td class="text-right tabular-nums">{% if step.seconds %}{{ step.seconds|secs }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+              </table>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if total > rows|length %}<p class="text-sm opacity-70 mt-2">The newest {{ rows|length }} of {{ total }}. The totals count them all.</p>{% endif %}
+    {% else %}<p class="text-sm opacity-70">Nobody took a tour in this period.</p>{% endif %}
+  </div>
+  {% endwith %}
+
+  {% for total in section.totals %}{% with s=total.s %}
+  <div data-tour-totals="{{ s.tour.key }}">
+    <h3 class="font-semibold mb-2">{{ total.name }}</h3>
+    <div class="stats stats-vertical sm:stats-horizontal bg-base-200 mb-3 max-w-full">
+      <div class="stat py-3"><div class="stat-title">Started</div><div class="stat-value text-2xl tabular-nums">{{ s.started }}</div></div>
+      <div class="stat py-3"><div class="stat-title">Finished</div><div class="stat-value text-2xl tabular-nums">{{ s.finished }}</div><div class="stat-desc">{{ s.in_progress }} still in progress</div></div>
+      <div class="stat py-3"><div class="stat-title">Ended early</div><div class="stat-value text-2xl tabular-nums">{{ s.ended }}</div></div>
+      <div class="stat py-3"><div class="stat-title">Abandoned</div><div class="stat-value text-2xl tabular-nums">{{ s.abandoned }}</div><div class="stat-desc">not seen for 7 days</div></div>
+      <div class="stat py-3"><div class="stat-title">Time to finish</div><div class="stat-value text-2xl tabular-nums">{% if s.median_seconds is None %}—{% else %}{{ s.median_seconds|secs }}{% endif %}</div><div class="stat-desc">median</div></div>
+      <div class="stat py-3"><div class="stat-title">Rating</div><div class="stat-value text-2xl tabular-nums">{% if s.average_rating is None %}—{% else %}{{ s.average_rating|floatformat:1 }}{% endif %}</div><div class="stat-desc">{{ s.ratings }} rating{{ s.ratings|pluralize }}, out of 5</div></div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table table-sm">
+        <thead><tr><th>Step</th><th class="text-right">Reached</th><th class="text-right">Done</th><th class="text-right">Read</th><th class="text-right">Put off</th><th class="text-right">Already done</th><th class="text-right">Ended here</th><th class="text-right">Median time</th></tr></thead>
+        <tbody>
+          {% for title, step in total.steps %}
+          <tr><td>{{ title }}</td><td class="text-right tabular-nums">{{ step.reached }}</td><td class="text-right tabular-nums">{{ step.done }}</td><td class="text-right tabular-nums">{{ step.read }}</td><td class="text-right tabular-nums">{{ step.put_off }}</td><td class="text-right tabular-nums">{{ step.already_done }}</td><td class="text-right tabular-nums">{{ step.ended_here }}</td><td class="text-right tabular-nums whitespace-nowrap">{% if step.median_seconds is None %}—{% else %}{{ step.median_seconds|secs }}{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if s.stop_reasons %}<p class="text-sm mt-2" data-stop-reasons>Why people stopped: {% for reason, number in s.stop_reasons %}<b>{{ reason }}</b> {{ number }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  </div>
+  {% endwith %}{% endfor %}
+
+  <p class="text-xs opacity-70">Time counts only while GitGrit's tab is in view. Put off: they chose “Do this later” and have not done it since. Already done: it was true before the tour got there, so they never saw the step. Names, workspaces and comments are cleared after 12 months.</p>
+</div>

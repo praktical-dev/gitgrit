@@ -48,6 +48,9 @@ GIT_SHA = os.environ.get("GIT_SHA", "")
 GIT_TAG = os.environ.get("GIT_TAG", "")
 
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000")
+# The website and docs the app links to. Staging sets its own, so that its
+# links stay on staging.
+DOCS_URL = (os.environ.get("DOCS_URL") or "https://gitgrit.dev").rstrip("/")
 AIRGAPPED = os.environ.get("AIRGAPPED", "False") == "True"
 # How often each project's delivery data (deployments, pull requests, the
 # running version) is synced from its Git platform, in minutes. Each project
@@ -115,6 +118,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "app.context_processors.tenant_context",
                 "app.context_processors.notification_context",
+                "app.context_processors.tour_context",
                 "app.context_processors.version_context",
             ],
         },
@@ -523,6 +527,9 @@ SANDBOX = {
 
 # How long the worker host's minute samples (``HostSample``) are kept.
 HOST_SAMPLE_RETENTION_DAYS = int(os.environ.get("HOST_SAMPLE_RETENTION_DAYS", "30"))
+# How long the guided tours' statistics (``TourRun``) keep who took them, where
+# and their comment. Their numbers stay.
+TOUR_RUN_RETENTION_DAYS = int(os.environ.get("TOUR_RUN_RETENTION_DAYS", "365"))
 # A worker that has not reported for this long is offline on the dashboards.
 # It reports about once a minute (WorkerRegistry.beat).
 WORKER_OFFLINE_AFTER_SECONDS = int(os.environ.get("WORKER_OFFLINE_AFTER_SECONDS", "180"))

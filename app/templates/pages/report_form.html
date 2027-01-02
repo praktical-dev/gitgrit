@@ -13,7 +13,7 @@ by hand. The panel beside it keeps saying what the picks cover (partials/report_
 <form method="post" id="report-form" class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] items-start">
   {% csrf_token %}
   <div class="space-y-6 min-w-0">
-    <section class="card bg-base-100 shadow-xl">
+    <section class="card bg-base-100 shadow-xl" data-tour="report-name">
       <div class="card-body p-5 sm:p-6 gap-4">
         <div>
           <label class="block text-sm mb-1" for="id_name">Name</label>
@@ -27,7 +27,7 @@ by hand. The panel beside it keeps saying what the picks cover (partials/report_
       </div>
     </section>
 
-    <section class="card bg-base-100 shadow-xl" data-picks>
+    <section class="card bg-base-100 shadow-xl" data-picks data-tour="report-standards">
       <div class="card-body p-5 sm:p-6 gap-4">
         <h2 class="card-title">Standards</h2>
         {% for error in form.standards.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
@@ -48,7 +48,7 @@ by hand. The panel beside it keeps saying what the picks cover (partials/report_
       </div>
     </section>
 
-    <section class="card bg-base-100 shadow-xl" data-picks>
+    <section class="card bg-base-100 shadow-xl" data-picks data-tour="report-projects">
       <div class="card-body p-5 sm:p-6 gap-4">
         <h2 class="card-title">Projects</h2>
         {% for error in form.projects.errors %}<p class="text-sm text-error">{{ error }}</p>{% endfor %}
@@ -74,7 +74,7 @@ by hand. The panel beside it keeps saying what the picks cover (partials/report_
     </section>
   </div>
 
-  <aside class="card bg-base-100 shadow-xl lg:sticky lg:top-24">
+  <aside class="card bg-base-100 shadow-xl lg:sticky lg:top-24" data-tour="report-coverage">
     <div class="card-body p-5 gap-4">
       <h2 class="card-title text-base">This report covers</h2>
       <div hx-post="{% url 'report_coverage' %}" hx-trigger="load, change from:#report-form delay:150ms" hx-include="#report-form" hx-sync="this:replace" data-no-loader aria-live="polite" data-report-coverage>

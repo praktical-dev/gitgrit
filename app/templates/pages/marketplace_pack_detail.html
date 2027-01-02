@@ -11,7 +11,7 @@
     </h1>
     <form method="post" action="{% url 'install_marketplace_pack' pack.slug %}">
       {% csrf_token %}
-      <button type="submit" class="btn btn-primary btn-sm">Install All</button>
+      <button type="submit" class="btn btn-primary btn-sm whitespace-nowrap" data-tour="install-pack">Install All</button>
     </form>
   </div>
   {% if pack.description %}

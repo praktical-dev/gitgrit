@@ -1,6 +1,7 @@
-"""A workspace with no git platform can't add projects yet, so its admin's
-dashboard leads with connecting one, linking straight to the open
-Connections section of settings. Once connected, Add project leads again."""
+"""An empty workspace's dashboard leads with what comes next: standards, so
+there is something to attach; then, for an admin, connecting a git platform,
+linking straight to the open Connections section of settings; then Add
+project."""
 from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
@@ -20,7 +21,16 @@ class DashboardConnectFirstTests(TestCase):
         session["active_tenant_id"] = str(self.tenant.id)
         session.save()
 
+    def test_without_standards_everyone_is_led_to_the_marketplace_first(self):
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertContains(
+            response, f'href="{reverse("marketplace_browse")}" class="btn btn-sm btn-primary'
+        )
+        self.assertNotContains(response, f'href="{CONNECT_URL}" class="btn btn-sm btn-primary')
+
     def test_admin_without_a_connection_is_led_to_connect_one(self):
+        baker.make("app.Standard", tenant=self.tenant)
         response = self.client.get(reverse("dashboard"))
 
         self.assertContains(response, "Connect git platform")
@@ -28,6 +38,7 @@ class DashboardConnectFirstTests(TestCase):
         self.assertContains(response, f'href="{CONNECT_URL}" class="link')
 
     def test_admin_with_a_connection_is_led_to_add_a_project(self):
+        baker.make("app.Standard", tenant=self.tenant)
         baker.make("app.PlatformConnection", tenant=self.tenant)
 
         response = self.client.get(reverse("dashboard"))
@@ -38,6 +49,7 @@ class DashboardConnectFirstTests(TestCase):
         )
 
     def test_member_who_cannot_connect_still_sees_add_project_first(self):
+        baker.make("app.Standard", tenant=self.tenant)
         member = baker.make("app.User")
         baker.make("app.Membership", user=member, tenant=self.tenant, role="member")
         self.client.force_login(member)

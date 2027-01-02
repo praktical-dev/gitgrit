@@ -4,7 +4,7 @@ title: Privacy Policy
 
 # Privacy Policy
 
-*Effective 2027-01-01.*
+*Effective 2027-01-02.*
 
 ## 1. About this notice
 
@@ -26,6 +26,7 @@ The controller is Kfir Zvi, self-employed (autónomo) in Spain, NIF Z5107624L, C
 - **Uploaded builds.** If you upload a build to an artifact project, we store the archive you uploaded so that your standards can check it and you can open the files they point at.
 - **Webhook deliveries.** Push, pull-request, and tag events that your connected repositories deliver to GitGrit. These are consumed to trigger standard runs and are not stored as a separate record beyond what is captured in the resulting standard execution.
 - **Standard execution records.** Inputs, outputs (including any message, details, and log the standard writes), status, score, and timing of each standard run.
+- **Guided tour activity.** When you take the guided tour in the app: which steps you did, skipped or stopped at, how long each was on your screen, and the rating, reason or comment you choose to give.
 - **Service logs.** IP address, user-agent, request path, and timestamps for security, debugging, and abuse prevention.
 - **Support correspondence.** Messages you send to our support, security, or privacy mailboxes.
 - **Website analytics and session replay (only with your consent).** If you accept analytics on [gitgrit.dev](https://gitgrit.dev), PostHog collects the pages you view, clicks, scroll depth, referrer, campaign (UTM) tags, approximate location (country and region), and browser and device type; stores an anonymous visitor ID in a cookie, so your visits on different days are linked to one another; and records your sessions on the site: mouse movements, clicks, scrolling, the pages you see, and browser console and network timings. Form inputs are masked and never recorded. Your approximate location is looked up from your IP address, and the IP address is then deleted before anything is stored. We never link this data to your name or email address. Until you accept, no analytics runs at all.
@@ -41,6 +42,7 @@ We process personal data for the following purposes and on the following legal b
 | Store evidence, to show your workspace why each standard passed or failed. We use it for nothing else. | Performance of a contract with you or your organization. |
 | Secure the Service (rate limiting, abuse detection, fraud prevention, audit logging). | Legitimate interests in keeping the Service available and trustworthy. |
 | Operate, maintain, and improve the Service (debugging, performance tuning, aggregate usage analysis). | Legitimate interests in operating and improving the Service. |
+| See how well the guided tour works, and improve it. | Legitimate interests in improving the Service. |
 | Understand how visitors find and use our website (website analytics and session replay). | Consent, which you can withdraw at any time with **Cookie settings** in the site footer. |
 | Arrange and hold a demo you booked. | Steps taken at your request before entering into a contract. |
 | Respond to support, security, or privacy requests. | Performance of a contract; legitimate interests; legal obligation where applicable. |
@@ -63,6 +65,7 @@ The Service is hosted in the European Union (AWS region `eu-north-1`, Stockholm,
 - **Uploaded builds.** Kept until you delete the project.
 - **Webhook deliveries.** Not retained as a separate record; the resulting standard execution record applies (see below).
 - **Standard execution records.** Twelve (12) months, after which they are aggregated for trend analysis without identifying individuals.
+- **Guided tour activity.** Twelve (12) months, after which we delete who it was, the workspace and the comment, and keep only the numbers. A comment you send also reaches our team as a message, kept like support correspondence.
 - **Service logs.** Thirty (30) days.
 - **Security audit logs.** Twelve (12) months for integrity and incident-investigation purposes.
 - **Support correspondence.** Twenty-four (24) months from the last message in the thread.

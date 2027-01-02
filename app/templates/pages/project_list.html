@@ -6,7 +6,7 @@
 {% block content %}
 <div class="flex justify-between items-center mb-6">
   <h1 class="text-3xl font-bold">Projects</h1>
-  <a href="{% url 'add_project_select' %}" class="btn btn-primary btn-sm">Add Project</a>
+  <a href="{% url 'add_project_select' %}" class="btn btn-primary btn-sm" data-tour="new-project">Add Project</a>
 </div>
 
 {% if rows %}
@@ -148,7 +148,7 @@
                     data-group-platform="{{ project.platform }}">
                   <td class="gg-smart-select"><input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ project.pk }}" aria-label="Select {{ project.name }}"></td>
                   <td class="max-w-sm">
-                    <a href="{% url 'project_detail' project.pk %}" class="link link-hover font-medium break-words">{{ project.name }}</a>
+                    <a href="{% url 'project_detail' project.pk %}" class="link link-hover font-medium break-words" data-tour="project-link">{{ project.name }}</a>
                     <p class="text-xs opacity-60 truncate font-mono max-w-64" title="{{ project.repository_label }}">{{ project.repository_label }}</p>
                   </td>
                   <td class="text-center" data-smart-column="score" data-project-score>

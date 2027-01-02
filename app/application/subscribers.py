@@ -26,6 +26,7 @@ from app.domain.events import (
     StandardsAttached,
     StandardSaved,
 )
+from app.application.tours import TourSubscriber
 from app.application.usage import UsageSubscriber
 
 logger = logging.getLogger(__name__)
@@ -101,3 +102,4 @@ def register() -> None:
     subscribe(StandardActivated, _on_standard_changed)
     notification_policies.register()
     UsageSubscriber.register()
+    TourSubscriber.register()

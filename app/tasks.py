@@ -440,12 +440,15 @@ def prune_plan_history(timestamp: int) -> int:
     """Clear limited workspaces' results older than the free plan's history,
     keeping every standard's latest result (``workspace_limits.prune_history``),
     the worker host's samples older than their retention
-    (``HostSampleRetention``), and the file lists no evidence cites any more."""
+    (``HostSampleRetention``), the file lists no evidence cites any more, and
+    who took the guided tours long ago (``TourRunRetention``)."""
     from app.application import workspace_limits
     from app.application.evidence import FileListings
     from app.application.runtimes.host_sample_retention import HostSampleRetention
+    from app.application.tours import TourRunRetention
 
     HostSampleRetention.prune()
+    TourRunRetention.forget_people()
     deleted = workspace_limits.prune_history()
     FileListings.drop_unused()
     return deleted

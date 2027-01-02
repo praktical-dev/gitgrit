@@ -12,6 +12,7 @@
       <li class="menu-title">GitGrit</li>
       <li><a href="#section-access-requests" data-tab-link class="justify-between">Access requests {% include "components/access_requests_badge.html" with badge_id="admin-nav-requests-badge" %}</a></li>
       <li><a href="#section-superusers" data-tab-link>Superusers</a></li>
+      <li><a href="#section-tours" data-tab-link>Guided tour</a></li>
       <li class="menu-title">Standard runs</li>
       <li><a href="#section-runtimes" data-tab-link>Run times</a></li>
       <li><a href="#section-host" data-tab-link>Host &amp; sizing</a></li>
@@ -31,6 +32,14 @@
       <div class="card-body">
         <h2 class="card-title text-xl">Superusers</h2>
         {% include "components/superusers_panel.html" %}
+      </div>
+    </section>
+
+    <section id="section-tours" class="card bg-base-100 shadow-xl" data-tab-panel hidden>
+      <div class="card-body">
+        <h2 class="card-title text-xl">Guided tour</h2>
+        <p class="text-sm text-base-content/70 mb-2">Who took the tour, how far they got and what they thought of it.</p>
+        <div hx-get="{% url 'admin_tours' %}" hx-trigger="intersect once" hx-swap="outerHTML"><span class="loading loading-spinner loading-sm"></span></div>
       </div>
     </section>
 

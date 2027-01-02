@@ -29,7 +29,7 @@ def create_own_workspace_view(request):
         messages.error(request, str(e))
         return redirect("no_workspace")
     request.session[ACTIVE_TENANT_KEY] = str(tenant.id)
-    messages.success(request, f'Workspace "{tenant.name}" is ready. Connect a repository to start.')
+    messages.success(request, f'Workspace "{tenant.name}" is ready.')
     return redirect("dashboard")
 
 

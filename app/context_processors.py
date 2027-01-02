@@ -5,6 +5,7 @@ from app.application.access import pending_access_request_count
 from app.domain.notifications.inbox import Inbox
 from app.domain.models import Membership, Tenant
 from app.infrastructure import turnstile
+from app.presentation.tours import TourGuide
 
 # Users with this many workspaces or fewer get a plain list; above it the
 # switcher shows a search box.
@@ -26,6 +27,7 @@ def tenant_context(request):
     ctx = {
         "airgapped": settings.AIRGAPPED,
         "site_url": settings.SITE_URL,
+        "docs_url": settings.DOCS_URL,
         "auth_provider_github_enabled": settings.AUTH_PROVIDER_GITHUB_ENABLED,
         "auth_provider_gitlab_enabled": settings.AUTH_PROVIDER_GITLAB_ENABLED,
         "auth_provider_google_enabled": settings.AUTH_PROVIDER_GOOGLE_ENABLED,
@@ -55,6 +57,18 @@ def tenant_context(request):
     if request.user.is_superuser:
         ctx["pending_access_requests"] = pending_access_request_count()
     return ctx
+
+
+def tour_context(request):
+    """The member's guided tour on this page (``TourGuide``), or None. A
+    callable: only the base page asks, so fragments pay nothing."""
+
+    def guided_tour():
+        guide = TourGuide.of(getattr(request, "membership", None))
+        match = getattr(request, "resolver_match", None)
+        return guide.on(match.url_name if match else "") if guide else None
+
+    return {"guided_tour": guided_tour}
 
 
 def notification_context(request):

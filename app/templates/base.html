@@ -227,6 +227,8 @@
   <link href="{% static 'app/schedule_editor.css' %}" rel="stylesheet" type="text/css" />
   <script src="{% static 'app/schedule_editor.js' %}" defer></script>
   <link href="{% static 'app/smart_table.css' %}" rel="stylesheet" type="text/css" />
+  {% if user.is_authenticated %}<link href="{% static 'app/clark.css' %}" rel="stylesheet" type="text/css" />{% endif %}
+  {% if request.membership %}<link href="{% static 'app/guided_tour.css' %}" rel="stylesheet" type="text/css" />{% endif %}
 
   <style>
     [data-theme="dark"] {
@@ -308,13 +310,13 @@
   <footer class="mt-8 pt-4 pb-20 lg:pb-4 px-4 border-t text-center text-xs" style="border-color:var(--gg-border);color:var(--gg-text-dim)">
     <div>GitGrit &mdash; Repository Standards &amp; Compliance</div>
     <nav aria-label="Footer" class="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-      <a class="link" href="https://gitgrit.dev/legal/legal-notice/" target="_blank" rel="noopener">Legal notice</a>
-      <a class="link" href="https://gitgrit.dev/legal/terms/" target="_blank" rel="noopener">Terms</a>
-      <a class="link" href="https://gitgrit.dev/legal/privacy/" target="_blank" rel="noopener">Privacy</a>
-      <a class="link" href="https://gitgrit.dev/legal/cookies/" target="_blank" rel="noopener">Cookies</a>
-      <a class="link" href="https://gitgrit.dev/legal/accessibility/" target="_blank" rel="noopener">Accessibility</a>
-      <a class="link" href="https://gitgrit.dev/legal/sub-processors/" target="_blank" rel="noopener">Sub-processors</a>
-      <a class="link" href="https://gitgrit.dev/legal/dpa/" target="_blank" rel="noopener">DPA</a>
+      <a class="link" href="{{ docs_url }}/legal/legal-notice/" target="_blank" rel="noopener">Legal notice</a>
+      <a class="link" href="{{ docs_url }}/legal/terms/" target="_blank" rel="noopener">Terms</a>
+      <a class="link" href="{{ docs_url }}/legal/privacy/" target="_blank" rel="noopener">Privacy</a>
+      <a class="link" href="{{ docs_url }}/legal/cookies/" target="_blank" rel="noopener">Cookies</a>
+      <a class="link" href="{{ docs_url }}/legal/accessibility/" target="_blank" rel="noopener">Accessibility</a>
+      <a class="link" href="{{ docs_url }}/legal/sub-processors/" target="_blank" rel="noopener">Sub-processors</a>
+      <a class="link" href="{{ docs_url }}/legal/dpa/" target="_blank" rel="noopener">DPA</a>
       <a class="link" href="https://github.com/praktical-dev/gitgrit/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
     </nav>
     {% if git_sha %}
@@ -333,5 +335,6 @@
   {% include "components/confirm_dialog.html" %}{% include "components/toasts.html" %}
   {% if user.is_authenticated %}<script type="module" src="{% static 'app/filter_search/start_filter_searches.js' %}"></script><script type="module" src="{% static 'app/smart_table/start_smart_tables.js' %}"></script>{% endif %}
   {% if user.is_authenticated and current_tenant %}{% include "components/notification_panel.html" %}{% endif %}
+  {% if request.membership %}{% include "components/guided_tour.html" %}<script type="module" src="{% static 'app/tour/start_guided_tour.js' %}"></script>{% endif %}
 </body>
 </html>

@@ -1,0 +1,6 @@
+{% comment %}Something to paste elsewhere, with a Copy button (wired by the page): `text`, or the
+plain-text file `template`. `id` is the block's own.{% endcomment %}
+<div class="mt-2 flex items-start gap-2 rounded-box border border-base-300 bg-base-200 p-3">
+  <pre class="flex-1 min-w-0 whitespace-pre-wrap break-words text-sm font-mono" id="{{ id }}">{% if template %}{% include template %}{% else %}{{ text }}{% endif %}</pre>
+  <button type="button" class="btn btn-xs btn-outline shrink-0" data-copy="{{ id }}">Copy</button>
+</div>

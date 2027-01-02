@@ -32,6 +32,7 @@ from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
 from app.domain.free_plan import FREE_PLAN
 from app.domain.standard_criteria import language_matches
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
+from app.domain.tours import RunResult, StepOutcome, StopReason, TourStatus
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
 
@@ -146,6 +147,20 @@ class Membership(models.Model):
         related_name="+",
     )
     granted_at = models.DateTimeField(default=timezone.now)
+    # Where the member is in their guided tour (app.domain.tours): which one,
+    # how it stands, and the steps they moved on from. The database defaults
+    # keep inserts from versions without these fields working.
+    tour = models.CharField(max_length=20, blank=True, default="", db_default="")
+    tour_status = models.CharField(
+        max_length=10,
+        blank=True,
+        choices=[(s.value, s.name.replace("_", " ").capitalize()) for s in TourStatus],
+        default=TourStatus.NOT_OFFERED.value,
+        db_default=TourStatus.NOT_OFFERED.value,
+    )
+    tour_passed = models.JSONField(
+        blank=True, default=list, db_default=models.Value([], models.JSONField())
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -164,6 +179,72 @@ class Membership(models.Model):
         self.role = role
         self.granted_by = by
         self.granted_at = timezone.now()
+
+
+class TourRun(models.Model):
+    """One go through a guided tour (app.domain.tours), for the statistics:
+    who, how far they got and what they thought of it. Who, where and the
+    comment are cleared after ``TOUR_RUN_RETENTION_DAYS``."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    tenant = models.ForeignKey(
+        Tenant, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    tour = models.CharField(max_length=20)
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+    # How the member closed it: "finished", "ended", or "" while it is open.
+    closed_as = models.CharField(max_length=10, blank=True, default="")
+    rating = models.PositiveSmallIntegerField(null=True, blank=True)
+    stop_reason = models.CharField(
+        max_length=20, blank=True, default="", choices=[(r.value, r.label) for r in StopReason]
+    )
+    comment = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "tour_runs"
+        verbose_name = "guided tour"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "tenant"],
+                condition=models.Q(closed_as=""),
+                name="one_open_tour_run_per_member",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.tour}, {self.started_at:%Y-%m-%d}"
+
+    @property
+    def result(self) -> RunResult:
+        return RunResult.of(self.closed_as, self.last_seen_at, timezone.now())
+
+
+class TourRunStep(models.Model):
+    """A step of a ``TourRun``: what became of it (``StepOutcome``), and the
+    time spent on it with GitGrit's tab in view."""
+
+    run = models.ForeignKey(TourRun, on_delete=models.CASCADE, related_name="steps")
+    key = models.CharField(max_length=20)
+    outcome = models.CharField(
+        max_length=12,
+        blank=True,
+        default="",
+        choices=[(o.value, o.name.replace("_", " ").capitalize()) for o in StepOutcome],
+    )
+    seconds = models.FloatField(default=0)
+
+    class Meta:
+        db_table = "tour_run_steps"
+        constraints = [
+            models.UniqueConstraint(fields=["run", "key"], name="unique_tour_run_step"),
+        ]
+
+    def __str__(self):
+        return self.key
 
 
 class WorkspacePin(models.Model):
