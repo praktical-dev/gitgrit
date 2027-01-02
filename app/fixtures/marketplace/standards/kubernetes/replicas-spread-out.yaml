@@ -1,0 +1,21 @@
+name: Replicas Spread Across Nodes
+description: >
+  Workloads with several replicas ask for them to be on different nodes or
+  zones. Otherwise all three may share one machine, and go down with it.
+fix: "Add `topologySpreadConstraints` on `topology.kubernetes.io/zone`, or a preferred podAntiAffinity on the host name."
+importance: minor
+labels: [kubernetes, reliability]
+controls: {SOC 2: [A1.2], ISO 27001: [A.8.14]}
+references: [https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      several = [(where, pod) for where, w, pod in workloads(manifests(project)) if w["kind"] in ("Deployment", "StatefulSet", "Rollout") and isinstance(w["spec"].get("replicas"), int) and w["spec"]["replicas"] > 1]
+      if not several:
+          return not_applicable("nothing runs a fixed number of replicas above one")
+      problems = [f"{where}: all replicas may be on one node" for where, pod in several
+                  if not pod.get("topologySpreadConstraints") and not (pod.get("affinity") or {}).get("podAntiAffinity") and not templated(pod) and not templated(pod.get("affinity") or "")]
+      return verdict(problems, len(several), "Replicas are on different nodes", "Replicas may share one node")
+test_cases:
+  - {name: Spread, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  replicas: 3\n  template:\n    spec:\n      topologySpreadConstraints: [{maxSkew: 1, topologyKey: topology.kubernetes.io/zone, whenUnsatisfiable: ScheduleAnyway}]\n      containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
+  - {name: Left to chance, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1'}]\n"}, passes: false}

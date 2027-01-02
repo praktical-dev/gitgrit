@@ -1,0 +1,21 @@
+name: Vulnerable Dependencies Checked in CI
+description: >
+  CI checks dependencies for known vulnerabilities. Most of the code you ship
+  was written by others, and the published holes in it are the first ones
+  attackers try.
+fix: Add actions/dependency-review-action, osv-scanner, Trivy, Grype, Snyk, or the audit command of your package manager.
+importance: required
+labels: [supply-chain, security, vulnerabilities, ci-cd]
+controls: {SOC 2: [CC7.1], ISO 27001: [A.8.8], NIST SSDF: [PW.4, RV.1], OWASP Top 10: ["A06:2021"], OpenSSF Scorecard: [Vulnerabilities], CWE: [CWE-1395]}
+references: [https://google.github.io/osv-scanner/, https://github.com/actions/dependency-review-action]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      return require_in_pipeline(project, "a vulnerability check on dependencies", [
+          r"dependency-review-action", r"osv-scanner", r"\btrivy\b", r"\bgrype\b", r"\bsnyk\b", r"(npm|pnpm|yarn|bun|composer|cargo|uv)\s+(npm\s+)?audit", r"audit-ci", r"pip-audit", r"\bsafety\s+(check|scan)", r"govulncheck",
+          r"cargo[- ]deny", r"bundler?-audit", r"dependency-check", r"dependencyCheck", r"Dependency-Scanning", r"dotnet list .*--vulnerable", r"docker scout", r"\bmend\b|whitesource", r"blackduck|synopsys", r"jfrog.*(scan|audit)", r"socketdev|socket\.dev", r"OSSIndex|ossindex", r"sonatype|nexus-iq",
+      ])
+test_cases:
+  - {name: pip-audit, files: {.github/workflows/ci.yml: "steps:\n  - run: uvx pip-audit\n"}, passes: true}
+  - {name: GitLab template, files: {.gitlab-ci.yml: "include:\n  - template: Jobs/Dependency-Scanning.gitlab-ci.yml\n"}, passes: true}
+  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}

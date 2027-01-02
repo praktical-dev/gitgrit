@@ -1,0 +1,26 @@
+name: Slow Work Runs in the Background
+description: >
+  A web application has a job queue for slow work such as emails, exports and
+  calls to other companies' APIs. Done inside the request, one slow provider
+  uses up every worker and takes the whole site down.
+fix: "Add a queue: Celery, Procrastinate, RQ or Django tasks; BullMQ or Inngest; Sidekiq or Solid Queue; SQS with a worker."
+importance: minor
+labels: [architecture, scaling, reliability]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.6]}
+references: [https://12factor.net/concurrency, https://learn.microsoft.com/en-us/azure/architecture/patterns/async-request-reply]
+helpers: [common, node, python_project]
+code: |
+  import re
+
+  WEB = {"django", "flask", "fastapi", "express", "fastify", "koa", "@nestjs/core", "next"}
+  QUEUES = re.compile(r"^(celery|procrastinate|rq|django-rq|dramatiq|huey|arq|taskiq|django-q2?|django-tasks.*|temporalio|bull|bullmq|@nestjs/bull(mq)?|bee-queue|agenda|inngest|@temporalio/.*|pg-boss|graphile-worker|@trigger\.dev/.*|boto3|aio-?boto\w*|@aws-sdk/client-(sqs|sns|eventbridge|lambda)|google-cloud-(pubsub|tasks)|@google-cloud/(pubsub|tasks)|pika|aio-pika|amqplib|kafkajs|confluent-kafka|aiokafka|kafka-python|faststream|nats-py|nats|kombu|prefect|apache-airflow|apscheduler)$")
+
+  def evaluate(project):
+      names = every_dependency(packages(project)) | set(python_dependencies(project))
+      if not names & WEB:
+          return not_applicable("no web application in Python or JavaScript")
+      return require(sorted(n for n in names if QUEUES.match(n)), "Slow work has a queue", "A web application with no background queue")
+test_cases:
+  - {name: Celery, files: {requirements.txt: "django==5.2\ncelery==5.5\n"}, passes: true}
+  - {name: No queue, files: {requirements.txt: "django==5.2\n"}, passes: false}
+  - {name: A library, files: {requirements.txt: "numpy==2\n"}, passes: true}

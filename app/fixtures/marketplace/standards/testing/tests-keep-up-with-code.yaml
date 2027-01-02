@@ -1,0 +1,28 @@
+name: Tests Keep Up With the Code
+description: >
+  There is at least one test file for every five source files. It is a rough
+  measure, but a falling number is an early sign that features ship without
+  tests.
+fix: Ask for a test with every change, and begin with the files that change most often.
+importance: minor
+labels: [testing, quality]
+controls: {ISO 27001: [A.8.29], NIST SSDF: [PW.8]}
+references: [https://martinfowler.com/bliki/TestCoverage.html]
+helpers: [common, source]
+code: |
+  def evaluate(project):
+      code = [p for p in source_files(project) if not p.endswith(("__init__.py", "setup.py")) and not find([p], "*.config.*", "*.stories.*")]
+      tests = [p for p in source_files(project, tests=True) if find([p], "test_*", "*_test.*", "*.test.*", "*.spec.*", "*test.java", "*tests.cs", "*test.kt", "*_spec.rb", "*test.php", "tests.py", "*tests.*", "*/tests/*", "*/test/*", "*/spec/*") and not p.endswith("__init__.py")]
+      if len(code) < 10:
+          return not_applicable("fewer than 10 source files")
+      ratio = len(tests) / len(code)
+      return {
+          "passed": ratio >= 0.2,
+          "score": 100 if ratio >= 0.2 else min(80, round(ratio / 0.2 * 100)),
+          "message": f"{len(tests)} test files for {len(code)} source files" + ("" if ratio >= 0.2 else f": {round(len(code) * 0.2)} or more expected"),
+          "details": {"source_files": len(code), "test_files": len(tests)},
+      }
+test_cases:
+  - {name: Enough, files: {a/1.py: "", a/2.py: "", a/3.py: "", a/4.py: "", a/5.py: "", a/6.py: "", a/7.py: "", a/8.py: "", a/9.py: "", a/10.py: "", tests/test_1.py: "", tests/test_2.py: ""}, passes: true}
+  - {name: Too few, files: {a/1.py: "", a/2.py: "", a/3.py: "", a/4.py: "", a/5.py: "", a/6.py: "", a/7.py: "", a/8.py: "", a/9.py: "", a/10.py: "", tests/test_1.py: ""}, passes: false, score: 50}
+  - {name: Small project, files: {a.py: ""}, passes: true}

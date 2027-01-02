@@ -1,0 +1,43 @@
+name: CI Installs Exactly the Lockfile
+description: >
+  Pipelines install the versions in the lockfile and fail if it is out of
+  date. A plain `npm install` may pick newer versions, so what was tested is
+  not what was reviewed.
+fix: "Use `npm ci`, `pnpm install --frozen-lockfile`, `yarn install --immutable`, `uv sync --locked`, `bundle config deployment true`."
+importance: major
+labels: [supply-chain, ci-cd]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.9], NIST SSDF: [PW.4], OWASP CI/CD: [CICD-SEC-3]}
+references: [https://docs.npmjs.com/cli/v11/commands/npm-ci, https://docs.astral.sh/uv/concepts/projects/sync/]
+helpers: [common, ci]
+code: |
+  import re
+
+  # command → what makes it exact (None: nothing does, use another command)
+  LOOSE = [
+      (r"\bnpm\s+(install|i)\b(?!\s+(-g|--global|--save-exact|-E)?\s*[\w@./-]*[a-z@])", r"--package-lock-only"),
+      (r"\byarn(\s+install)?\s*($|[&;\"'])", r"--immutable|--frozen-lockfile"),
+      (r"\buv\s+sync\b", r"--(locked|frozen)"),
+  ]
+
+  def evaluate(project):
+      texts = ci_files(project)
+      if not texts:
+          return not_applicable("no CI pipeline")
+      problems, checked = [], 0
+      for path, text in texts.items():
+          env = bool(re.search(r"UV_(LOCKED|FROZEN)\s*[:=]\s*[\"']?(1|true)|YARN_ENABLE_IMMUTABLE_INSTALLS", text))
+          for number, line in enumerate(without_comments(text).split("\n"), 1):
+              checked += bool(re.search(r"\bnpm ci\b|--frozen-lockfile|--immutable|--locked|--frozen|\bpnpm (i|install)\b|poetry (install|sync)", line))
+              for command, exact in LOOSE:
+                  if re.search(command, line.rstrip()) and not re.search(r"(uses|name|cache|key|package-manager)\s*:", line):
+                      checked += 1
+                      if not env and not re.search(exact, line):
+                          problems.append(f"{path}:{number}: {line.strip()[:80]}")
+      if not checked:
+          return not_applicable("the pipeline installs no locked packages")
+      return verdict(problems, checked, "Installs follow the lockfile exactly", "Installs can differ from the lockfile")
+test_cases:
+  - {name: npm ci, files: {.github/workflows/ci.yml: "steps:\n  - run: npm ci\n"}, passes: true}
+  - {name: npm install, files: {.github/workflows/ci.yml: "steps:\n  - run: npm install\n"}, passes: false}
+  - {name: One global tool, files: {.github/workflows/ci.yml: "steps:\n  - run: npm install -g vercel\n"}, passes: true}
+  - {name: uv without the flag, files: {.github/workflows/ci.yml: "steps:\n  - run: uv sync\n"}, passes: false}

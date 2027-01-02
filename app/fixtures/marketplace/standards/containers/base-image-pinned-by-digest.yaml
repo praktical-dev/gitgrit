@@ -1,0 +1,20 @@
+name: Base Images Pinned by Digest
+description: >
+  Base images are pinned to a digest (@sha256:...), not only a tag. A tag can
+  be pushed again with other content; a digest can't, so the same commit
+  always builds on the same image.
+fix: "Use `FROM python:3.13-slim@sha256:...`. Renovate and Dependabot update the digest for you, so you don't miss security fixes."
+importance: minor
+labels: [docker, supply-chain]
+languages: [Dockerfile]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.5.21, A.8.9], NIST SSDF: [PW.4], OpenSSF Scorecard: [Pinned-Dependencies], CIS Docker: ["4.2"]}
+references: [https://docs.docker.com/build/building/best-practices/#pin-base-image-versions]
+helpers: [common, dockerfile]
+code: |
+  def evaluate(project):
+      return check_dockerfiles(
+          project, lambda steps: [(line, f"{image} has no digest") for line, image in external_images(steps) if "@sha256:" not in image],
+          "Every base image has a digest", "Base images can change under the same tag")
+test_cases:
+  - {name: Digest, files: {Dockerfile: "FROM python:3.13-slim@sha256:0000000000000000000000000000000000000000000000000000000000000000\n"}, passes: true}
+  - {name: Tag only, files: {Dockerfile: "FROM python:3.13-slim\n"}, passes: false}

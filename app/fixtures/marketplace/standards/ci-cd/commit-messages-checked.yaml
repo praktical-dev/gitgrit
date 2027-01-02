@@ -1,0 +1,20 @@
+name: Commit Messages Follow a Convention
+description: >
+  Commit messages or pull request titles are checked against a convention such
+  as Conventional Commits. Changelogs and version numbers can then be made by
+  a tool, and the history can be searched by kind of change.
+fix: Run commitlint (or a semantic pull request title check) in CI and in the commit-msg hook.
+importance: minor
+labels: [git, ci-cd, deployment, quality]
+references: [https://www.conventionalcommits.org/en/v1.0.0/, https://commitlint.js.org/]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      found = find(project.list_repository_files(), "commitlint.config.*", ".commitlintrc*", ".czrc", ".cz.toml", ".gitlint", "committed.toml", "cog.toml")
+      if not found:
+          found = pipeline_runs(project, r"commitlint", r"action-semantic-pull-request", r"conventional-pre-commit", r"commitizen", r"gitlint", r"\bcommitsar\b", r"conventional-commit", r"semantic.{0,10}(pr|pull.request).{0,10}title", r"\[tool\.commitizen\]")[1]
+      return require(found, "Commit messages are checked", "Nothing checks commit messages or pull request titles")
+test_cases:
+  - {name: commitlint, files: {commitlint.config.js: ""}, passes: true}
+  - {name: Title check, files: {.github/workflows/pr.yml: "steps:\n  - uses: amannn/action-semantic-pull-request@v6\n"}, passes: true}
+  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: make\n"}, passes: false}

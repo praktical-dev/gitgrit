@@ -1,0 +1,42 @@
+name: Deployments Go Through an Environment
+description: >
+  Deploy jobs name an environment (staging, production). That is what lets you
+  require an approval, limit which branches may deploy, keep production
+  secrets away from other jobs, and see who deployed what and when.
+fix: "Add `environment: production` to the deploy job and set its protection rules in the repository settings."
+importance: major
+labels: [ci-cd, deployment, compliance]
+controls: {SOC 2: [CC8.1, CC6.1], ISO 27001: [A.8.31, A.8.32], OWASP CI/CD: [CICD-SEC-1]}
+references: [https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments, https://docs.gitlab.com/ci/environments/]
+helpers: [common, workflows, ci]
+code: |
+  import re
+  import yaml
+
+  DEPLOYS = re.compile(r"\b(kubectl (apply|set|rollout)|helm (upgrade|install)|terraform apply|tofu apply|serverless deploy|sls deploy|cdk deploy|pulumi up|kamal deploy|fly deploy|flyctl deploy|vercel .*--prod|"
+                       r"aws (ecs update-service|s3 sync|lambda update-function-code|cloudformation deploy)|gcloud (run|app|functions) deploy|az webapp|argocd app sync|ansible-playbook|cap production|eb deploy|firebase deploy|wrangler (pages )?deploy)")
+  ACTIONS = re.compile(r"(amazon-ecs-deploy|deploy-cloudrun|webapps-deploy|k8s-deploy|functions-deploy|deploy-pages|wrangler-action|helm-deploy)")
+
+  def evaluate(project):
+      jobs = []
+      for path, _, doc in workflows(project):
+          for name, job in jobs_of(doc):
+              if any(DEPLOYS.search(str(s.get("run", ""))) or ACTIONS.search(str(s.get("uses", ""))) for s in steps_of(job)):
+                  jobs.append((f"{path}: job {name}", "environment" in job))
+      for path, text in ci_files(project).items():
+          if "gitlab" in path:
+              try:
+                  doc = yaml.safe_load(text)
+              except yaml.YAMLError:
+                  continue
+              jobs += [(f"{path}: job {name}", "environment" in job) for name, job in (doc.items() if isinstance(doc, dict) else [])
+                       if isinstance(job, dict) and DEPLOYS.search(str(job.get("script", "")))]
+      if not jobs:
+          return not_applicable("no deploy job was found")
+      return verdict([f"{where} deploys without an environment" for where, ok in jobs if not ok], len(jobs),
+                     "Every deploy job names its environment", "Deploy jobs without an environment")
+test_cases:
+  - {name: Named, files: {.github/workflows/d.yml: "jobs:\n  ship:\n    environment: production\n    steps:\n      - run: helm upgrade app ./chart\n"}, passes: true}
+  - {name: Not named, files: {.github/workflows/d.yml: "jobs:\n  ship:\n    steps:\n      - run: kubectl apply -f k8s/\n"}, passes: false}
+  - {name: GitLab without, files: {.gitlab-ci.yml: "ship:\n  script:\n    - helm upgrade app ./chart\n"}, passes: false}
+  - {name: No deploys, files: {.github/workflows/d.yml: "jobs:\n  a:\n    steps:\n      - run: make\n"}, passes: true}

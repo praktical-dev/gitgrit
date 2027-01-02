@@ -1,0 +1,43 @@
+name: No Development Server in Production
+description: >
+  Containers and process files start a real server (Gunicorn, Uvicorn,
+  Granian), not `runserver` or `flask run`. Development servers handle little
+  traffic, and their debugger lets a visitor run code.
+fix: "Start `gunicorn project.wsgi`, or `uvicorn app:app --workers 4`, without `--reload`."
+importance: required
+labels: [python, django, security, scaling, deployment]
+languages: [Python]
+controls: {SOC 2: [CC6.8, A1.1], ISO 27001: [A.8.31], OWASP Top 10: ["A05:2021"], CWE: [CWE-489]}
+references: [https://docs.djangoproject.com/en/stable/ref/django-admin/#runserver, https://flask.palletsprojects.com/en/stable/deploying/]
+helpers: [common, source]
+code: |
+  import re
+
+  RULES = {
+      r"manage\.py[\"',\s]+runserver": "starts Django's development server",
+      r"\bflask[\"',\s]+(--\S+\s+)*run\b": "starts Flask's development server",
+      r"uvicorn\b.*--reload|gunicorn\b.*--reload": "restarts on every file change",
+      r"fastapi[\"',\s]+dev\b": "starts FastAPI in development mode",
+      r"FLASK_(DEBUG|ENV)\s*[=:\s]\s*[\"']?(1|true|development)": "turns on Flask's debugger",
+  }
+
+  def evaluate(project):
+      files = own_files(project.list_files())
+      paths = [p for p in find(files, "dockerfile*", "*.dockerfile", "procfile", "*entrypoint*.sh", "start*.sh", "run.sh", "app.yaml", "render.yaml", "fly.toml", "railway.*") if not re.search(r"dev|local|test", p, re.I)]
+      if not paths:
+          return not_applicable("nothing here starts a server in production")
+      problems = []
+      for path, text in read_all(project.get_file_content, paths, limit=30).items():
+          lines = text.split("\n")
+          # A stage named for development may use what it likes.
+          stage = ""
+          for number, line in enumerate(lines, 1):
+              named = re.match(r"\s*FROM\s.*\sAS\s+(\S+)", line, re.I)
+              stage = named.group(1).lower() if named else "" if re.match(r"\s*FROM\s", line, re.I) else stage
+              if not line.strip().startswith("#") and not re.search(r"dev|local|test", stage):
+                  problems += [f"{path}:{number}: {why}" for rule, why in RULES.items() if re.search(rule, line, re.I)]
+      return verdict(problems, max(len(paths), len(problems)), "Production starts a real server", "A development server runs in production")
+test_cases:
+  - {name: Gunicorn, files: {Dockerfile: "FROM python:3.13\nCMD [\"gunicorn\", \"app.wsgi\"]\n"}, passes: true}
+  - {name: runserver, files: {Dockerfile: "FROM python:3.13\nCMD [\"python\", \"manage.py\", \"runserver\"]\n"}, passes: false}
+  - {name: Development stage, files: {Dockerfile: "FROM python:3.13 AS dev\nCMD python manage.py runserver\nFROM python:3.13\nCMD [\"gunicorn\", \"app.wsgi\"]\n"}, passes: true}

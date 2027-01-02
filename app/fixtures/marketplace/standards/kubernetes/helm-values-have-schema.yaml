@@ -1,0 +1,21 @@
+name: Helm Values Have a Schema
+description: >
+  The chart has a values.schema.json. Helm then rejects a misspelled or
+  missing setting before the install, instead of ignoring it in silence.
+fix: Write values.schema.json by hand, or generate it with the helm-schema plugin, and commit it.
+importance: minor
+labels: [kubernetes, quality]
+controls: {ISO 27001: [A.8.9]}
+references: [https://helm.sh/docs/topics/charts/#schema-files]
+helpers: [common]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_files())
+      charts = [p[: -len("Chart.yaml")] for p in files if p.endswith("Chart.yaml") and p[: -len("Chart.yaml")] + "values.yaml" in files]
+      if not charts:
+          return not_applicable("no Helm chart with values")
+      problems = [f"{folder or './'}values.yaml has no values.schema.json" for folder in charts if folder + "values.schema.json" not in files]
+      return verdict(problems, len(charts), "Values are checked by a schema", "Nothing checks the values")
+test_cases:
+  - {name: Schema, files: {chart/Chart.yaml: "", chart/values.yaml: "", chart/values.schema.json: "{}"}, passes: true}
+  - {name: None, files: {chart/Chart.yaml: "", chart/values.yaml: ""}, passes: false}

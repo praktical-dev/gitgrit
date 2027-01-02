@@ -1,0 +1,34 @@
+name: Terraform Formatted, Validated and Planned in CI
+description: >
+  CI checks the format, validates the code and shows a plan for each pull
+  request. Reviewers should approve what will happen, not guess it from the
+  code.
+fix: "Run `terraform fmt -check -recursive`, `terraform validate` and `terraform plan`, and post the plan as a comment."
+importance: major
+labels: [terraform, ci-cd, compliance]
+languages: [HCL]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32, A.8.29]}
+references: [https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform]
+helpers: [common, ci, terraform]
+code: |
+  STEPS = {
+      "fmt": (r"(terraform|tofu|terragrunt)\s+(hcl)?fmt", r"terraform_fmt", r"tflint|megalinter"),
+      "validate": (r"(terraform|tofu|terragrunt)\s+(run-all\s+|run --all\s+)?validate", r"terraform_validate", r"terraform test"),
+      "plan": (r"(terraform|tofu|terragrunt)\s+(-\S+\s+)*(run-all\s+|run --all\s+)?plan", r"atlantis", r"spacelift", r"tf-via-pr|dflook/terraform-plan", r"digger", r"env0", r"scalr", r"terramate"),
+  }
+
+  def evaluate(project):
+      blocks = terraform(project)
+      if not blocks:
+          return not_applicable("no Terraform")
+      exists, _ = pipeline_runs(project, r"$^")
+      if not exists:
+          return {"passed": False, "score": 0, "message": "No CI pipeline checks the Terraform code", "details": {}}
+      # A module on its own has nothing to plan.
+      wanted = ["fmt", "validate"] + (["plan"] if any(b.kind == "terraform" and (b.nested("backend") or b.nested("cloud")) for b in blocks) else [])
+      missing = [f"CI doesn't run terraform {step}" for step in wanted if not pipeline_runs(project, *STEPS[step])[1]]
+      return verdict(missing, len(wanted), "Terraform is checked before it is applied", "Terraform checks are missing")
+test_cases:
+  - {name: All three, files: {main.tf: "terraform {\n  backend \"s3\" {\n  }\n}\n", .github/workflows/tf.yml: "steps:\n  - run: terraform fmt -check\n  - run: terraform validate\n  - run: terraform plan\n"}, passes: true}
+  - {name: Only apply, files: {main.tf: "terraform {\n  backend \"s3\" {\n  }\n}\n", .github/workflows/tf.yml: "steps:\n  - run: terraform apply\n"}, passes: false, score: 0}
+  - {name: A module without plan, files: {main.tf: "variable \"a\" {\n}\n", .github/workflows/tf.yml: "steps:\n  - run: terraform fmt -check\n  - run: terraform validate\n"}, passes: true}

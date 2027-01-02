@@ -1,0 +1,22 @@
+name: CI Debug Output Is Off
+description: >
+  Pipelines don't turn on debug tracing for good (CI_DEBUG_TRACE,
+  ACTIONS_STEP_DEBUG) or allow retired unsafe commands. Traces print every
+  variable, secrets included, into logs many people can read.
+fix: Remove the variable. When you need a trace, turn it on for one manual run and delete the log.
+importance: required
+labels: [ci-cd, security, secrets]
+controls: {SOC 2: [CC6.1], ISO 27001: [A.8.12, A.8.15], OWASP CI/CD: [CICD-SEC-6], CWE: [CWE-532]}
+references: [https://docs.gitlab.com/ci/variables/variables_troubleshooting/, https://docs.github.com/en/actions/how-tos/monitor-workflows/enable-debug-logging]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      texts = ci_files(project)
+      if not texts:
+          return not_applicable("no CI pipeline")
+      found = mentions(texts, r"(CI_DEBUG_TRACE|CI_DEBUG_SERVICES|ACTIONS_STEP_DEBUG|ACTIONS_RUNNER_DEBUG|ACTIONS_ALLOW_UNSECURE_COMMANDS)\s*[:=]\s*[\"']?(true|1)")
+      return verdict([f"{f}: debug output is always on" for f in found], max(len(texts), len(found)), "No pipeline traces its variables", "Pipelines can print secrets to the log")
+test_cases:
+  - {name: Off, files: {.gitlab-ci.yml: "test:\n  script: make\n"}, passes: true}
+  - {name: Trace on, files: {.gitlab-ci.yml: "variables:\n  CI_DEBUG_TRACE: \"true\"\n"}, passes: false}
+  - {name: Unsafe commands, files: {.github/workflows/ci.yml: "env:\n  ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n"}, passes: false}

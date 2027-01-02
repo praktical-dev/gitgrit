@@ -1,0 +1,25 @@
+name: Runbook Present
+description: >
+  A runbook says how to check, restart and fix the service. At 3 a.m. the
+  person on call may never have seen this code; the runbook is the difference
+  between ten minutes and two hours.
+fix: "Add docs/runbook.md: where the dashboards and logs are, the common alerts with what to do for each, and who to call."
+importance: major
+labels: [reliability, documentation]
+controls: {SOC 2: [CC7.3, CC7.4, A1.2], ISO 27001: [A.5.37, A.5.26]}
+references: [https://sre.google/workbook/on-call/, https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/ops_ready_to_support_use_runbooks.html]
+helpers: [common]
+code: |
+  import re
+
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      found = [p for p in files if re.search(r"(^|/)(run|play)[-_ ]?books?([-_./]|$)|(^|/)operations?\.(md|rst|adoc)$|(^|/)on[-_]?call", p, re.I) and p.lower().endswith((".md", ".rst", ".adoc", ".txt", ".html"))]
+      if not found:
+          texts = read_all(project.get_repository_file_content, [p for p in files if re.match(r"readme\.\w+$", p, re.I)], limit=2)
+          found = [f"{p}:{line_of(t, m.group(0))}" for p, t in texts.items() for m in re.finditer(r"^#+.*(runbook|operations|troubleshooting|on.?call).*$", t, re.I | re.M)]
+      return require(found, "There is a runbook", "No runbook says how to operate this")
+test_cases:
+  - {name: Runbook, files: {docs/runbook.md: "# Runbook"}, passes: true}
+  - {name: README section, files: {README.md: "# App\n## Troubleshooting\nRestart it."}, passes: true}
+  - {name: None, files: {README.md: "# App"}, passes: false}

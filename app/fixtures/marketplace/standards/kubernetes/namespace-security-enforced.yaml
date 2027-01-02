@@ -1,0 +1,26 @@
+name: Namespaces Enforce Pod Security
+description: >
+  Each Namespace in Git has a Pod Security label. The cluster then refuses
+  unsafe pods by itself, including those that never went through this
+  repository.
+fix: "Add `pod-security.kubernetes.io/enforce: baseline`, and `restricted` where the workloads allow it."
+importance: minor
+labels: [kubernetes, security, compliance]
+controls: {SOC 2: [CC6.1, CC6.8], ISO 27001: [A.8.9], Kubernetes PSS: [Baseline, Restricted]}
+references: [https://kubernetes.io/docs/concepts/security/pod-security-admission/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      found = of_kind(manifests(project), "Namespace")
+      if not found:
+          return not_applicable("no Namespace in Git")
+      problems = []
+      for path, obj in found:
+          labels = (obj.get("metadata") or {}).get("labels") or {}
+          level = labels.get("pod-security.kubernetes.io/enforce")
+          if not templated(labels) and level not in ("baseline", "restricted") and not templated(level):
+              problems.append(f"{named(path, obj)}: " + ("allows privileged pods" if level == "privileged" else "enforces nothing"))
+      return verdict(problems, len(found), "Every namespace refuses unsafe pods", "Namespaces that accept any pod")
+test_cases:
+  - {name: Enforced, files: {k8s/n.yaml: "apiVersion: v1\nkind: Namespace\nmetadata: {name: a, labels: {pod-security.kubernetes.io/enforce: baseline}}\n"}, passes: true}
+  - {name: Not enforced, files: {k8s/n.yaml: "apiVersion: v1\nkind: Namespace\nmetadata: {name: a}\n"}, passes: false}

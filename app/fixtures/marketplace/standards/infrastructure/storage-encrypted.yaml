@@ -1,0 +1,35 @@
+name: Databases and Disks Encrypted
+description: >
+  Databases, disks and file systems in Terraform are encrypted at rest. For
+  most of them it can only be turned on when they are made; later it means
+  copying all the data.
+fix: "Set `storage_encrypted = true` (RDS) or `encrypted = true` (EBS, EFS), and turn on encryption by default for EBS in the account."
+importance: required
+labels: [terraform, aws, security, database]
+languages: [HCL]
+controls: {SOC 2: [CC6.1, C1.1], ISO 27001: [A.8.24], GDPR: [Art. 32], CWE: [CWE-311]}
+references: [https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html, https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html]
+helpers: [common, terraform]
+code: |
+  SETTING = {
+      "aws_db_instance": "storage_encrypted", "aws_rds_cluster": "storage_encrypted", "aws_docdb_cluster": "storage_encrypted", "aws_neptune_cluster": "storage_encrypted",
+      "aws_ebs_volume": "encrypted", "aws_efs_file_system": "encrypted", "aws_redshift_cluster": "encrypted", "aws_elasticache_replication_group": "at_rest_encryption_enabled",
+  }
+
+  def evaluate(project):
+      def problem(block, blocks):
+          kind, name = block.labels[0], SETTING[block.labels[0]]
+          if kind == "aws_ebs_volume" and resources(blocks, "aws_ebs_encryption_by_default"):
+              return None
+          # A replica or a restored copy has the encryption of its source.
+          if block.get("replicate_source_db") or block.get("snapshot_identifier") or block.get("engine_mode") == "serverless":
+              return None
+          value = block.get(name)
+          return f"{name} is {'off' if is_false(value) else 'not set'}" if value is None or is_false(value) else None
+
+      return check_resources(project, SETTING, problem, "Every store is encrypted", "Stores that aren't encrypted", "AWS databases or disks")
+test_cases:
+  - {name: Encrypted, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  storage_encrypted = true\n}\n"}, passes: true}
+  - {name: Not set, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  engine = \"postgres\"\n}\n"}, passes: false}
+  - {name: From a variable, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  storage_encrypted = var.encrypted\n}\n"}, passes: true}
+  - {name: No database, files: {main.tf: "resource \"aws_iam_role\" \"a\" {\n}\n"}, passes: true}

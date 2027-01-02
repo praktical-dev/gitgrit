@@ -1,0 +1,28 @@
+name: Django Cookies Are Secure
+description: >
+  Session and CSRF cookies are sent over HTTPS only. Django leaves this off,
+  so one plain HTTP request is enough to give away a signed-in session.
+fix: "Set `SESSION_COOKIE_SECURE = True` and `CSRF_COOKIE_SECURE = True` in production."
+importance: required
+labels: [django, python, security, access-control]
+languages: [Python]
+controls: {SOC 2: [CC6.1, CC6.7], ISO 27001: [A.8.5, A.8.24], OWASP Top 10: ["A05:2021", "A07:2021"], CWE: [CWE-614]}
+references: [https://docs.djangoproject.com/en/stable/ref/settings/#session-cookie-secure, https://docs.djangoproject.com/en/stable/howto/deployment/checklist/#https]
+helpers: [common, django_settings]
+code: |
+  def evaluate(project):
+      settings = django_settings(project)
+      if not settings:
+          return not_applicable("no Django settings")
+      problems = []
+      for name in ("SESSION_COOKIE_SECURE", "CSRF_COOKIE_SECURE"):
+          values = [literal(node) for _, node in assigned(settings, name)]
+          if name == "CSRF_COOKIE_SECURE" and any(literal(n) is True for _, n in assigned(settings, "CSRF_USE_SESSIONS")):
+              continue
+          if not values or all(v is False for v in values):
+              problems.append(f"{name} is {'off' if values else 'not set'}")
+      problems += [f"{where}: JavaScript can read the session cookie" for where, n in assigned(settings, "SESSION_COOKIE_HTTPONLY") if literal(n) is False]
+      return verdict(problems, 2, "Cookies travel over HTTPS only", "Cookies can leak")
+test_cases:
+  - {name: Secure, files: {manage.py: "", app/settings.py: "SESSION_COOKIE_SECURE = not DEBUG\nCSRF_COOKIE_SECURE = not DEBUG\n"}, passes: true}
+  - {name: Not set, files: {manage.py: "", app/settings.py: "DEBUG = False\n"}, passes: false, score: 0}

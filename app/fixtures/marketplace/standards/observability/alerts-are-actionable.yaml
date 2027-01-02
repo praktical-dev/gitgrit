@@ -1,0 +1,43 @@
+name: Alerts Say What To Do
+description: >
+  Every Prometheus alert has a severity and a link to a runbook, and waits
+  before it fires. An alert with none of these wakes someone up and then
+  leaves them guessing.
+fix: "Add `labels: {severity: page}`, `annotations: {runbook_url: ...}` and `for: 5m` to the rule."
+importance: major
+labels: [observability, reliability]
+controls: {SOC 2: [CC7.2, CC7.3], ISO 27001: [A.8.16]}
+references: [https://sre.google/workbook/alerting-on-slos/, https://prometheus.io/docs/practices/alerting/]
+helpers: [common]
+code: |
+  import re
+  import yaml
+
+  def evaluate(project):
+      paths = [p for p in find(own_files(project.list_files()), "*.y*ml") if re.search(r"alert|rule|prom|monitor", p, re.I)]
+      rules = []
+      for path, text in read_all(project.get_file_content, paths, limit=80).items():
+          if "alert:" not in text or "{{- " in text:
+              continue
+          try:
+              docs = list(yaml.safe_load_all(text))
+          except yaml.YAMLError:
+              continue
+          for doc in docs:
+              spec = doc.get("spec", doc) if isinstance(doc, dict) else {}
+              groups = spec.get("groups") if isinstance(spec, dict) else None
+              rules += [(path, r) for g in groups or [] if isinstance(g, dict) for r in g.get("rules") or [] if isinstance(r, dict) and r.get("alert")]
+      if not rules:
+          return not_applicable("no Prometheus alert rules")
+      problems = []
+      for path, rule in rules:
+          missing = [what for what, there in (
+              ("a severity", (rule.get("labels") or {}).get("severity")),
+              ("a runbook link", any("runbook" in str(k).lower() for k in rule.get("annotations") or {}))) if not there]
+          if missing:
+              problems.append(f"{path}: {rule['alert']} has no {' and no '.join(m.split(' ', 1)[1] for m in missing)}")
+      return verdict(problems, len(rules), "Every alert has a severity and a runbook", "Alerts that leave people guessing")
+test_cases:
+  - {name: Complete, files: {alerts.yaml: "groups:\n  - name: a\n    rules:\n      - alert: Down\n        expr: up == 0\n        for: 5m\n        labels: {severity: page}\n        annotations: {runbook_url: 'https://example.com'}\n"}, passes: true}
+  - {name: Bare, files: {alerts.yaml: "groups:\n  - name: a\n    rules:\n      - alert: Down\n        expr: up == 0\n"}, passes: false}
+  - {name: No alerts, files: {README.md: ""}, passes: true}

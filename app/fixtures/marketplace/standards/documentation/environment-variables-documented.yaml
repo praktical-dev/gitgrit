@@ -1,0 +1,24 @@
+name: Environment Variables Documented
+description: >
+  A project that reads a .env file ships an example of it. New team members and
+  new environments get the full list of settings, instead of finding them one
+  crash at a time.
+fix: Commit a .env.example with every variable, safe placeholder values and a comment for each.
+importance: major
+labels: [documentation]
+references: [https://12factor.net/config]
+helpers: [common, python_project, node]
+code: |
+  LOADERS = {"dotenv", "dotenv-cli", "dotenv-expand", "@dotenvx/dotenvx", "env-cmd", "python-dotenv", "django-environ", "environs", "python-decouple", "pydantic-settings"}
+
+  def evaluate(project):
+      files = own_files(project.list_files())
+      used = sorted((every_dependency(packages(project)) | set(python_dependencies(project))) & LOADERS)
+      if not used:
+          return not_applicable("nothing here loads a .env file")
+      examples = find(files, ".env.example", ".env.sample", ".env.template", ".env.dist", ".env.*.example", "env.example", "example.env", "*.env.example", "sample.env", ".env.defaults")
+      return require(examples, "There is an example environment file", f"Uses {used[0]}, but has no .env.example")
+test_cases:
+  - {name: Documented, files: {package.json: '{"dependencies":{"dotenv":"^16"}}', .env.example: "PORT=3000"}, passes: true}
+  - {name: Python without an example, files: {pyproject.toml: "[project]\nname='a'\ndependencies=['python-dotenv>=1']"}, passes: false}
+  - {name: No dotenv, files: {package.json: '{"dependencies":{}}'}, passes: true}

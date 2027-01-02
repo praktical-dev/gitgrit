@@ -1,0 +1,23 @@
+name: Load Tests Present
+description: >
+  The repository has a load test. It tells you how many users the service can
+  take before the launch or the big customer does.
+fix: Write one k6, Locust or Gatling script for the busiest path and run it before each large release.
+importance: minor
+labels: [testing, scaling, reliability]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.6]}
+references: [https://grafana.com/docs/k6/latest/, https://docs.locust.io/en/stable/]
+helpers: [common, ci, node, python_project]
+code: |
+  import re
+
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      found = [p for p in files if re.search(r"(^|/)(load|perf|performance|stress)[-_]?tests?(/|\.)|(^|/)k6(/|[-_.])|locustfile|\.jmx$|artillery|gatling|vegeta|(^|/)benchmarks?/", p, re.I)]
+      found = found or sorted((every_dependency(packages(project)) | set(python_dependencies(project))) & {"locust", "artillery", "k6", "autocannon", "pytest-benchmark"})
+      found = found or mentions(ci_files(project), r"\bk6\b", r"locust", r"artillery", r"gatling", r"autocannon")
+      return require(found, "There is a load test", "No load tests")
+test_cases:
+  - {name: k6, files: {k6/checkout.js: ""}, passes: true}
+  - {name: Locust, files: {locustfile.py: ""}, passes: true}
+  - {name: None, files: {tests/test_a.py: ""}, passes: false}

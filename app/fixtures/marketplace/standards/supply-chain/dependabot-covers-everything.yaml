@@ -1,0 +1,47 @@
+name: Dependabot Covers Every Package Manager
+description: >
+  The Dependabot file lists every package ecosystem the repository uses,
+  including Docker and GitHub Actions. The one left out is the one that never
+  gets a security update.
+fix: "Add an `updates` entry with the missing `package-ecosystem` and its directory."
+importance: major
+labels: [supply-chain, vulnerabilities]
+controls: {SOC 2: [CC7.1], ISO 27001: [A.8.8], NIST SSDF: [RV.1], OpenSSF Scorecard: [Dependency-Update-Tool]}
+references: [https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#package-ecosystem-]
+helpers: [common]
+code: |
+  import yaml
+
+  USED_WHEN = {
+      ("npm", "bun"): ("package.json",),
+      ("pip", "uv"): ("requirements*.txt", "pyproject.toml", "pipfile"),
+      ("gomod",): ("go.mod",),
+      ("cargo",): ("cargo.toml",),
+      ("bundler",): ("gemfile",),
+      ("composer",): ("composer.json",),
+      ("maven",): ("pom.xml",),
+      ("gradle",): ("build.gradle", "build.gradle.kts"),
+      ("nuget",): ("*.csproj", "directory.packages.props"),
+      ("docker", "docker-compose"): ("dockerfile",),
+      ("terraform", "opentofu"): ("*.tf",),
+      ("github-actions",): (".github/workflows/*.y*ml",),
+  }
+
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      paths = [p for p in files if p in (".github/dependabot.yml", ".github/dependabot.yaml")]
+      if not paths:
+          return not_applicable("Dependabot isn't used here")
+      try:
+          doc = yaml.safe_load(project.get_repository_file_content(paths[0]) or "")
+      except yaml.YAMLError:
+          return {"passed": False, "score": 0, "message": f"{paths[0]} is not valid YAML, so Dependabot ignores it", "details": {}}
+      updates = doc.get("updates") if isinstance(doc, dict) else None
+      covered = {u.get("package-ecosystem") for u in updates or [] if isinstance(u, dict)}
+      used = [names for names, globs in USED_WHEN.items() if find(files, *globs)]
+      missing = [f"{paths[0]}: {names[0]} is used here but not updated" for names in used if not covered & set(names)]
+      return verdict(missing, max(len(used), 1), "Every package manager here is updated", "Package managers without updates")
+test_cases:
+  - {name: All covered, files: {.github/dependabot.yml: "version: 2\nupdates:\n  - package-ecosystem: npm\n  - package-ecosystem: docker\n", package.json: "{}", Dockerfile: "FROM node:24"}, passes: true}
+  - {name: Docker left out, files: {.github/dependabot.yml: "version: 2\nupdates:\n  - package-ecosystem: npm\n", package.json: "{}", Dockerfile: "FROM node:24"}, passes: false, score: 50}
+  - {name: Renovate instead, files: {renovate.json: "{}"}, passes: true}

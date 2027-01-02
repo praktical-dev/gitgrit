@@ -1,0 +1,27 @@
+name: COPY Instead of ADD
+description: >
+  Dockerfiles use COPY for files. ADD also unpacks archives and downloads
+  URLs, so a renamed file or a changed page can put something unexpected in
+  the image.
+fix: "Use COPY. For downloads, `ADD --checksum=sha256:... https://...` is fine."
+importance: minor
+labels: [docker, security]
+languages: [Dockerfile]
+controls: {CIS Docker: ["4.9"]}
+references: [https://docs.docker.com/build/building/best-practices/#add-or-copy]
+helpers: [common, dockerfile]
+code: |
+  import re
+
+  def evaluate(project):
+      def problems(steps):
+          for line, word, args in steps:
+              archive = re.search(r"\.(tar|tgz|tar\.\w+|txz|tbz2?)\s", args + " ")
+              if word == "ADD" and "--checksum" not in args and not archive and not re.search(r"\.git(#|\s)", args):
+                  yield line, f"ADD {args.splitlines()[0][:80]}"
+
+      return check_dockerfiles(project, problems, "Files are copied with COPY", "ADD is used where COPY is meant")
+test_cases:
+  - {name: COPY, files: {Dockerfile: "FROM node:24\nCOPY . /app\n"}, passes: true}
+  - {name: ADD, files: {Dockerfile: "FROM node:24\nADD . /app\n"}, passes: false}
+  - {name: Checked download, files: {Dockerfile: "FROM node:24\nADD --checksum=sha256:00 https://example.com/a /a\n"}, passes: true}

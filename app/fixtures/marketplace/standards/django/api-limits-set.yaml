@@ -1,0 +1,25 @@
+name: Django REST API Has Limits
+description: >
+  The API limits how often one caller may ask, and how many records one answer
+  holds. Without both, a single script, hostile or only badly written, can
+  slow the service down for everyone.
+fix: "Add `DEFAULT_THROTTLE_CLASSES` with rates, and `DEFAULT_PAGINATION_CLASS` with `PAGE_SIZE`, to REST_FRAMEWORK."
+importance: major
+labels: [django, python, api, scaling, security]
+languages: [Python]
+controls: {SOC 2: [A1.1, CC6.6], ISO 27001: [A.8.6], OWASP API: ["API4:2023"], CWE: [CWE-770]}
+references: [https://www.django-rest-framework.org/api-guide/throttling/, https://www.django-rest-framework.org/api-guide/pagination/]
+helpers: [common, django_settings]
+code: |
+  import re
+
+  def evaluate(project):
+      code = written(django_settings(project))
+      if not re.search(r"['\"]rest_framework['\"]", code):
+          return not_applicable("Django REST framework isn't used")
+      needed = {"DEFAULT_THROTTLE": "callers may ask as often as they like", "DEFAULT_PAGINATION_CLASS": "one answer may hold the whole table"}
+      problems = [f"no {name}{'_CLASSES' if name.endswith('THROTTLE') else ''}: {what}" for name, what in needed.items() if name not in code]
+      return verdict(problems, len(needed), "Requests and answers have limits", "The API has no limits")
+test_cases:
+  - {name: Both, files: {manage.py: "", app/settings.py: "INSTALLED_APPS = ['rest_framework']\nREST_FRAMEWORK = {'DEFAULT_THROTTLE_CLASSES': ['x'], 'DEFAULT_PAGINATION_CLASS': 'y'}\n"}, passes: true}
+  - {name: None, files: {manage.py: "", app/settings.py: "INSTALLED_APPS = ['rest_framework']\n"}, passes: false, score: 0}

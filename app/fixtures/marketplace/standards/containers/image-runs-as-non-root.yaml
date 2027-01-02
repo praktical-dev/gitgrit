@@ -1,0 +1,32 @@
+name: Container Does Not Run as Root
+description: >
+  The final image switches to an ordinary user. If someone breaks into the
+  application, root inside the container gives them a much better chance of
+  reaching the host.
+fix: "Create a user and add `USER 10001` before the CMD, or start from an image that does (`:nonroot`)."
+importance: required
+labels: [docker, security, access-control]
+languages: [Dockerfile]
+controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2, A.8.9], CIS Docker: ["4.1"], CWE: [CWE-250]}
+references: [https://docs.docker.com/build/building/best-practices/#user, https://www.cisecurity.org/benchmark/docker]
+helpers: [common, dockerfile]
+code: |
+  import re
+
+  def evaluate(project):
+      def problems(steps):
+          final = final_stage(steps)
+          users = [(line, args) for line, word, args in final if word == "USER"]
+          starts = any(word in ("CMD", "ENTRYPOINT") for _, word, _ in final)
+          line = final[0][0] if final else 1
+          if users and re.match(r"(root|0)(:|$)", users[-1][1].strip()):
+              yield users[-1][0], "switches back to root"
+          elif not users and starts and not re.search(r"nonroot|rootless|unprivileged|cgr\.dev/chainguard", " ".join(a for _, w, a in final if w == "FROM")):
+              yield line, "never leaves root"
+
+      return check_dockerfiles(project, problems, "Images run as an ordinary user", "Images run as root")
+test_cases:
+  - {name: Own user, files: {Dockerfile: "FROM python:3.13-slim\nUSER 10001\nCMD [\"app\"]\n"}, passes: true}
+  - {name: Root, files: {Dockerfile: "FROM python:3.13-slim\nCMD [\"app\"]\n"}, passes: false}
+  - {name: User only in the build stage, files: {Dockerfile: "FROM node:24 AS build\nUSER node\nFROM nginx:1.29\nCMD [\"nginx\"]\n"}, passes: false}
+  - {name: No Dockerfile, files: {README.md: ""}, passes: true}

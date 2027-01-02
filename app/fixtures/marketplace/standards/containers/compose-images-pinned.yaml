@@ -1,0 +1,23 @@
+name: Compose Images Have a Version
+description: >
+  Each Compose image names a version. With `postgres:latest`, one developer's
+  pull upgrades the database, and the data folder no longer opens.
+fix: "Use the version that runs in production, such as `postgres:17.2`."
+importance: minor
+labels: [docker, supply-chain]
+controls: {ISO 27001: [A.8.9], CIS Docker: ["5.28"]}
+references: [https://docs.docker.com/reference/compose-file/services/#image]
+helpers: [common, compose]
+code: |
+  def evaluate(project):
+      def problem(name, service):
+          image = str(service.get("image", ""))
+          # An image built here is versioned by this repository.
+          if image and not service.get("build") and "$" not in image and "@sha256:" not in image and (":" not in image.rsplit("/", 1)[-1] or image.endswith(":latest")):
+              return f"{image} has no version"
+
+      return check_services(project, problem, "Every image has a version", "Images without a version")
+test_cases:
+  - {name: Pinned, files: {docker-compose.yml: "services:\n  db: {image: 'postgres:17'}\n"}, passes: true}
+  - {name: Built here, files: {docker-compose.yml: "services:\n  web: {build: ., image: app}\n"}, passes: true}
+  - {name: latest, files: {docker-compose.yml: "services:\n  db: {image: 'postgres:latest'}\n  cache: {image: redis}\n"}, passes: false, score: 0}

@@ -1671,6 +1671,16 @@ class MarketplaceStandard(models.Model):
     test_cases = models.JSONField(default=list, blank=True)
     criteria = models.JSONField(default=dict, blank=True)
     suggested_labels = models.JSONField(default=list, blank=True)
+    remediation = models.TextField(blank=True, default="")
+    # A suggestion only: an attachment has its own importance.
+    recommended_importance = models.CharField(
+        max_length=importance_domain.MAX_LENGTH,
+        choices=importance_domain.choices(),
+        default=importance_domain.DEFAULT.value,
+    )
+    # The framework controls it gives evidence for: {"SOC 2": ["CC8.1"]}.
+    controls = models.JSONField(default=dict, blank=True)
+    references = models.JSONField(default=list, blank=True)
     version = models.IntegerField(default=1)
     author = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)

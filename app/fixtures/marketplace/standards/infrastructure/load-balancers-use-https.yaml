@@ -1,0 +1,29 @@
+name: Load Balancers Use HTTPS
+description: >
+  Load balancer listeners serve HTTPS with a current TLS policy; plain HTTP
+  only redirects. Old policies still accept TLS 1.0, which a payment audit
+  will refuse.
+fix: "Listen on 443 with `ssl_policy = \"ELBSecurityPolicy-TLS13-1-2-2021-06\"`, and make port 80 redirect."
+importance: required
+labels: [terraform, aws, security]
+languages: [HCL]
+controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], CWE: [CWE-319, CWE-326]}
+references: [https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html]
+helpers: [common, terraform]
+code: |
+  import re
+
+  def evaluate(project):
+      def problem(block, blocks):
+          protocol = (block.get("protocol") or "HTTP").upper()
+          redirects = any(a.get("type") == "redirect" for a in block.nested("default_action"))
+          if protocol == "HTTP" and not redirects and "default_action" in block.body:
+              return "serves plain HTTP"
+          policy = block.get("ssl_policy") or ""
+          if protocol in ("HTTPS", "TLS") and re.search(r"2016-08|TLS-1-0|TLS-1-1|2015-05", policy):
+              return f"{policy} accepts old TLS versions"
+
+      return check_resources(project, ("aws_lb_listener", "aws_alb_listener"), problem, "Every listener uses HTTPS", "Listeners without good encryption", "load balancer listeners")
+test_cases:
+  - {name: HTTPS and a redirect, files: {lb.tf: "resource \"aws_lb_listener\" \"s\" {\n  port = 443\n  protocol = \"HTTPS\"\n  ssl_policy = \"ELBSecurityPolicy-TLS13-1-2-2021-06\"\n  default_action {\n    type = \"forward\"\n  }\n}\nresource \"aws_lb_listener\" \"h\" {\n  port = 80\n  protocol = \"HTTP\"\n  default_action {\n    type = \"redirect\"\n  }\n}\n"}, passes: true}
+  - {name: Plain HTTP, files: {lb.tf: "resource \"aws_lb_listener\" \"h\" {\n  port = 80\n  protocol = \"HTTP\"\n  default_action {\n    type = \"forward\"\n  }\n}\n"}, passes: false}

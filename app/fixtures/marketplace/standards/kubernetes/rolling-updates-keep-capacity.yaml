@@ -1,0 +1,31 @@
+name: Rollouts Keep Enough Pods
+description: >
+  Deployments never take all their pods down during an update. With
+  maxUnavailable at 100%, or Recreate on a web service, each release is a
+  short outage.
+fix: "Use `strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}`."
+importance: major
+labels: [kubernetes, deployment, reliability]
+controls: {SOC 2: [A1.1, CC8.1], ISO 27001: [A.8.32]}
+references: [https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      found = [(where, w, pod) for where, w, pod in workloads(manifests(project)) if w["kind"] == "Deployment" and any(c.get("ports") for c in containers_of(pod, init=False))]
+      if not found:
+          return not_applicable("no Deployment serves a port")
+      problems = []
+      for where, workload, pod in found:
+          strategy = workload["spec"].get("strategy") or {}
+          if not isinstance(strategy, dict) or templated(strategy):
+              continue
+          # One pod that owns a disk can't run next to its replacement.
+          owns_disk = any(isinstance(v, dict) and v.get("persistentVolumeClaim") for v in pod.get("volumes") or [])
+          if strategy.get("type") == "Recreate" and not owns_disk:
+              problems.append(f"{where}: stops every pod before it starts new ones")
+          elif str((strategy.get("rollingUpdate") or {}).get("maxUnavailable")) == "100%":
+              problems.append(f"{where}: may stop every pod at once")
+      return verdict(problems, len(found), "Updates keep pods running", "Updates that stop the service")
+test_cases:
+  - {name: Rolling, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  strategy: {rollingUpdate: {maxUnavailable: 0}}\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1', ports: [{containerPort: 80}]}]\n"}, passes: true}
+  - {name: Recreate, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  strategy: {type: Recreate}\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1', ports: [{containerPort: 80}]}]\n"}, passes: false}

@@ -1,0 +1,19 @@
+name: Dockerfiles Linted
+description: >
+  Hadolint or BuildKit's own checks run on every Dockerfile. They know dozens
+  of small mistakes that reviewers miss.
+fix: "Add hadolint/hadolint-action, or `docker build --check`."
+importance: minor
+labels: [docker, ci-cd, quality]
+languages: [Dockerfile]
+references: [https://github.com/hadolint/hadolint, https://docs.docker.com/build/checks/]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      config = find(project.list_repository_files(), ".hadolint.y*ml")
+      if config:
+          return require(config, "Dockerfiles are linted", "")
+      return require_in_pipeline(project, "a Dockerfile linter", [r"hadolint", r"docker (buildx )?build .*--check", r"call:\s*check", r"check=error=true", r"trivy.*config", r"checkov", r"\bkics\b", r"megalinter|super-linter", r"dockerfilelint"])
+test_cases:
+  - {name: Hadolint, files: {.github/workflows/ci.yml: "steps:\n  - uses: hadolint/hadolint-action@v3\n"}, passes: true}
+  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: make\n"}, passes: false}

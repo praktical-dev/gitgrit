@@ -1,0 +1,17 @@
+name: No Privileged Containers
+description: >
+  No container is privileged. A privileged container has every power of the
+  node itself, so one break-in there is a break-in to every workload on it.
+fix: "Remove `privileged: true` and add the one capability it needs."
+importance: required
+labels: [kubernetes, security, access-control]
+controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2], Kubernetes PSS: [Baseline], CWE: [CWE-250]}
+references: [https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      return check_containers(project, lambda c, pod, w: "is privileged" if (c.get("securityContext") or {}).get("privileged") is True else None,
+                              "No container is privileged", "Privileged containers")
+test_cases:
+  - {name: Ordinary, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
+  - {name: Privileged, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', securityContext: {privileged: true}}]\n"}, passes: false}

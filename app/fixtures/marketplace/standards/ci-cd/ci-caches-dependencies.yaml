@@ -1,0 +1,21 @@
+name: CI Caches Dependencies
+description: >
+  The pipeline keeps downloaded packages between runs. It takes minutes off
+  every run, and builds survive a slow or unavailable package registry.
+fix: "Use the setup action's cache (`actions/setup-node` with `cache: npm`, `astral-sh/setup-uv`), or `cache:` in GitLab."
+importance: minor
+labels: [ci-cd, cost]
+references: [https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching, https://docs.gitlab.com/ci/caching/]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      texts = ci_files(project)
+      installs = mentions(texts, r"\b(npm (ci|i|install)|yarn( install)?\b|pnpm (i|install)|pip install|uv sync|poetry install|bundle install|composer install|cargo (build|test)|go (build|test)|mvnw?\b|gradlew?\b|dotnet restore)")
+      if not installs:
+          return not_applicable("the pipeline installs no packages itself")
+      found = mentions(texts, r"actions/cache", r"^\s*(-\s*)?cache(-\w+)*:\s*(?!.*\bfalse\b)", r"setup-uv", r"rust-cache", r"restore_cache", r"bundler-cache:\s*true", r"setup-gradle", r"actions/setup-go", r"type=gha", r"cache-from", r"Cache@2", r"caches:", r"setup-bun", r"sccache")
+      return require(found, "Packages are cached", f"Packages are downloaded again on every run ({installs[0]})")
+test_cases:
+  - {name: Cached, files: {.github/workflows/ci.yml: "steps:\n  - uses: actions/setup-node@v6\n    with:\n      cache: npm\n  - run: npm ci\n"}, passes: true}
+  - {name: Not cached, files: {.github/workflows/ci.yml: "steps:\n  - run: npm ci\n"}, passes: false}
+  - {name: Installs nothing, files: {.github/workflows/ci.yml: "steps:\n  - run: echo hi\n"}, passes: true}

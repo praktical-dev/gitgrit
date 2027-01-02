@@ -1,0 +1,31 @@
+name: API Is Versioned
+description: >
+  The API has a version in its path or server address. It is the only way to
+  make a breaking change later without breaking every customer on the same
+  day.
+fix: "Serve everything under `/v1`. Add `/v2` only for a breaking change, and say when v1 ends."
+importance: major
+labels: [api, architecture]
+references: [https://cloud.google.com/apis/design/versioning, https://github.com/microsoft/api-guidelines]
+helpers: [common, openapi]
+code: |
+  import re
+
+  def evaluate(project):
+      documents = [(p, d) for p, d in openapi_documents(project) if d.get("paths")]
+      if not documents:
+          return not_applicable("no OpenAPI file with paths")
+      problems = []
+      for path, doc in documents:
+          servers = doc.get("servers") if isinstance(doc.get("servers"), list) else []
+          bases = [str(s.get("url", "")) for s in servers if isinstance(s, dict)] + [str(doc.get("basePath", ""))]
+          versioned = re.compile(r"/v\d+|/\d{4}-\d{2}-\d{2}|\{version\}|/api/\d+", re.I)
+          header = re.search(r"(api|accept)-?version", str(doc.get("components", "")) + str(list(doc["paths"].values())[:5]), re.I)
+          bare = [] if header or any(map(versioned.search, bases)) else [p for p in doc["paths"] if not versioned.search(str(p)) and not re.search(r"health|ready|live|status|metrics|webhook|oauth|auth|login|\.well-known", str(p), re.I)]
+          if bare:
+              problems.append(f"{path}: {len(bare)} paths without a version, such as {bare[0]}")
+      return verdict(problems, len(documents), "The API has a version", "The API has no version")
+test_cases:
+  - {name: In the path, files: {openapi.yaml: "openapi: 3.1.0\npaths:\n  /v1/users: {get: {}}\n"}, passes: true}
+  - {name: In the server, files: {openapi.yaml: "openapi: 3.1.0\nservers: [{url: 'https://example.com/v2'}]\npaths:\n  /users: {get: {}}\n"}, passes: true}
+  - {name: None, files: {openapi.yaml: "openapi: 3.1.0\npaths:\n  /users: {get: {}}\n"}, passes: false}

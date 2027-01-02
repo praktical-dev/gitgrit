@@ -1,0 +1,29 @@
+name: Ingresses Use TLS
+description: >
+  Every Ingress and Gateway has a certificate. Without one, passwords and
+  session cookies cross the internet in the clear.
+fix: "Add a `tls:` section; cert-manager gets and renews the certificate."
+importance: required
+labels: [kubernetes, security]
+controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], OWASP Top 10: ["A02:2021"], CWE: [CWE-319]}
+references: [https://kubernetes.io/docs/concepts/services-networking/ingress/#tls, https://cert-manager.io/docs/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      objects = [(p, o) for p, o in of_kind(manifests(project), "Ingress", "Gateway") if isinstance(o.get("spec"), dict) and ("rules" in o["spec"] or "listeners" in o["spec"] or "tls" in o["spec"])]
+      if not objects:
+          return not_applicable("no Ingress or Gateway")
+      problems = []
+      for path, obj in objects:
+          notes = str((obj.get("metadata") or {}).get("annotations") or "")
+          # Some load balancers end TLS by annotation, and an internal one may not need it.
+          if "certificate-arn" in notes or "managed-certificates" in notes or "pre-shared-cert" in notes or "scheme': 'internal'" in notes or templated(obj["spec"]) or "HELM_TEMPLATED" in notes:
+              continue
+          listeners = obj["spec"].get("listeners")
+          secure = any(isinstance(l, dict) and l.get("protocol") in ("HTTPS", "TLS") for l in listeners) if isinstance(listeners, list) else bool(obj["spec"].get("tls"))
+          if not secure:
+              problems.append(f"{named(path, obj)}: plain HTTP")
+      return verdict(problems, len(objects), "Every entrance uses TLS", "Traffic enters without encryption")
+test_cases:
+  - {name: TLS, files: {k8s/i.yaml: "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: {name: a}\nspec: {rules: [{host: a.example.com}], tls: [{secretName: a}]}\n"}, passes: true}
+  - {name: Plain, files: {k8s/i.yaml: "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: {name: a}\nspec: {rules: [{host: a.example.com}]}\n"}, passes: false}

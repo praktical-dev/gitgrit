@@ -1,0 +1,34 @@
+name: No Script Injection in Workflows
+description: >
+  Workflow scripts never paste in text a stranger controls, such as a pull
+  request title or branch name. GitHub inserts it before the shell starts, so
+  a title with a quote in it becomes a command on your runner.
+fix: "Pass the value through `env:` and use it as \"$TITLE\" in the script."
+importance: required
+labels: [ci-cd, security]
+controls: {SOC 2: [CC6.6, CC6.8], ISO 27001: [A.8.28], OWASP CI/CD: [CICD-SEC-4], OpenSSF Scorecard: [Dangerous-Workflow], CWE: [CWE-78]}
+references: [https://docs.github.com/en/actions/concepts/security/script-injections]
+helpers: [common, workflows]
+code: |
+  import re
+
+  STRANGERS = re.compile(
+      r"\$\{\{[^}]*(github\.head_ref|github\.event\.(issue\.(title|body)|pull_request\.(title|body|head\.(ref|label|repo\.default_branch))"
+      r"|comment\.body|review\.body|review_comment\.body|discussion\.(title|body)|head_commit\.(message|author\.(name|email))"
+      r"|commits|pages|workflow_run\.(head_branch|head_commit\.message|display_title)))[^}]*\}\}")
+
+  def evaluate(project):
+      found = workflows(project)
+      if not found:
+          return not_applicable("no GitHub Actions workflows")
+      problems = []
+      for path, text, doc in found:
+          for name, job in jobs_of(doc):
+              for step in steps_of(job):
+                  script = f"{step.get('run', '')}\n{(step.get('with') or {}).get('script', '') if isinstance(step.get('with'), dict) else ''}"
+                  problems += [f"{path}:{line_of(text, m.group(0))}: {m.group(0)} in a script" for m in STRANGERS.finditer(script)]
+      return verdict(problems, len(found), "No script pastes in outside text", "Scripts run text that strangers write")
+test_cases:
+  - {name: Through env, files: {.github/workflows/ci.yml: "on: pull_request\njobs:\n  a:\n    steps:\n      - env: {TITLE: '${{ github.event.pull_request.title }}'}\n        run: echo \"$TITLE\"\n"}, passes: true}
+  - {name: Pasted in, files: {.github/workflows/ci.yml: "on: pull_request\njobs:\n  a:\n    steps:\n      - run: echo \"${{ github.event.pull_request.title }}\"\n"}, passes: false}
+  - {name: A safe value, files: {.github/workflows/ci.yml: "on: push\njobs:\n  a:\n    steps:\n      - run: echo ${{ github.sha }}\n"}, passes: true}

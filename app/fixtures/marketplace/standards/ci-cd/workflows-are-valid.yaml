@@ -1,0 +1,31 @@
+name: Workflow Files Are Valid
+description: >
+  Every GitHub Actions workflow parses and has an event and at least one job.
+  GitHub skips a broken workflow without failing anything, so a check can be
+  gone for weeks before someone notices.
+fix: Correct the YAML. Running actionlint in CI or as a commit hook finds these before they merge.
+importance: major
+labels: [ci-cd, quality]
+controls: {SOC 2: [CC8.1]}
+references: [https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, https://github.com/rhysd/actionlint]
+helpers: [common, workflows]
+code: |
+  def evaluate(project):
+      found = workflows(project)
+      if not found:
+          return not_applicable("no GitHub Actions workflows")
+      problems = []
+      for path, _, doc in found:
+          if doc is None:
+              problems.append(f"{path}: not valid YAML")
+          elif not triggers_of(doc):
+              problems.append(f"{path}: no event starts it (`on`)")
+          elif not jobs_of(doc):
+              problems.append(f"{path}: has no jobs")
+          else:
+              problems += [f"{path}: job {name} has no runs-on" for name, job in jobs_of(doc) if "runs-on" not in job and "uses" not in job]
+      return verdict(problems, max(len(found), len(problems)), "Every workflow is valid", "Workflows that can't run")
+test_cases:
+  - {name: Valid, files: {.github/workflows/ci.yml: "on: push\njobs:\n  a: {runs-on: ubuntu-24.04, steps: [{run: make}]}\n"}, passes: true}
+  - {name: Broken YAML, files: {.github/workflows/ci.yml: "on: push\njobs:\n  a: [\n"}, passes: false}
+  - {name: No runs-on, files: {.github/workflows/ci.yml: "on: push\njobs:\n  a: {steps: [{run: make}]}\n"}, passes: false}

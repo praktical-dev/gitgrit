@@ -1,0 +1,24 @@
+name: No Unchecked Downloads in the Image
+description: >
+  Dockerfiles don't run `curl ... | sh`. The script can be different on every
+  build, and nobody will know what it put in the image you ship.
+fix: Install from the system's packages, copy from an official image, or download a fixed version and check its SHA-256.
+importance: major
+labels: [docker, security, supply-chain]
+languages: [Dockerfile]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.8.19, A.5.21], CIS Docker: ["4.11"], CWE: [CWE-494]}
+references: [https://docs.docker.com/build/building/best-practices/#using-pipes]
+helpers: [common, dockerfile]
+code: |
+  import re
+
+  def evaluate(project):
+      def problems(steps):
+          for line, word, args in steps:
+              if word == "RUN" and (re.search(r"(curl|wget)\b[^|;&]*\|\s*(sudo\s+(-\S+\s+)*)?((ba|z|da)?sh|python3?|node|perl)\b", args) or re.search(r"sh\s+(-c\s+)?[\"']?[<$]\((curl|wget)", args)):
+                  yield line, "runs a script straight from the internet"
+
+      return check_dockerfiles(project, problems, "Nothing is downloaded and run unchecked", "Images run downloaded scripts")
+test_cases:
+  - {name: Packages, files: {Dockerfile: "FROM debian:13\nRUN apt-get update && apt-get install -y curl\n"}, passes: true}
+  - {name: Piped, files: {Dockerfile: "FROM debian:13\nRUN curl -sSL https://example.com/i.sh | bash\n"}, passes: false}

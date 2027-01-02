@@ -1,0 +1,42 @@
+name: Python HTTP Calls Have a Timeout
+description: >
+  Every call with `requests` sets a timeout. By default there is none: when
+  the other side stops answering, your workers wait for ever, one by one,
+  until none are left.
+fix: "Write `requests.get(url, timeout=(3, 10))`, or use httpx, which waits 5 seconds by default."
+importance: major
+labels: [python, reliability]
+languages: [Python]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.28], CWE: [CWE-400, CWE-1088]}
+references: [https://requests.readthedocs.io/en/latest/user/advanced/#timeouts, https://docs.astral.sh/ruff/rules/request-without-timeout/]
+helpers: [common, source]
+code: |
+  import ast
+
+  VERBS = {"get", "post", "put", "patch", "delete", "head", "options", "request"}
+
+  def evaluate(project):
+      paths = source_files(project, (".py",))
+      if not paths:
+          return not_applicable("no Python source")
+      problems, calls = [], 0
+      for path, text in read_all(project.get_file_content, paths, limit=MOST).items():
+          if "requests" not in text:
+              continue
+          try:
+              tree = ast.parse(text)
+          except (SyntaxError, ValueError):
+              continue
+          for node in ast.walk(tree):
+              if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in VERBS and isinstance(node.func.value, ast.Name) and node.func.value.id == "requests":
+                  calls += 1
+                  # **kwargs may carry one.
+                  if not any(k.arg in ("timeout", None) for k in node.keywords):
+                      problems.append(f"{path}:{node.lineno}: requests.{node.func.attr}() waits for ever")
+      if not calls:
+          return not_applicable("no calls with requests")
+      return verdict(problems, calls, f"All {calls} calls have a timeout", "Calls that can wait for ever", files_not_read=max(0, len(paths) - MOST))
+test_cases:
+  - {name: Timeout, files: {app/client.py: "import requests\nrequests.get(url, timeout=5)\n"}, passes: true}
+  - {name: None, files: {app/client.py: "import requests\nrequests.get(url)\n"}, passes: false}
+  - {name: Another library, files: {app/client.py: "import httpx\nhttpx.get(url)\n"}, passes: true}

@@ -1,0 +1,17 @@
+name: Editor Settings Shared
+description: >
+  The repository has an .editorconfig, so every editor uses the same
+  indentation, line endings and final newline. Without it, whitespace noise
+  hides real changes in review.
+fix: Add an .editorconfig at the root with `root = true` and a `[*]` section for indentation, charset and final newline.
+importance: minor
+labels: [git, quality]
+references: [https://editorconfig.org/]
+helpers: [common]
+code: |
+  def evaluate(project):
+      found = find(project.list_repository_files(), ".editorconfig")
+      return require(found, "Editor settings are shared", "No .editorconfig, so each editor formats files its own way")
+test_cases:
+  - {name: Has one, files: {.editorconfig: "root = true"}, passes: true}
+  - {name: None, files: {README.md: "# App"}, passes: false}

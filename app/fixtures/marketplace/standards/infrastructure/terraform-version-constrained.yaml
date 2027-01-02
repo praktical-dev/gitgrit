@@ -1,0 +1,38 @@
+name: Terraform and Provider Versions Constrained
+description: >
+  The code names the Terraform version and a version for each provider. A new
+  major version of a provider can plan to replace your database; you want to
+  choose the day you read about it.
+fix: "Add `required_version` and `required_providers` with `version = \"~> 6.0\"` to a terraform block."
+importance: required
+labels: [terraform, supply-chain]
+languages: [HCL]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.9]}
+references: [https://developer.hashicorp.com/terraform/language/expressions/version-constraints, https://developer.hashicorp.com/terraform/language/providers/requirements]
+helpers: [common, terraform]
+code: |
+  import re
+
+  def evaluate(project):
+      blocks = terraform(project)
+      if not blocks:
+          return not_applicable("no Terraform")
+      settings = [b for b in blocks if b.kind == "terraform"]
+      problems = [] if any(b.get("required_version") for b in settings) else ["no required_version"]
+      checked = 1
+      for block in settings:
+          for group in block.nested("required_providers"):
+              for name, body in re.findall(r"([\w-]+)\s*=\s*\{([^}]*)\}", group.body):
+                  checked += 1
+                  # A module that receives its provider from the caller sets no version.
+                  if not re.search(r"\bversion\s*=", body):
+                      problems.append(f"{block.path}: provider {name} has no version")
+      if checked == 1 and any(b.kind in ("resource", "data") for b in blocks):
+          problems.append("no required_providers")
+          checked += 1
+      return verdict(problems, checked, "Terraform and its providers have versions", "Versions are left open")
+test_cases:
+  - {name: Constrained, files: {versions.tf: "terraform {\n  required_version = \">= 1.9\"\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 6.0\"\n    }\n  }\n}\n"}, passes: true}
+  - {name: Nothing, files: {main.tf: "resource \"aws_s3_bucket\" \"a\" {\n}\n"}, passes: false, score: 0}
+  - {name: Provider without a version, files: {versions.tf: "terraform {\n  required_version = \">= 1.9\"\n  required_providers {\n    aws = { source = \"hashicorp/aws\" }\n  }\n}\n"}, passes: false}
+  - {name: No Terraform, files: {README.md: ""}, passes: true}

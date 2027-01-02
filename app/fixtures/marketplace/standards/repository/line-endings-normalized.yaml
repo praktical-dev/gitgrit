@@ -1,0 +1,21 @@
+name: Line Endings Normalized
+description: >
+  .gitattributes tells Git how to store line endings. Without it, a Windows
+  checkout can rewrite whole files, and shell scripts with CRLF endings fail
+  inside Linux containers.
+fix: "Add a .gitattributes with `* text=auto`, and `*.sh text eol=lf` for scripts."
+importance: minor
+labels: [git]
+references: [https://git-scm.com/docs/gitattributes]
+helpers: [common]
+code: |
+  import re
+
+  def evaluate(project):
+      text = project.get_repository_file_content(".gitattributes") or ""
+      rules = [l for l in text.splitlines() if re.search(r"^[^#]*\s(text|eol=|-text|binary)", l)]
+      return require(rules, "Git normalizes line endings", "No .gitattributes rule for line endings (`* text=auto`)")
+test_cases:
+  - {name: Normalized, files: {.gitattributes: "* text=auto\n*.sh text eol=lf\n"}, passes: true}
+  - {name: Only LFS rules, files: {.gitattributes: "# nothing here\n"}, passes: false}
+  - {name: No file, files: {README.md: ""}, passes: false}

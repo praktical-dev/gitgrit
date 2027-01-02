@@ -1,0 +1,27 @@
+name: Automated Tests Exist
+description: >
+  The project has automated tests. They are what lets a new person change the
+  code on their first week without breaking a customer.
+fix: Start with one test of the most important path, run it in CI, and add one with every bug you fix.
+importance: required
+labels: [testing, quality]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29], NIST SSDF: [PW.8]}
+references: [https://martinfowler.com/articles/practical-test-pyramid.html]
+helpers: [common, source]
+code: |
+  import re
+
+  TEST = re.compile(r"(^|/)(tests?|__tests__|spec|e2e|cypress)/.*\.\w+$|(^|/)test_[^/]+\.py$|[._-](test|spec|tests)\.\w+$|(Test|Tests|Spec|IT)\.(java|kt|cs|scala|php|swift)$|(^|/)tests?\.py$|\.tftest\.hcl$", re.I)
+
+  def evaluate(project):
+      files = own_files(project.list_files())
+      code = [p for p in files if p.lower().endswith(SOURCE)]
+      if not code:
+          return not_applicable("no application code")
+      tests = [p for p in files if TEST.search(p) and p.lower().endswith(SOURCE + (".hcl", ".feature", ".bats")) and not p.endswith("__init__.py")]
+      return require(tests, f"{len(tests)} test files", f"{len(code)} source files and no tests", source_files=len(code))
+test_cases:
+  - {name: pytest, files: {app/main.py: "", tests/test_main.py: ""}, passes: true}
+  - {name: Next to the code, files: {src/a.ts: "", src/a.test.ts: ""}, passes: true}
+  - {name: None, files: {app/main.py: ""}, passes: false}
+  - {name: Only documents, files: {README.md: ""}, passes: true}

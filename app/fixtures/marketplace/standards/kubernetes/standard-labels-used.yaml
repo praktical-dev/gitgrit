@@ -1,0 +1,29 @@
+name: Standard Labels Used
+description: >
+  Workloads carry the common app.kubernetes.io labels. Dashboards, cost
+  reports and policies group by them, and they only work when every team uses
+  the same names.
+fix: "Add at least `app.kubernetes.io/name` and `app.kubernetes.io/part-of` (or `instance`)."
+importance: minor
+labels: [kubernetes, compliance, observability, cost]
+controls: {ISO 27001: [A.5.9]}
+references: [https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      objects = manifests(project)
+      found = [(where, w) for where, w, _ in workloads(objects) if w["kind"] in ("Deployment", "StatefulSet", "DaemonSet", "CronJob", "Rollout")]
+      if not found:
+          return not_applicable("no Kubernetes workloads")
+      paths = find(own_files(project.list_files()), "kustomization.y*ml")
+      if any("app.kubernetes.io/name" in t for t in read_all(project.get_file_content, paths, limit=20).values()):
+          return require([paths[0]], "Kustomize adds the standard labels", "")
+      problems = []
+      for where, workload in found:
+          labels = (workload.get("metadata") or {}).get("labels") or {}
+          if not templated(labels) and "app.kubernetes.io/name" not in labels:
+              problems.append(f"{where}: no app.kubernetes.io/name")
+      return verdict(problems, len(found), "Every workload has the standard labels", "Workloads without the standard labels")
+test_cases:
+  - {name: Labelled, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a, labels: {app.kubernetes.io/name: a}}\nspec:\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
+  - {name: Own names, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a, labels: {app: a}}\nspec:\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1'}]\n"}, passes: false}

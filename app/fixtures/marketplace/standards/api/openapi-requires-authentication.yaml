@@ -1,0 +1,22 @@
+name: API Operations Require Authentication
+description: >
+  Each operation in the OpenAPI file says how the caller signs in, or says
+  openly that it is public (`security: []`). An operation that says nothing is
+  how an endpoint ends up open by accident.
+fix: "Put a `security` rule at the top of the file, and `security: []` on the few public operations."
+importance: major
+labels: [api, security, access-control]
+controls: {SOC 2: [CC6.1], ISO 27001: [A.8.5, A.8.26], OWASP API: ["API2:2023", "API5:2023"], OWASP Top 10: ["A01:2021"], CWE: [CWE-306]}
+references: [https://spec.openapis.org/oas/latest.html#security-requirement-object, https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/]
+helpers: [common, openapi]
+code: |
+  def evaluate(project):
+      found = operations(openapi_documents(project))
+      if not found:
+          return not_applicable("no OpenAPI file with paths")
+      problems = [f"{where}: says nothing about authentication" for where, op, doc in found if "security" not in op and not doc.get("security")]
+      return verdict(problems, len(found), "Every operation states its authentication", "Operations that don't say who may call them")
+test_cases:
+  - {name: For the whole file, files: {openapi.yaml: "openapi: 3.1.0\nsecurity: [{bearer: []}]\npaths:\n  /users:\n    get: {responses: {}}\n"}, passes: true}
+  - {name: Nothing, files: {openapi.yaml: "openapi: 3.1.0\npaths:\n  /users:\n    get: {responses: {}}\n"}, passes: false}
+  - {name: Public on purpose, files: {openapi.yaml: "openapi: 3.1.0\npaths:\n  /health:\n    get: {security: [], responses: {}}\n"}, passes: true}

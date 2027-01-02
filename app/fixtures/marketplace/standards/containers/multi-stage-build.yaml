@@ -1,0 +1,30 @@
+name: Build Tools Stay Out of the Image
+description: >
+  An image that compiles or bundles does it in an earlier stage and copies
+  only the result. Compilers and development packages make the image several
+  times larger and give an attacker tools to work with.
+fix: "Build in `FROM ... AS build`, then `COPY --from=build` into a slim or distroless final stage."
+importance: minor
+labels: [docker, security, scaling]
+languages: [Dockerfile]
+controls: {ISO 27001: [A.8.9, A.8.19], CIS Docker: ["4.3"]}
+references: [https://docs.docker.com/build/building/multi-stage/]
+helpers: [common, dockerfile]
+code: |
+  import re
+
+  BUILDS = re.compile(r"\b(npm run build|yarn build|pnpm (run )?build|go build|cargo build|mvnw? .*(package|install)|gradlew? .*(build|jar)|dotnet publish|build-essential|\bgcc\b|\bmake install)\b")
+
+  def evaluate(project):
+      def problems(steps):
+          for line, word, args in final_stage(steps):
+              removed = re.search(r"(apt-get (purge|remove)|apk del)", args)
+              if word == "RUN" and BUILDS.search(args) and not removed:
+                  yield line, f"builds in the final image ({BUILDS.search(args).group(0)})"
+                  return
+
+      return check_dockerfiles(project, problems, "Final images hold no build tools", "Build tools end up in the final image")
+test_cases:
+  - {name: Two stages, files: {Dockerfile: "FROM golang:1.27 AS build\nRUN go build -o /app\nFROM gcr.io/distroless/static:nonroot\nCOPY --from=build /app /app\n"}, passes: true}
+  - {name: One stage, files: {Dockerfile: "FROM golang:1.27\nRUN go build -o /app\nCMD [\"/app\"]\n"}, passes: false}
+  - {name: Nothing to build, files: {Dockerfile: "FROM nginx:1.29\nCOPY site /usr/share/nginx/html\n"}, passes: true}

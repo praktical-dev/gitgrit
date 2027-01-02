@@ -1,0 +1,27 @@
+name: OpenAPI Operations Are Complete
+description: >
+  Each operation in the OpenAPI file has an operationId, a summary, and at
+  least one error response. Generated clients take their method names from the
+  first, and callers can't handle errors nobody described.
+fix: "Add `operationId`, `summary` and a shared `4XX` or `default` response to each operation."
+importance: minor
+labels: [api, documentation, quality]
+references: [https://spec.openapis.org/oas/latest.html#operation-object, https://www.rfc-editor.org/rfc/rfc9457.html]
+helpers: [common, openapi]
+code: |
+  def evaluate(project):
+      found = operations(openapi_documents(project))
+      if not found:
+          return not_applicable("no OpenAPI file with paths")
+      problems = []
+      for where, op, _ in found:
+          missing = [what for what, there in (
+              ("operationId", op.get("operationId")), ("summary", op.get("summary") or op.get("description")),
+              ("error response", any(str(code)[:1] in "45d" for code in op.get("responses") or {}))) if not there]
+          if missing:
+              problems.append(f"{where}: no {', no '.join(missing)}")
+      return verdict(problems, len(found), f"All {len(found)} operations are complete", "Operations with parts missing")
+test_cases:
+  - {name: Complete, files: {openapi.yaml: "openapi: 3.1.0\npaths:\n  /users:\n    get:\n      operationId: listUsers\n      summary: List users\n      responses: {'200': {}, '401': {}}\n"}, passes: true}
+  - {name: No id or errors, files: {openapi.yaml: "openapi: 3.1.0\npaths:\n  /users:\n    get:\n      summary: List users\n      responses: {'200': {}}\n"}, passes: false}
+  - {name: No file, files: {README.md: ""}, passes: true}

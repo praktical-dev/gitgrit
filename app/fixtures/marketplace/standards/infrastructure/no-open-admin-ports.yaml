@@ -1,0 +1,40 @@
+name: Admin and Database Ports Closed to the Internet
+description: >
+  No security group or firewall lets the whole internet reach SSH, RDP or a
+  database. Bots find such ports within minutes and never stop trying.
+fix: Allow only your VPN or office range. For shells, use SSM Session Manager or IAP, which need no open port.
+importance: required
+labels: [terraform, aws, gcp, security]
+languages: [HCL]
+controls: {SOC 2: [CC6.6], ISO 27001: [A.8.20, A.8.22], CWE: [CWE-284, CWE-668]}
+references: [https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html, https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html]
+helpers: [common, terraform]
+code: |
+  import re
+
+  PORTS = {22: "SSH", 3389: "RDP", 5432: "Postgres", 3306: "MySQL", 1433: "SQL Server", 27017: "MongoDB", 6379: "Redis", 9200: "Elasticsearch", 2375: "Docker", 11211: "Memcached"}
+  WORLD = re.compile(r"\"(0\.0\.0\.0/0|::/0|\*|Internet)\"")
+
+  def open_ports(rule):
+      if not WORLD.search(rule.body) or (rule.get("type") or "ingress") == "egress":
+          return []
+      low, high = rule.get("from_port"), rule.get("to_port")
+      if rule.get("protocol") in ("-1", "all") or rule.get("ip_protocol") == "-1":
+          return ["every port"]
+      if low and high and low.lstrip("-").isdigit() and high.lstrip("-").isdigit():
+          return [name for port, name in PORTS.items() if int(low) <= port <= int(high)]
+      return [name for port, name in PORTS.items() if re.search(rf"ports?\s*=\s*\[[^\]]*\"{port}\"", rule.body)]
+
+  def evaluate(project):
+      blocks = terraform(project)
+      rules = [(b, r) for b in resources(blocks, "aws_security_group", "aws_default_security_group") for r in b.nested("ingress")]
+      rules += [(b, b) for b in resources(blocks, "aws_security_group_rule", "aws_vpc_security_group_ingress_rule")]
+      rules += [(b, b) for b in resources(blocks, "google_compute_firewall") if (b.get("direction") or "INGRESS") == "INGRESS" and b.has("source_ranges")]
+      if not rules:
+          return not_applicable("no firewall rules in Terraform")
+      problems = [f"{block}: {', '.join(found)} open to the internet" for block, rule in rules if (found := open_ports(rule))]
+      return verdict(problems, len(rules), "Admin and database ports are closed", "Ports open to the whole internet")
+test_cases:
+  - {name: HTTPS only, files: {sg.tf: "resource \"aws_security_group\" \"web\" {\n  ingress {\n    from_port = 443\n    to_port = 443\n    protocol = \"tcp\"\n    cidr_blocks = [\"0.0.0.0/0\"]\n  }\n}\n"}, passes: true}
+  - {name: SSH, files: {sg.tf: "resource \"aws_security_group\" \"web\" {\n  ingress {\n    from_port = 22\n    to_port = 22\n    protocol = \"tcp\"\n    cidr_blocks = [\"0.0.0.0/0\"]\n  }\n}\n"}, passes: false}
+  - {name: Everything, files: {sg.tf: "resource \"aws_security_group_rule\" \"all\" {\n  type = \"ingress\"\n  from_port = 0\n  to_port = 0\n  protocol = \"-1\"\n  cidr_blocks = [\"0.0.0.0/0\"]\n}\n"}, passes: false}

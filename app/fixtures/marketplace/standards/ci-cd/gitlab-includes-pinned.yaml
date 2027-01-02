@@ -1,0 +1,54 @@
+name: GitLab CI Includes Pinned
+description: >
+  Pipelines included from another project or URL name a fixed version. Without
+  a ref, whoever can push to that project can change what runs here, with
+  access to this project's variables.
+fix: "Add `ref: v1.4.0` (or a commit SHA) to each `include: project:`, and `@1.4.0` to each component."
+importance: major
+labels: [ci-cd, security, supply-chain]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.5.21], OWASP CI/CD: [CICD-SEC-3, CICD-SEC-4]}
+references: [https://docs.gitlab.com/ci/pipeline_security/, https://docs.gitlab.com/ci/yaml/#includeproject]
+helpers: [common, ci]
+code: |
+  import yaml
+
+  class AnyTag(yaml.SafeLoader):
+      """GitLab's !reference tags mean nothing here."""
+
+  AnyTag.add_multi_constructor("!", lambda loader, suffix, node: None)
+
+  MOVES = ("main", "master", "latest", "develop", "HEAD", "~latest")
+
+  def evaluate(project):
+      entries = []
+      for path, text in ci_files(project).items():
+          if "gitlab" not in path:
+              continue
+          try:
+              doc = yaml.load(text, Loader=AnyTag)
+          except yaml.YAMLError:
+              continue
+          found = doc.get("include") if isinstance(doc, dict) else None
+          entries += [(path, e) for e in (found if isinstance(found, list) else [found]) if e]
+      problems, checked = [], 0
+      for path, entry in entries:
+          remote = entry if isinstance(entry, str) else entry.get("remote") if isinstance(entry, dict) else None
+          if isinstance(entry, dict) and entry.get("project"):
+              checked += 1
+              if not entry.get("ref") or entry["ref"] in MOVES:
+                  problems.append(f"{path}: include from {entry['project']} follows {entry.get('ref') or 'its default branch'}")
+          elif isinstance(entry, dict) and entry.get("component"):
+              checked += 1
+              if str(entry["component"]).rpartition("@")[2] in MOVES:
+                  problems.append(f"{path}: component {entry['component']} isn't a fixed version")
+          elif remote and str(remote).startswith("http"):
+              checked += 1
+              if not (isinstance(entry, dict) and entry.get("integrity")):
+                  problems.append(f"{path}: {remote} can change at any time (no integrity hash)")
+      if not checked:
+          return not_applicable("nothing is included from outside")
+      return verdict(problems, checked, "Every include is a fixed version", "Includes can change without a commit here")
+test_cases:
+  - {name: Pinned, files: {.gitlab-ci.yml: "include:\n  - project: acme/ci\n    ref: v1.2.0\n    file: /build.yml\n"}, passes: true}
+  - {name: No ref, files: {.gitlab-ci.yml: "include:\n  - project: acme/ci\n    file: /build.yml\n"}, passes: false}
+  - {name: Local only, files: {.gitlab-ci.yml: "include:\n  - local: /ci/a.yml\n"}, passes: true}

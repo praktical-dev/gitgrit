@@ -1,0 +1,27 @@
+name: No Paths That Differ Only by Case
+description: >
+  No two paths are the same except for upper and lower case. On macOS and
+  Windows such files overwrite each other at checkout, so code works on one
+  machine and breaks on another.
+fix: Rename one of the two with `git mv`.
+importance: major
+labels: [git]
+references: [https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase]
+helpers: [common]
+code: |
+  from collections import defaultdict
+
+  def evaluate(project):
+      files = project.list_files()
+      same = defaultdict(set)
+      for path in files:
+          parts = path.split("/")
+          for depth in range(1, len(parts) + 1):
+              whole = "/".join(parts[:depth])
+              same[whole.lower()].add(whole)
+      clashes = [" and ".join(sorted(paths)) for paths in same.values() if len(paths) > 1]
+      return verdict(clashes, max(len(files), 1), "Every path is unique on every OS", "Paths differ only by case")
+test_cases:
+  - {name: Unique, files: {src/User.ts: "", src/Account.ts: ""}, passes: true}
+  - {name: File clash, files: {src/User.ts: "", src/user.ts: ""}, passes: false}
+  - {name: Folder clash, files: {Docs/a.md: "", docs/b.md: ""}, passes: false}

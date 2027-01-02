@@ -1,0 +1,23 @@
+name: CI Runs the Tests
+description: >
+  The pipeline runs the test suite. Tests that only run on laptops stop being
+  run, and then stop passing.
+fix: Add a test job to the pipeline and make it required before merging.
+importance: required
+labels: [ci-cd, testing, quality]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29], NIST SSDF: [PW.8], OpenSSF Scorecard: [CI-Tests]}
+references: [https://martinfowler.com/articles/continuousIntegration.html]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      return require_in_pipeline(project, "the tests", [
+          r"\b(npm|pnpm|yarn|bun|deno)\s+(run\s+)?(-\S+\s+)*test", r"\bpytest\b", r"manage\.py\s+test", r"\b(tox|nox)\b", r"\bunittest\b", r"\bgo\s+test\b", r"gotestsum",
+          r"\bcargo\s+(\S+\s+)?(test|nextest)", r"\bmvnw?\b.*\b(test|verify|install|package)\b", r"gradlew?\b.*\b(test|check|build)\b", r"\bdotnet\s+test", r"\brspec\b", r"\brails\s+test",
+          r"\brake\b.*(test|spec)", r"\bphpunit\b", r"\bpest\b", r"artisan\s+test", r"\b(make|just|task|poe|mise|hatch|pdm|rye|inv|invoke)\b.*\btest", r"\b(vitest|jest|mocha|playwright|cypress)\b", r"\bctest\b",
+          r"terraform\s+test", r"\bterratest\b", r"\bbats\b", r"nx\b.*\btest", r"turbo\b.*\btest", r"bazel\s+test", r"swift\s+test", r"helm\s+unittest", r"\bct\s+(lint|install)", r"scripts?/\S*test\S*",
+      ])
+test_cases:
+  - {name: pytest, files: {.github/workflows/ci.yml: "steps:\n  - run: uv run pytest -q\n"}, passes: true}
+  - {name: npm test, files: {.gitlab-ci.yml: "test:\n  script: npm test\n"}, passes: true}
+  - {name: Build only, files: {.github/workflows/ci.yml: "steps:\n  - run: docker build .\n"}, passes: false}
+  - {name: Commented out, files: {.github/workflows/ci.yml: "steps:\n  # - run: pytest\n  - run: echo ok\n"}, passes: false}

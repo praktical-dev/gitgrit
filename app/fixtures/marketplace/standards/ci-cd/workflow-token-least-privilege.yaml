@@ -1,0 +1,30 @@
+name: Workflow Token Has Least Privilege
+description: >
+  Every workflow says which permissions its GITHUB_TOKEN gets, and none asks
+  for write-all. Without it the token may be allowed to push code and publish
+  releases, and any compromised step can use it.
+fix: "Put `permissions: {contents: read}` at the top of the workflow, and give a job more only where it needs it."
+importance: major
+labels: [ci-cd, security, access-control]
+controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2], OWASP CI/CD: [CICD-SEC-5], OpenSSF Scorecard: [Token-Permissions], CWE: [CWE-250]}
+references: [https://docs.github.com/en/actions/tutorials/authenticate-with-github_token, https://github.com/ossf/scorecard/blob/main/docs/checks.md#token-permissions]
+helpers: [common, workflows]
+code: |
+  def evaluate(project):
+      found = [(p, t, d) for p, t, d in workflows(project) if jobs_of(d)]
+      if not found:
+          return not_applicable("no GitHub Actions workflows")
+      problems = []
+      for path, text, doc in found:
+          top = doc.get("permissions")
+          bare = [name for name, job in jobs_of(doc) if "permissions" not in job]
+          if top == "write-all" or any(job.get("permissions") == "write-all" for _, job in jobs_of(doc)):
+              problems.append(f"{path}:{line_of(text, 'write-all')}: asks for write-all")
+          elif top is None and "permissions" not in doc and bare:
+              problems.append(f"{path}: no permissions set for job {', '.join(map(str, bare[:5]))}")
+      return verdict(problems, len(found), "Every workflow limits its token", "Workflows leave the token's permissions open")
+test_cases:
+  - {name: Limited, files: {.github/workflows/ci.yml: "on: push\npermissions: {contents: read}\njobs:\n  a: {runs-on: x, steps: []}\n"}, passes: true}
+  - {name: Limited per job, files: {.github/workflows/ci.yml: "on: push\njobs:\n  a: {runs-on: x, permissions: {contents: read}, steps: []}\n"}, passes: true}
+  - {name: Not set, files: {.github/workflows/ci.yml: "on: push\njobs:\n  a: {runs-on: x, steps: []}\n"}, passes: false}
+  - {name: write-all, files: {.github/workflows/ci.yml: "on: push\npermissions: write-all\njobs:\n  a: {runs-on: x, steps: []}\n"}, passes: false}

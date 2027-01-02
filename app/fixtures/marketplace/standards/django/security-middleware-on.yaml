@@ -1,0 +1,30 @@
+name: Django Security Middleware Is On
+description: >
+  The security, CSRF and clickjacking middleware that Django installs are all
+  there. They are easy to delete while solving another problem, and nothing
+  looks different without them.
+fix: "Put back SecurityMiddleware (first), CsrfViewMiddleware and XFrameOptionsMiddleware."
+importance: required
+labels: [django, python, security]
+languages: [Python]
+controls: {SOC 2: [CC6.6], ISO 27001: [A.8.26], OWASP Top 10: ["A01:2021", "A05:2021"], CWE: [CWE-352, CWE-1021]}
+references: [https://docs.djangoproject.com/en/stable/topics/security/, https://docs.djangoproject.com/en/stable/ref/middleware/]
+helpers: [common, django_settings]
+code: |
+  import ast
+
+  NEEDED = {"SecurityMiddleware": ("security headers and HTTPS",), "CsrfViewMiddleware": ("forged requests",), "XFrameOptionsMiddleware": ("clickjacking",)}
+
+  def evaluate(project):
+      settings = django_settings(project)
+      found = [node for _, node in assigned(settings, "MIDDLEWARE")]
+      if not found:
+          return not_applicable("no MIDDLEWARE in Django settings")
+      names = " ".join(ast.unparse(n) for n in found)
+      # A CSP with frame-ancestors does the work of X-Frame-Options.
+      framed = "frame-ancestors" in written(settings) or "FRAME_ANCESTORS" in written(settings)
+      problems = [f"{name} is missing: nothing stops {what[0]}" for name, what in NEEDED.items() if name not in names and not (name.startswith("XFrame") and framed)]
+      return verdict(problems, len(NEEDED), "The security middleware is on", "Security middleware is missing")
+test_cases:
+  - {name: All there, files: {manage.py: "", app/settings.py: "MIDDLEWARE = ['django.middleware.security.SecurityMiddleware', 'django.middleware.csrf.CsrfViewMiddleware', 'django.middleware.clickjacking.XFrameOptionsMiddleware']\n"}, passes: true}
+  - {name: No CSRF, files: {manage.py: "", app/settings.py: "MIDDLEWARE = ['django.middleware.security.SecurityMiddleware', 'django.middleware.clickjacking.XFrameOptionsMiddleware']\n"}, passes: false}

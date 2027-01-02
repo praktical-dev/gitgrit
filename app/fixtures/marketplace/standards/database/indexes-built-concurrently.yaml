@@ -1,0 +1,36 @@
+name: Postgres Indexes Built Without Locking
+description: >
+  Migrations create indexes with CONCURRENTLY. A plain CREATE INDEX blocks
+  every write to the table until it is done: milliseconds on your laptop,
+  minutes of downtime in production.
+fix: "Use `CREATE INDEX CONCURRENTLY` outside a transaction (Django: `AddIndexConcurrently`, Rails: `algorithm: :concurrently`, Alembic: `postgresql_concurrently=True`)."
+importance: major
+labels: [database, scaling, reliability]
+controls: {SOC 2: [A1.1]}
+references: [https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY]
+helpers: [common]
+code: |
+  import re
+
+  def evaluate(project):
+      files = own_files(project.list_files())
+      paths = [p for p in find(files, "*.sql") if re.search(r"migrat|/V\d+|versions", "/" + p, re.I)]
+      texts = read_all(project.get_file_content, paths, limit=150)
+      every = "\n".join(texts.values())
+      if not texts or re.search(r"ENGINE\s*=\s*InnoDB|AUTO_INCREMENT|`\w+`|AUTOINCREMENT", every):
+          return not_applicable("no SQL migrations for Postgres")
+      problems, checked = [], 0
+      for path, text in texts.items():
+          new = {t.lower() for t in re.findall(r"CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[\"']?([\w.]+)", text, re.I)}
+          for found in re.finditer(r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?[^;]*?\bON\s+(?:ONLY\s+)?[\"']?([\w.]+)", text, re.I):
+              checked += 1
+              # A table made in the same file is empty: nothing waits for the lock.
+              if not found.group(1) and found.group(2).lower() not in new:
+                  problems.append(f"{path}:{text.count(chr(10), 0, found.start()) + 1}: blocks writes to {found.group(2)}")
+      if not checked:
+          return not_applicable("no indexes in SQL migrations")
+      return verdict(problems, checked, "Indexes are built without blocking writes", "Index builds that block writes")
+test_cases:
+  - {name: Concurrently, files: {migrations/2.sql: "CREATE INDEX CONCURRENTLY idx ON users (email);\n"}, passes: true}
+  - {name: Blocking, files: {migrations/2.sql: "CREATE INDEX idx ON users (email);\n"}, passes: false}
+  - {name: New table, files: {migrations/1.sql: "CREATE TABLE users (id int, email text);\nCREATE INDEX idx ON users (email);\n"}, passes: true}

@@ -1,0 +1,26 @@
+name: Terraform Lockfile Committed
+description: >
+  Folders that are applied have their .terraform.lock.hcl in Git. It pins the
+  exact provider builds by checksum, so your laptop and CI run the same code
+  with the same cloud permissions.
+fix: Run `terraform init`, commit .terraform.lock.hcl, and remove it from .gitignore.
+importance: major
+labels: [terraform, supply-chain]
+languages: [HCL]
+controls: {SOC 2: [CC6.8, CC8.1], ISO 27001: [A.5.21, A.8.9]}
+references: [https://developer.hashicorp.com/terraform/language/files/dependency-lock]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      blocks = terraform(project)
+      # Only a root configuration has state; modules are locked by their callers.
+      roots = sorted({b.path.rpartition("/")[0] for b in blocks if b.kind == "terraform" and (b.nested("backend") or b.nested("cloud"))})
+      if not roots:
+          return not_applicable("no Terraform folder keeps state")
+      files = set(project.list_files())
+      problems = [f"{folder or '.'} has no .terraform.lock.hcl" for folder in roots if (f"{folder}/" if folder else "") + ".terraform.lock.hcl" not in files]
+      return verdict(problems, len(roots), "Every applied folder has a lockfile", "Provider builds aren't pinned")
+test_cases:
+  - {name: Committed, files: {main.tf: "terraform {\n  backend \"s3\" {\n  }\n}\n", .terraform.lock.hcl: ""}, passes: true}
+  - {name: Missing, files: {prod/main.tf: "terraform {\n  backend \"s3\" {\n  }\n}\n"}, passes: false}
+  - {name: A module, files: {main.tf: "variable \"a\" {\n}\n"}, passes: true}

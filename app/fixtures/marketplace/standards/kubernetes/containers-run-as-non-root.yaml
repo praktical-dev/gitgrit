@@ -1,0 +1,27 @@
+name: Pods Run as Non-Root
+description: >
+  Every container sets runAsNonRoot, so Kubernetes refuses to start it as
+  root, whatever the image says. Root in a container is the first step of
+  most ways out to the node.
+fix: "Add `securityContext: {runAsNonRoot: true}` to the pod, and a number in the image's USER."
+importance: required
+labels: [kubernetes, security, access-control]
+controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2, A.8.9], Kubernetes PSS: [Restricted], CWE: [CWE-250]}
+references: [https://kubernetes.io/docs/concepts/security/pod-security-standards/, https://kubernetes.io/docs/tasks/configure-pod-container/security-context/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          user, rule = security(container, pod, "runAsUser"), security(container, pod, "runAsNonRoot")
+          if templated(rule) or templated(user) or rule is True or (isinstance(user, int) and user > 0 and rule is not False):
+              return None
+          return "runs as root (runAsUser: 0)" if user == 0 else "may run as root (runAsNonRoot is not set)"
+
+      return check_containers(project, problem, "No container may run as root", "Containers may run as root")
+test_cases:
+  - {name: Set on the pod, files: {k8s/app.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: api}\nspec:\n  template:\n    spec:\n      securityContext: {runAsNonRoot: true}\n      containers: [{name: api, image: 'acme/api:1'}]\n"}, passes: true}
+  - {name: Not set, files: {k8s/app.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: api}\nspec:\n  template:\n    spec:\n      containers: [{name: api, image: 'acme/api:1'}]\n"}, passes: false}
+  - name: Filled in by Helm
+    files: {chart/templates/app.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{ .Release.Name }}\nspec:\n  template:\n    spec:\n      securityContext:\n        {{- toYaml .Values.podSecurityContext | nindent 8 }}\n      containers:\n        - name: api\n          image: {{ .Values.image }}\n"}
+    passes: true
+  - {name: No Kubernetes, files: {README.md: ""}, passes: true}

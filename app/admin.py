@@ -126,7 +126,8 @@ class MarketplaceStandardInline(admin.TabularInline):
 
 @admin.register(MarketplaceStandard)
 class MarketplaceStandardAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "version", "author", "updated_at")
+    list_display = ("name", "slug", "recommended_importance", "version", "author", "updated_at")
+    list_filter = ("recommended_importance",)
     search_fields = ("name", "slug", "description")
     prepopulated_fields = {"slug": ("name",)}
 

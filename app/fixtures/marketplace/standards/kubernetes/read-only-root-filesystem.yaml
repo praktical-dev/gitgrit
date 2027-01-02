@@ -1,0 +1,22 @@
+name: Read-Only Root Filesystem
+description: >
+  Containers can't write to their own file system. Malware has nowhere to
+  settle, and state that should be in a volume can't hide in the container.
+fix: "Set `readOnlyRootFilesystem: true` and mount an emptyDir where the application needs to write, usually /tmp."
+importance: minor
+labels: [kubernetes, security]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.8.9], CIS Docker: ["5.13"], CWE: [CWE-732]}
+references: [https://kubernetes.io/docs/tasks/configure-pod-container/security-context/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          context = container.get("securityContext") or {}
+          if templated(context) or context.get("readOnlyRootFilesystem") is True or templated(context.get("readOnlyRootFilesystem")):
+              return None
+          return "can write to its own file system"
+
+      return check_containers(project, problem, "Every root file system is read-only", "Containers can change their own files")
+test_cases:
+  - {name: Read-only, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', securityContext: {readOnlyRootFilesystem: true}}]\n"}, passes: true}
+  - {name: Writable, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: false}

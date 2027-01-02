@@ -1,0 +1,23 @@
+name: Code Formatter Configured
+description: >
+  One tool formats the code. Formatting stops being a topic in reviews, and
+  changes show only what really changed.
+fix: "Set up Ruff format or Black, Prettier or Biome, rustfmt, google-java-format or Spotless. Go has gofmt."
+importance: minor
+labels: [quality]
+references: [https://docs.astral.sh/ruff/formatter/, https://prettier.io/docs/why-prettier]
+helpers: [common, ci, node]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      found = find(files, ".prettierrc*", "prettier.config.*", "biome.json*", "ruff.toml", ".ruff.toml", "rustfmt.toml", ".rustfmt.toml", ".clang-format", ".scalafmt.conf", ".php-cs-fixer*", "pint.json", "dprint.json", "go.mod", ".swiftformat", ".csharpierrc*", "deno.json*", ".oxfmtrc*")
+      if not found:
+          texts = read_all(project.get_repository_file_content, find(files, "pyproject.toml", "package.json", "build.gradle*", "pom.xml", ".pre-commit-config.yaml", "setup.cfg", "mix.exs"), limit=20)
+          found = mentions({**texts, **ci_files(project)}, r"\[tool\.(black|ruff|yapf|autopep8)", r"\bblack\b", r"ruff[- ]format", r"\"prettier\"", r"prettier\b.*--(check|write)", r"spotless", r"google-java-format|ktlint|ktfmt", r"cargo fmt", r"dotnet format", r"biome", r"\bstandard\b\"", r"\.formatter")
+      if not found and find(files, ".rubocop.yml"):
+          found = find(files, ".rubocop.yml")
+      return require(found, "A tool formats the code", "No code formatter")
+test_cases:
+  - {name: Prettier, files: {.prettierrc: "{}"}, passes: true}
+  - {name: Black, files: {pyproject.toml: "[tool.black]\nline-length = 100\n"}, passes: true}
+  - {name: None, files: {src/a.js: ""}, passes: false}

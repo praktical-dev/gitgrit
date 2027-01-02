@@ -1,0 +1,36 @@
+name: Python Linter Checks Security
+description: >
+  Ruff's security rules (S) or Bandit are on. They read every line on every
+  commit and catch SQL built from strings, shell=True, weak hashes, and
+  requests without a timeout.
+fix: "Add `\"S\"` to `[tool.ruff.lint] extend-select`, and ignore `S101` for tests."
+importance: major
+labels: [python, security, quality]
+languages: [Python]
+controls: {SOC 2: [CC7.1], ISO 27001: [A.8.28, A.8.29], NIST SSDF: [PW.5, PW.7], OWASP Top 10: ["A03:2021"]}
+references: [https://docs.astral.sh/ruff/rules/#flake8-bandit-s, https://bandit.readthedocs.io/en/latest/]
+helpers: [common, ci, python_project]
+code: |
+  import tomllib
+
+  def rules_of(lint):
+      return [r for key in ("select", "extend-select") for r in (lint.get(key) or []) if isinstance(r, str)] if isinstance(lint, dict) else []
+
+  def evaluate(project):
+      found = []
+      for path, doc in pyprojects(project):
+          ruff = (doc.get("tool") or {}).get("ruff") or {}
+          found += [f"{path}: {r}" for r in rules_of(ruff.get("lint") or {}) + rules_of(ruff) if r == "ALL" or (r[:1] == "S" and r[1:2] in ("", *"123456789"))]
+          found += [path] if "bandit" in (doc.get("tool") or {}) else []
+      for path, text in read_all(project.get_file_content, find(own_files(project.list_files()), "ruff.toml", ".ruff.toml"), limit=5).items():
+          try:
+              doc = tomllib.loads(text)
+          except tomllib.TOMLDecodeError:
+              continue
+          found += [f"{path}: {r}" for r in rules_of(doc.get("lint") or {}) + rules_of(doc) if r == "ALL" or (r[:1] == "S" and r[1:2] in ("", *"123456789"))]
+      found = found or pipeline_runs(project, r"\bbandit\b", r"flake8-bandit", r"semgrep", r"codeql.*python|languages?:.*python")[1]
+      return require(found, "The linter checks security", "No security rules (Ruff S or Bandit)")
+test_cases:
+  - {name: Ruff S, files: {pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"F\", \"S\"]\n"}, passes: true}
+  - {name: Only SIM, files: {pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"SIM\"]\n"}, passes: false}
+  - {name: Bandit hook, files: {.github/workflows/ci.yml: "steps:\n  - run: bandit -r app\n"}, passes: true}

@@ -1,0 +1,23 @@
+name: Images Say Where They Came From
+description: >
+  Images carry the standard labels for source, revision and version. Someone
+  looking at a container in production can then find the exact commit it was
+  built from.
+fix: "Use docker/metadata-action in CI, or `LABEL org.opencontainers.image.source=...` and `...revision=$GIT_SHA`."
+importance: minor
+labels: [docker, observability, compliance]
+languages: [Dockerfile]
+controls: {ISO 27001: [A.5.9], NIST SSDF: [PS.3]}
+references: [https://github.com/opencontainers/image-spec/blob/main/annotations.md, https://github.com/docker/metadata-action]
+helpers: [common, dockerfile, ci]
+code: |
+  def evaluate(project):
+      found = dockerfiles(project)
+      if not found:
+          return not_applicable("no Dockerfile")
+      evidence = [f"{p}:{line}" for p, steps in found.items() for line, w, args in steps if w == "LABEL" and "org.opencontainers.image." in args]
+      evidence += mentions(ci_files(project), r"docker/metadata-action", r"org\.opencontainers\.image", r"\bpack build\b", r"ko build|ko-build")
+      return require(evidence, "Images are labelled", "Images don't say which commit they came from")
+test_cases:
+  - {name: LABEL, files: {Dockerfile: "FROM node:24\nLABEL org.opencontainers.image.source=https://example.com/repo\n"}, passes: true}
+  - {name: None, files: {Dockerfile: "FROM node:24\n"}, passes: false}

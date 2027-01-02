@@ -1,0 +1,20 @@
+name: Releases Are Automated
+description: >
+  A tool or a tag-triggered pipeline makes releases. A release made by hand
+  depends on one person's laptop and memory, and can't be repeated or audited.
+fix: Use release-please, semantic-release, Changesets or GoReleaser, or a workflow that runs on version tags.
+importance: major
+labels: [ci-cd, deployment, compliance]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32], NIST SSDF: [PS.2, PS.3], SLSA: [Build L1]}
+references: [https://github.com/googleapis/release-please, https://semantic-release.gitbook.io/]
+helpers: [common, ci, workflows]
+code: |
+  def evaluate(project):
+      found = find(project.list_repository_files(), "release-please-config.json", ".release-please-manifest.json", ".releaserc*", "release.config.*", "*/.changeset/config.json", ".goreleaser.y*ml", "release-plz.toml", "cliff.toml")
+      found += [p for p, _, d in workflows(project) if "release" in triggers_of(d) or (triggers_of(d).get("push") or {}).get("tags")]
+      found += mentions({p: t for p, t in ci_files(project).items()}, r"semantic-release", r"release-please", r"changesets/action", r"goreleaser", r"CI_COMMIT_TAG", r"gh release create", r"action-gh-release", r"buildingTag\(\)", r"gh-action-pypi-publish")
+      return require(found, "Releases are automated", "No release tool, and no pipeline that runs on a tag")
+test_cases:
+  - {name: On tags, files: {.github/workflows/release.yml: "on:\n  push:\n    tags: ['v*']\njobs: {}\n"}, passes: true}
+  - {name: release-please, files: {release-please-config.json: "{}"}, passes: true}
+  - {name: By hand, files: {.github/workflows/ci.yml: "on: push\njobs: {}\n"}, passes: false}

@@ -1,0 +1,26 @@
+name: Compose Services Are Not Privileged
+description: >
+  No Compose service runs privileged or mounts the Docker socket. Either one
+  is the same as giving the container root on the host.
+fix: "Add only the capability it needs with `cap_add`. If a tool must talk to Docker, put docker-socket-proxy in front with read-only access."
+importance: required
+labels: [docker, security, access-control]
+controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2], CIS Docker: ["5.5", "5.32"], CWE: [CWE-250]}
+references: [https://docs.docker.com/engine/security/, https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html]
+helpers: [common, compose]
+code: |
+  def evaluate(project):
+      def problem(name, service):
+          if service.get("privileged") is True:
+              return "runs privileged"
+          if any("docker.sock" in str(v) for v in service.get("volumes") or []) and "proxy" not in str(service.get("image", "")):
+              return "can control Docker on the host (docker.sock)"
+          if str(service.get("pid")) == "host" or "SYS_ADMIN" in str(service.get("cap_add")) or "ALL" in str(service.get("cap_add")):
+              return "has the host's powers (pid: host, SYS_ADMIN or ALL)"
+
+      return check_services(project, problem, "No service controls its host", "Services can take over their host")
+test_cases:
+  - {name: Plain, files: {docker-compose.yml: "services:\n  web: {image: 'nginx:1.29'}\n"}, passes: true}
+  - {name: Privileged, files: {docker-compose.yml: "services:\n  web: {image: a, privileged: true}\n"}, passes: false}
+  - {name: Socket, files: {compose.yaml: "services:\n  ci: {image: a, volumes: ['/var/run/docker.sock:/var/run/docker.sock']}\n"}, passes: false}
+  - {name: No Compose, files: {README.md: ""}, passes: true}

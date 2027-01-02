@@ -1,0 +1,35 @@
+name: GitLab CI Images Pinned
+description: >
+  GitLab jobs run in images with a fixed tag or digest. With `latest`, or no
+  tag, a pipeline that passed yesterday fails today and nothing in Git
+  explains why.
+fix: "Use `image: python:3.13.1-slim`, or add `@sha256:...`."
+importance: major
+labels: [ci-cd, supply-chain]
+controls: {ISO 27001: [A.5.21, A.8.9], NIST SSDF: [PW.4], OWASP CI/CD: [CICD-SEC-3]}
+references: [https://docs.gitlab.com/ci/docker/using_docker_images/]
+helpers: [common, ci]
+code: |
+  import re
+
+  def evaluate(project):
+      texts = {p: t for p, t in ci_files(project).items() if "gitlab" in p}
+      if not texts:
+          return not_applicable("no GitLab CI")
+      problems, checked = [], 0
+      for path, text in texts.items():
+          for number, line in enumerate(without_comments(text).split("\n"), 1):
+              used = re.match(r"\s*(?:image|-?\s*name):\s*[\"']?([\w./-]+(?::[\w.-]+)?(?:@sha256:\w+)?)[\"']?\s*$", line)
+              if not used or ("name:" in line and "/" not in line and ":" not in used.group(1)):
+                  continue
+              checked += 1
+              image = used.group(1)
+              if "@sha256:" not in image and (":" not in image.rsplit("/", 1)[-1] or image.endswith(":latest")):
+                  problems.append(f"{path}:{number}: {image}")
+      if not checked:
+          return not_applicable("no job names an image directly")
+      return verdict(problems, checked, "Every job image has a fixed tag", "Job images can change on their own")
+test_cases:
+  - {name: Pinned, files: {.gitlab-ci.yml: "image: python:3.13-slim\ntest:\n  script: make\n"}, passes: true}
+  - {name: latest, files: {.gitlab-ci.yml: "test:\n  image: node:latest\n  script: make\n"}, passes: false}
+  - {name: Not GitLab, files: {README.md: ""}, passes: true}

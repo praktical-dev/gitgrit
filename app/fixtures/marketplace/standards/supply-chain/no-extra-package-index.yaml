@@ -1,0 +1,22 @@
+name: No Dependency Confusion Through a Second Index
+description: >
+  pip doesn't use --extra-index-url. pip treats both indexes as equal and
+  takes the highest version, so anyone can publish your internal package's
+  name on PyPI with version 99 and run code on your machines.
+fix: "Point `--index-url` at one registry that proxies PyPI, or use uv with `explicit = true` on the private index."
+importance: required
+labels: [supply-chain, security, python]
+languages: [Python]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.5.21], OWASP CI/CD: [CICD-SEC-3], CWE: [CWE-427]}
+references: [https://docs.astral.sh/uv/concepts/indexes/, https://pip.pypa.io/en/stable/cli/pip_install/#cmdoption-extra-index-url]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      paths = find(files, "requirements*.txt", "requirements*.in", "pip.conf", "dockerfile*", "makefile", ".gitlab-ci.yml", ".github/workflows/*.y*ml", "pipfile", "tox.ini")
+      texts = read_all(project.get_repository_file_content, paths, limit=60)
+      found = mentions(texts, r"extra-index-url(?!.*download\.pytorch\.org)", r"PIP_EXTRA_INDEX_URL(?!.*download\.pytorch\.org)")
+      return verdict([f"{f}: adds a second package index" for f in found], max(len(texts), 1), "Packages come from one index", "pip may install a stranger's package with your internal name")
+test_cases:
+  - {name: One index, files: {requirements.txt: "--index-url https://pypi.example.com/simple\ndjango==5.2\n"}, passes: true}
+  - {name: Extra index, files: {requirements.txt: "--extra-index-url https://pypi.example.com/simple\ninternal-lib==1.0\n"}, passes: false}

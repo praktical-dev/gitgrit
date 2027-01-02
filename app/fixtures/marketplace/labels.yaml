@@ -1,0 +1,37 @@
+# The labels of the library's standards. One with a picture is a tile on the
+# Marketplace's front page, in this order, and its picture stands beside the
+# standards that carry it, in every workspace: to give a label a picture, save
+# it in app/static/app/images/labels and name it here.
+#
+# A standard shows one picture: that of its label furthest down this list. So
+# keep the broad ones first, and the specific ones last.
+- {name: security, title: Security, picture: security.webp, description: "Secrets, sign-in, encryption and safe code."}
+- {name: compliance, title: Compliance, picture: compliance.webp, description: "Evidence for auditors, licences, approvals and personal data."}
+- {name: quality, title: Quality, picture: quality.webp, description: "Tests that run, linters, types and code that stays easy to change."}
+- {name: reliability, title: Reliability, picture: reliability.webp, description: "Keep working when something else breaks, and recover when it doesn't."}
+- {name: ci-cd, title: CI/CD, picture: ci-cd.webp, description: "Pipelines that are safe, fast and repeatable."}
+- {name: documentation, title: Documentation, picture: documentation.webp, description: "What people need to start, change and run a project."}
+- {name: architecture, title: Architecture, picture: architecture.webp, description: "Decisions written down, clear boundaries, room to grow."}
+- {name: observability, title: Observability, picture: observability.webp, description: "Logs, metrics, traces and alerts."}
+- {name: git, title: Git, picture: git.webp, description: "Reviews, hooks and a tidy repository."}
+- {name: supply-chain, title: Supply chain, picture: supply-chain.webp, description: "Dependencies, lockfiles, signatures and what goes into a build."}
+- {name: database, title: Databases, picture: database.webp, description: "Safe migrations, backups and connections."}
+- {name: api, title: APIs, picture: api.webp, description: "Contracts, versions, sign-in and limits."}
+- {name: python, title: Python, picture: python.webp, description: "Typing, linting, packaging and safe code."}
+- {name: terraform, title: Terraform, picture: terraform.webp, description: "AWS, Google Cloud and Azure as code."}
+- {name: docker, title: Docker, picture: docker.webp, description: "Dockerfiles, images and Compose."}
+- {name: kubernetes, title: Kubernetes, picture: kubernetes.webp, description: "Workloads, pod security, Helm and GitOps."}
+- {name: javascript, title: JavaScript, picture: javascript.webp, description: "Packages, versions and Node.js services."}
+- {name: typescript, title: TypeScript, picture: typescript.webp, description: "Strict types, and the packages around them."}
+- {name: django, title: Django, picture: django.webp, description: "Settings, migrations and REST APIs for production."}
+- {name: ai, title: AI, picture: ai.webp, description: "Agents that work in your repository, safely."}
+- {name: access-control, title: Access control, description: "Who can sign in, and what they may do."}
+- {name: aws, title: AWS, description: "Amazon Web Services."}
+- {name: cost, title: Cost, description: "Not paying for what nobody uses."}
+- {name: deployment, title: Deployment, description: "Releases, rollouts and the way back."}
+- {name: gcp, title: Google Cloud, description: "Google Cloud Platform."}
+- {name: ownership, title: Ownership, description: "Who looks after what."}
+- {name: scaling, title: Scaling, description: "Fast today, and room for more."}
+- {name: secrets, title: Secrets, description: "Passwords, keys and tokens kept out of the code."}
+- {name: testing, title: Testing, description: "Tests that exist, run and cover the code."}
+- {name: vulnerabilities, title: Vulnerabilities, description: "Known holes found, and software that still gets fixes."}

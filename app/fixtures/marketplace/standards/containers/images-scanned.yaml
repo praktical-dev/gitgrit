@@ -1,0 +1,20 @@
+name: Container Images Scanned
+description: >
+  CI scans the built image for known vulnerabilities. Dependency checks read
+  your lockfile; only an image scan sees the system packages that came with
+  the base image.
+fix: Add aquasecurity/trivy-action, Grype or Docker Scout after the build, and fail on critical findings that have a fix.
+importance: major
+labels: [docker, security, ci-cd, vulnerabilities]
+languages: [Dockerfile]
+controls: {SOC 2: [CC7.1], ISO 27001: [A.8.8], NIST SSDF: [RV.1, PW.8], CIS Docker: ["4.4"]}
+references: [https://trivy.dev/latest/docs/target/container_image/, https://github.com/anchore/grype]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      return require_in_pipeline(project, "an image scan", [
+          r"trivy(?!.*\b(config|fs)\b)", r"\bgrype\b|anchore/scan-action", r"docker scout|scout-action", r"snyk (container|docker)|snyk/actions/docker", r"\bclair\b", r"Container-Scanning", r"prisma-cloud|twistcli", r"ecr.*scan|scan-on-push|inspector", r"sysdig.*scan", r"wizcli docker", r"dockle",
+      ])
+test_cases:
+  - {name: Trivy, files: {.github/workflows/ci.yml: "steps:\n  - uses: aquasecurity/trivy-action@v1\n    with:\n      image-ref: app\n"}, passes: true}
+  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: docker build .\n"}, passes: false}

@@ -1,0 +1,28 @@
+name: Liveness and Readiness Are Different
+description: >
+  The liveness probe isn't the same check as the readiness probe. If both ask
+  the database, a slow database makes Kubernetes restart every pod at once,
+  and a hiccup turns into an outage.
+fix: Liveness should only prove that the process answers. Keep the check of other services in readiness, or remove the liveness probe.
+importance: major
+labels: [kubernetes, reliability]
+controls: {SOC 2: [A1.1]}
+references: [https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/, https://blog.colinbreck.com/kubernetes-liveness-and-readiness-probes-how-to-avoid-shooting-yourself-in-the-foot/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          live, ready = container.get("livenessProbe"), container.get("readinessProbe")
+          if not isinstance(live, dict) or not isinstance(ready, dict) or templated(live) or templated(ready):
+              return None
+          for how in ("httpGet", "exec"):
+              if live.get(how) and live.get(how) == ready.get(how):
+                  # The same check is safe when liveness waits for longer.
+                  patience = [int(p.get("failureThreshold", 3)) * int(p.get("periodSeconds", 10)) if str(p.get("failureThreshold", 3)).isdigit() and str(p.get("periodSeconds", 10)).isdigit() else 0 for p in (live, ready)]
+                  return None if patience[0] > patience[1] else "restarts for the same reason it stops taking traffic"
+
+      return check_containers(project, problem, "Liveness and readiness check different things", "Liveness repeats readiness", init=False)
+test_cases:
+  - {name: Different, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', livenessProbe: {httpGet: {path: /livez, port: 80}}, readinessProbe: {httpGet: {path: /readyz, port: 80}}}]\n"}, passes: true}
+  - {name: The same, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', livenessProbe: {httpGet: {path: /health, port: 80}}, readinessProbe: {httpGet: {path: /health, port: 80}}}]\n"}, passes: false}
+  - {name: The same but more patient, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', livenessProbe: {failureThreshold: 10, httpGet: {path: /health, port: 80}}, readinessProbe: {httpGet: {path: /health, port: 80}}}]\n"}, passes: true}

@@ -1,0 +1,30 @@
+name: Database Connections Are Encrypted
+description: >
+  No configuration turns off TLS to the database (sslmode=disable,
+  useSSL=false). Inside a cloud network the traffic still crosses machines you
+  don't control, and audits ask for encryption in transit everywhere.
+fix: "Use `sslmode=verify-full` with your provider's certificate, or at least `require`."
+importance: major
+labels: [database, security]
+controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], OWASP Top 10: ["A02:2021"], CWE: [CWE-319]}
+references: [https://www.postgresql.org/docs/current/libpq-ssl.html]
+helpers: [common, source]
+code: |
+  import re
+
+  def evaluate(project):
+      files = own_files(project.list_files())
+      paths = source_files(project) + find(files, "*.y*ml", "*.toml", "*.ini", "*.properties", "*.tfvars", "*.tf", ".env*")
+      paths = [p for p in dict.fromkeys(paths) if not re.search(r"(^|/)(tests?|examples?|docs?)/|(^|[/._-])(dev|local|test|ci|compose)[._-]|compose\.|\.github/|\.gitlab-ci", p, re.I)]
+      if not paths:
+          return not_applicable("no code or configuration")
+      problems = []
+      for path, text in read_all(project.get_file_content, paths, limit=MOST).items():
+          for number, line in enumerate(text.split("\n"), 1):
+              if re.search(r"ssl_?mode[\"']?\s*[=:]\s*[\"']?(disable|allow|prefer)\b|useSSL=false|TrustServerCertificate=true|tls[\"']?\s*=\s*[\"']?skip-verify", line, re.I) and not re.search(r"localhost|127\.0\.0\.1", line):
+                  problems.append(f"{path}:{number}: {line.strip()[:80]}")
+      return verdict(problems, max(len(problems), 1), f"No setting turns off encryption in {min(len(paths), MOST)} files", "Database traffic may be unencrypted", files_not_read=max(0, len(paths) - MOST))
+test_cases:
+  - {name: Required, files: {config/prod.yml: "dsn: host=db sslmode=verify-full\n"}, passes: true}
+  - {name: Turned off, files: {config/prod.yml: "dsn: host=db.internal sslmode=disable\n"}, passes: false}
+  - {name: Local only, files: {docker-compose.yml: "environment:\n  DSN: postgres://db?sslmode=disable\n"}, passes: true}

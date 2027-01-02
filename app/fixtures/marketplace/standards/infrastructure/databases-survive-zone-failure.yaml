@@ -1,0 +1,27 @@
+name: Databases Survive the Loss of a Zone
+description: >
+  Production databases run in more than one availability zone. When a zone
+  fails, the standby takes over in about a minute; a single database waits
+  for the cloud provider.
+fix: "Set `multi_az = true` (RDS), two or more cluster instances (Aurora), or `availability_type = \"REGIONAL\"` (Cloud SQL). For test databases, leave this standard off."
+importance: minor
+labels: [terraform, aws, gcp, reliability, database]
+languages: [HCL]
+controls: {SOC 2: [A1.1, A1.2], ISO 27001: [A.8.14]}
+references: [https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html, https://cloud.google.com/sql/docs/postgres/high-availability]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      def problem(block, blocks):
+          if block.labels[0] == "google_sql_database_instance":
+              kinds = [s.get("availability_type") for s in block.nested("settings")]
+              return None if block.get("master_instance_name") or any(k and k != "ZONAL" for k in kinds) else "runs in one zone"
+          if block.get("replicate_source_db") or "aurora" in (block.get("engine") or ""):
+              return None
+          value = block.get("multi_az")
+          return "runs in one zone" if value is None or is_false(value) else None
+
+      return check_resources(project, ("aws_db_instance", "google_sql_database_instance"), problem, "Every database has a standby", "Databases in a single zone", "managed databases")
+test_cases:
+  - {name: Standby, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  multi_az = true\n}\n"}, passes: true}
+  - {name: One zone, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  engine = \"postgres\"\n}\n"}, passes: false}

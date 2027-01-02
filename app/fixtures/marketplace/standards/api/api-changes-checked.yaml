@@ -1,0 +1,22 @@
+name: API Changes Are Checked
+description: >
+  CI lints the API description and compares it with the last version, so a
+  breaking change fails the build instead of a customer's integration.
+fix: "OpenAPI: Spectral or Redocly to lint and oasdiff to compare. Protobuf: `buf lint` and `buf breaking`. GraphQL: GraphQL Inspector."
+importance: minor
+labels: [api, ci-cd, quality]
+controls: {SOC 2: [CC8.1]}
+references: [https://github.com/oasdiff/oasdiff, https://buf.build/docs/breaking/, https://docs.stoplight.io/docs/spectral]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      if not find(files, "openapi*.y*ml", "openapi*.json", "swagger*.y*ml", "swagger*.json", "*.proto", "*.graphql", "*.graphqls"):
+          return not_applicable("no API description")
+      found = find(files, ".spectral.*", "redocly.y*ml", ".redocly.y*ml", "buf.yaml", "buf.gen.yaml", ".vacuum*", ".graphqlrc*")
+      found += pipeline_runs(project, r"spectral", r"redocly", r"oasdiff", r"openapi-diff", r"buf-(action|lint|breaking)|buf (lint|breaking)", r"graphql-inspector|rover (sub)?graph check", r"vacuum lint", r"optic", r"schemathesis", r"bump-sh", r"spectacular.*--(validate|fail)", r"(make|npm run).*openapi.*check")[1]
+      return require(found, "The API contract is checked", "Nothing checks the API description for mistakes or breaking changes")
+test_cases:
+  - {name: Spectral, files: {openapi.yaml: "openapi: 3.1.0", .spectral.yaml: "extends: spectral:oas"}, passes: true}
+  - {name: Buf, files: {api/a.proto: "", buf.yaml: "version: v2"}, passes: true}
+  - {name: Not checked, files: {openapi.yaml: "openapi: 3.1.0"}, passes: false}

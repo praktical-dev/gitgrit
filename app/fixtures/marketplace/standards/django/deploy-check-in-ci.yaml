@@ -1,0 +1,22 @@
+name: Django Deployment Check in CI
+description: >
+  CI runs `manage.py check --deploy`. Django itself then tells you about
+  insecure production settings, including those added in newer versions.
+fix: "Run `python manage.py check --deploy --fail-level WARNING` with the production settings."
+importance: major
+labels: [django, python, security, ci-cd]
+languages: [Python]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.9, A.8.29]}
+references: [https://docs.djangoproject.com/en/stable/ref/django-admin/#cmdoption-check-deploy]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_files())
+      if not find(files, "manage.py"):
+          return not_applicable("not a Django project")
+      extra = read_all(project.get_file_content, find(files, "*entrypoint*.sh", "release*.sh", "dockerfile*", "procfile"), limit=10)
+      found = pipeline_runs(project, r"check\s+(.*\s)?--deploy")[1] + mentions(extra, r"check\s+(.*\s)?--deploy")
+      return require(found, "Django checks its production settings", "`manage.py check --deploy` never runs")
+test_cases:
+  - {name: Runs, files: {manage.py: "", .github/workflows/ci.yml: "steps:\n  - run: python manage.py check --deploy\n"}, passes: true}
+  - {name: Never, files: {manage.py: "", .github/workflows/ci.yml: "steps:\n  - run: python manage.py test\n"}, passes: false}

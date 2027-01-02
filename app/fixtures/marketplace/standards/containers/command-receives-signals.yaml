@@ -1,0 +1,25 @@
+name: Application Receives Stop Signals
+description: >
+  CMD and ENTRYPOINT use the list form (["app", "arg"]). In the plain form a
+  shell sits in front and swallows the stop signal, so every deploy cuts off
+  requests and waits for the kill timeout.
+fix: "Write `CMD [\"gunicorn\", \"app:app\"]`, or start the last line of your script with `exec`."
+importance: major
+labels: [docker, reliability, deployment]
+languages: [Dockerfile]
+controls: {SOC 2: [A1.1]}
+references: [https://docs.docker.com/reference/build-checks/json-args-recommended/, https://12factor.net/disposability]
+helpers: [common, dockerfile]
+code: |
+  def evaluate(project):
+      def problems(steps):
+          last = {word: (line, args) for line, word, args in final_stage(steps) if word in ("CMD", "ENTRYPOINT")}
+          for word, (line, args) in last.items():
+              if not args.startswith("[") and not args.startswith("exec ") and not ("ENTRYPOINT" in last and word == "CMD" and last["ENTRYPOINT"][1].startswith("[")):
+                  yield line, f"{word} {args[:60]} runs behind a shell"
+
+      return check_dockerfiles(project, problems, "Stop signals reach the application", "A shell swallows the stop signal")
+test_cases:
+  - {name: List, files: {Dockerfile: "FROM node:24\nCMD [\"node\", \"server.js\"]\n"}, passes: true}
+  - {name: Plain, files: {Dockerfile: "FROM node:24\nCMD node server.js\n"}, passes: false}
+  - {name: exec, files: {Dockerfile: "FROM node:24\nCMD exec node server.js\n"}, passes: true}

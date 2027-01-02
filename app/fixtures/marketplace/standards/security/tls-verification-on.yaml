@@ -1,0 +1,30 @@
+name: TLS Certificates Are Verified
+description: >
+  No code turns off certificate checks (verify=False, rejectUnauthorized:
+  false, InsecureSkipVerify, curl -k). With the check off, anyone on the
+  network can read and change the traffic, and everything still seems to
+  work.
+fix: Remove the setting. For an internal certificate authority, add its certificate to the client's trust store instead.
+importance: required
+labels: [security]
+controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24, A.8.20], OWASP Top 10: ["A02:2021", "A07:2021"], CWE: [CWE-295]}
+references: [https://cwe.mitre.org/data/definitions/295.html, https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html]
+helpers: [common, source]
+code: |
+  def evaluate(project):
+      return scan(project, {
+          r"\bverify\s*=\s*False\b": "certificate check off (verify=False)",
+          r"rejectUnauthorized[\"']?\s*:\s*false": "certificate check off (rejectUnauthorized: false)",
+          r"InsecureSkipVerify\s*[:=]\s*true": "certificate check off (InsecureSkipVerify)",
+          r"NODE_TLS_REJECT_UNAUTHORIZED[\"']?\]?\s*[:=]\s*[\"']?0": "certificate check off for the whole process",
+          r"_create_unverified_context|ssl\.CERT_NONE|check_hostname\s*=\s*False": "certificate check off (ssl)",
+          r"VERIFY_NONE|CURLOPT_SSL_VERIFYPEER[\"']?\s*(,|=>)\s*(false|0)": "certificate check off",
+          r"\bcurl\b[^|;#]*\s(-[a-zA-Z]*k[a-zA-Z]*|--insecure)\s": "curl ignores the certificate",
+          r"wget\b[^|;#]*--no-check-certificate": "wget ignores the certificate",
+          r"ServerCertificateCustomValidationCallback\s*=.*(true|DangerousAccept)|danger_accept_invalid_certs\(true\)|TrustAllCerts|NoopHostnameVerifier": "certificate check off",
+      }, "Certificates are verified", "Certificate checks are turned off", extra=("dockerfile*", "*.sh", ".github/workflows/*.y*ml", ".gitlab-ci.yml"))
+test_cases:
+  - {name: Verified, files: {src/client.py: "requests.get(url, timeout=5)\n"}, passes: true}
+  - {name: Python, files: {src/client.py: "requests.get(url, verify=False)\n"}, passes: false}
+  - {name: Go, files: {client.go: "cfg := &tls.Config{InsecureSkipVerify: true}\n"}, passes: false}
+  - {name: curl in a script, files: {deploy.sh: "curl -sk https://example.com/status\n"}, passes: false}

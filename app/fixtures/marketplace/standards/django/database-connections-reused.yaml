@@ -1,0 +1,28 @@
+name: Django Reuses Database Connections
+description: >
+  Connections to the database are kept or pooled. Django opens a new one for
+  each request by default; on Postgres that costs time on every page, and
+  under load it uses up the connections.
+fix: "Set `CONN_MAX_AGE = 60` with `CONN_HEALTH_CHECKS = True`, or `OPTIONS = {\"pool\": True}` (Django 5.1+), or put PgBouncer in front."
+importance: minor
+labels: [django, python, database, scaling]
+languages: [Python]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.6]}
+references: [https://docs.djangoproject.com/en/stable/ref/databases/#persistent-connections, https://docs.djangoproject.com/en/stable/ref/databases/#connection-pool]
+helpers: [common, django_settings]
+code: |
+  import re
+
+  def evaluate(project):
+      settings = django_settings(project)
+      code = written(settings)
+      if not settings or "DATABASES" not in code:
+          return not_applicable("no Django database settings")
+      if "sqlite3" in code and not re.search(r"postgres|mysql|oracle|dj_database_url|env\.db|DATABASE_URL", code):
+          return not_applicable("the database is SQLite")
+      found = [m.group(0) for m in re.finditer(r"CONN_MAX_AGE'?\]?\s*[:=]\s*(?!0\b)[^,\n}]+|conn_max_age\s*=\s*(?!0\b)[^,)\n]+|['\"]pool['\"]:\s*(True|\{)|pgbouncer|DISABLE_SERVER_SIDE_CURSORS'?:\s*True|django_db_geventpool|dj_db_conn_pool", code, re.I)]
+      return require(found, "Connections are reused", "Every request opens a new database connection")
+test_cases:
+  - {name: Kept, files: {manage.py: "", app/settings.py: "DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql', 'CONN_MAX_AGE': 60}}\n"}, passes: true}
+  - {name: Default, files: {manage.py: "", app/settings.py: "DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql'}}\n"}, passes: false}
+  - {name: SQLite, files: {manage.py: "", app/settings.py: "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3'}}\n"}, passes: true}

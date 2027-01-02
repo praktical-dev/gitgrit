@@ -1,0 +1,35 @@
+name: Package Lists Are Cleaned Up
+description: >
+  System packages are installed without extras, and the package lists are
+  deleted in the same step. It makes images smaller and faster to start, and
+  leaves fewer packages that can have holes.
+fix: "`RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*`, or `apk add --no-cache`."
+importance: minor
+labels: [docker, scaling]
+languages: [Dockerfile]
+controls: {CIS Docker: ["4.3", "4.7"]}
+references: [https://docs.docker.com/build/building/best-practices/#apt-get]
+helpers: [common, dockerfile]
+code: |
+  import re
+
+  def evaluate(project):
+      def problems(steps):
+          for line, word, args in final_stage(steps):
+              if word != "RUN":
+                  continue
+              if re.search(r"apt(-get)?\s+(-\S+\s+)*install", args):
+                  if "update" not in args and "--mount=type=cache" not in args:
+                      yield line, "installs without updating the lists in the same step"
+                  elif "/var/lib/apt/lists" not in args and "--mount=type=cache" not in args:
+                      yield line, "leaves the apt lists in the image"
+              elif re.search(r"apk\s+(-\S+\s+)*add", args) and "--no-cache" not in args and "/var/cache/apk" not in args:
+                  yield line, "apk add without --no-cache"
+              elif re.search(r"\b(yum|dnf|microdnf)\s+(-\S+\s+)*install", args) and "clean all" not in args and "/var/cache" not in args:
+                  yield line, "leaves the package cache in the image"
+
+      return check_dockerfiles(project, problems, "Package installs leave nothing behind", "Package lists stay in the image")
+test_cases:
+  - {name: Clean, files: {Dockerfile: "FROM debian:13\nRUN apt-get update && apt-get install -y curl \\\n  && rm -rf /var/lib/apt/lists/*\n"}, passes: true}
+  - {name: Left behind, files: {Dockerfile: "FROM debian:13\nRUN apt-get update && apt-get install -y curl\n"}, passes: false}
+  - {name: apk, files: {Dockerfile: "FROM alpine:3.23\nRUN apk add curl\n"}, passes: false}

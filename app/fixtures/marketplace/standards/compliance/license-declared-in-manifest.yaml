@@ -1,0 +1,38 @@
+name: License Declared in the Package Manifest
+description: >
+  The package manifest (package.json, pyproject.toml, Cargo.toml) names a
+  license. License scanners read the manifest, not the LICENSE file; without
+  it your own packages show up as "unknown" in every customer's report.
+fix: "Set `license` to an SPDX identifier such as MIT or Apache-2.0, or `UNLICENSED` for private code."
+importance: minor
+labels: [compliance]
+controls: {ISO 27001: [A.5.32]}
+references: [https://spdx.org/licenses/, https://docs.npmjs.com/cli/v11/configuring-npm/package-json#license]
+helpers: [common, node, python_project]
+code: |
+  def evaluate(project):
+      problems, checked = [], 0
+      for path, pkg in packages(project)[:1]:
+          checked += 1
+          if not pkg.get("license") and not pkg.get("private"):
+              problems.append(f"{path}: no license")
+      for path, doc in pyprojects(project)[:1]:
+          meta = doc.get("project") or (doc.get("tool") or {}).get("poetry")
+          if meta:
+              checked += 1
+              if not meta.get("license") and not any("License ::" in c or "Private ::" in c for c in meta.get("classifiers") or []):
+                  problems.append(f"{path}: no license")
+      for path in [p for p in project.list_files() if p == "Cargo.toml"]:
+          text = project.get_file_content(path) or ""
+          if "[package]" in text:
+              checked += 1
+              if "license" not in text and "publish = false" not in text:
+                  problems.append(f"{path}: no license")
+      if not checked:
+          return not_applicable("no package manifest")
+      return verdict(problems, checked, "The manifest names a license", "The manifest names no license")
+test_cases:
+  - {name: npm with a license, files: {package.json: '{"name":"a","license":"MIT"}'}, passes: true}
+  - {name: Private npm app, files: {package.json: '{"name":"a","private":true}'}, passes: true}
+  - {name: Python without one, files: {pyproject.toml: "[project]\nname='a'\nversion='1'"}, passes: false}
+  - {name: No manifest, files: {main.c: ""}, passes: true}

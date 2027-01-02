@@ -1,0 +1,21 @@
+name: Python Project Uses pyproject.toml
+description: >
+  The project is described in pyproject.toml, the standard every current tool
+  reads. setup.py runs code just to answer a question about the package.
+fix: "Run `uv init --bare`, move the dependencies with `uv add -r requirements.txt`, and delete setup.py and setup.cfg."
+importance: minor
+labels: [python, quality]
+languages: [Python]
+references: [https://packaging.python.org/en/latest/guides/writing-pyproject-toml/, https://packaging.python.org/en/latest/guides/modernize-setup-py-project/]
+helpers: [common, python_project]
+code: |
+  def evaluate(project):
+      found = [path for path, doc in pyprojects(project) if doc.get("project") or (doc.get("tool") or {}).get("poetry")]
+      old = find(own_files(project.list_files()), "setup.py")
+      if not found and not old and not python_dependencies(project):
+          return not_applicable("no Python package or dependencies")
+      return require(found, "Described in pyproject.toml", f"Described in {old[0]}" if old else "No [project] table in a pyproject.toml")
+test_cases:
+  - {name: Standard, files: {pyproject.toml: "[project]\nname = \"a\"\nversion = \"1\"\n"}, passes: true}
+  - {name: setup.py, files: {setup.py: "setup(name='a')"}, passes: false}
+  - {name: Tools only, files: {pyproject.toml: "[tool.black]\n", requirements.txt: "django==5.2\n"}, passes: false}

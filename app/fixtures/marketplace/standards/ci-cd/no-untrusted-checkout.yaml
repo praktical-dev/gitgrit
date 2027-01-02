@@ -1,0 +1,37 @@
+name: No Privileged Run of Fork Code
+description: >
+  No pull_request_target or workflow_run workflow checks out the pull
+  request's own code. Those events run with the repository's secrets, so
+  anyone who opens a pull request from a fork could read them.
+fix: "Use the `pull_request` event for anything that runs the contributor's code. Keep `pull_request_target` for labels and comments only."
+importance: required
+labels: [ci-cd, security]
+controls: {SOC 2: [CC6.1, CC6.6], ISO 27001: [A.8.4], OWASP CI/CD: [CICD-SEC-4], OpenSSF Scorecard: [Dangerous-Workflow], CWE: [CWE-94]}
+references: [https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/]
+helpers: [common, workflows]
+code: |
+  import re
+
+  THEIRS = re.compile(r"github\.event\.pull_request\.(head|merge_commit_sha)|github\.head_ref|github\.event\.workflow_run\.head_|refs/pull/")
+
+  def evaluate(project):
+      found = workflows(project)
+      if not found:
+          return not_applicable("no GitHub Actions workflows")
+      problems = []
+      for path, text, doc in found:
+          if not {"pull_request_target", "workflow_run"} & set(triggers_of(doc)):
+              continue
+          for name, job in jobs_of(doc):
+              for step in steps_of(job):
+                  ref = str((step.get("with") or {}).get("ref", "")) if "checkout" in str(step.get("uses", "")) else ""
+                  run = str(step.get("run", ""))
+                  if THEIRS.search(ref) or (re.search(r"gh pr checkout|git (checkout|fetch)", run) and THEIRS.search(run)):
+                      problems.append(f"{path}: job {name} checks out the pull request's code with the repository's secrets")
+      return verdict(problems, len(found), "Fork code never runs with secrets", "A fork's code can run with this repository's secrets")
+test_cases:
+  - {name: Plain pull_request, files: {.github/workflows/ci.yml: "on: pull_request\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v5\n"}, passes: true}
+  - name: Checks out the head
+    files: {.github/workflows/ci.yml: "on: pull_request_target\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v5\n        with: {ref: '${{ github.event.pull_request.head.sha }}'}\n      - run: npm test\n"}
+    passes: false
+  - {name: Labels only, files: {.github/workflows/label.yml: "on: pull_request_target\njobs:\n  a:\n    steps:\n      - uses: actions/labeler@v6\n"}, passes: true}

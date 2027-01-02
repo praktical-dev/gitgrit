@@ -1,0 +1,28 @@
+name: Django Allowed Hosts Limited
+description: >
+  ALLOWED_HOSTS lists your own domains, not `*`. Django builds links from the
+  Host header, so with a wildcard an attacker can have your site email a
+  password reset link to their domain.
+fix: "Write `ALLOWED_HOSTS = env.list(\"ALLOWED_HOSTS\")`, and add the internal address your health checks use."
+importance: required
+labels: [django, python, security]
+languages: [Python]
+controls: {SOC 2: [CC6.6], ISO 27001: [A.8.9], OWASP Top 10: ["A05:2021"], CWE: [CWE-644]}
+references: [https://docs.djangoproject.com/en/stable/ref/settings/#allowed-hosts, https://docs.djangoproject.com/en/stable/topics/security/#host-header-validation]
+helpers: [common, django_settings]
+code: |
+  import ast
+
+  def evaluate(project):
+      settings = django_settings(project)
+      if not settings:
+          return not_applicable("no Django settings")
+      problems = []
+      for where, node in assigned(settings, "ALLOWED_HOSTS"):
+          fallback = [literal(a) for a in node.args[1:]] + [literal(k.value) for k in node.keywords if k.arg == "default"] if isinstance(node, ast.Call) else []
+          if "*" in (literal(node) or []) or any(d == "*" or (isinstance(d, list) and "*" in d) for d in fallback):
+              problems.append(f"{where}: accepts every host")
+      return verdict(problems, max(len(problems), 1), "Only known hosts are accepted", "Every host name is accepted")
+test_cases:
+  - {name: Listed, files: {manage.py: "", app/settings.py: "ALLOWED_HOSTS = ['example.com']\n"}, passes: true}
+  - {name: Wildcard, files: {manage.py: "", app/settings.py: "ALLOWED_HOSTS = ['*']\n"}, passes: false}

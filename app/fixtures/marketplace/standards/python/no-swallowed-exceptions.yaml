@@ -1,0 +1,40 @@
+name: No Swallowed Exceptions
+description: >
+  Python code has no bare `except:` and no `except Exception: pass`. They hide
+  real failures: the job "worked", the data is missing, and the log is empty.
+fix: Catch the exception you expect. If you must go on, log it with `logger.exception(...)`.
+importance: major
+labels: [python, quality, reliability, observability]
+languages: [Python]
+controls: {ISO 27001: [A.8.28, A.8.15], CWE: [CWE-390, CWE-396]}
+references: [https://docs.astral.sh/ruff/rules/bare-except/, https://docs.python.org/3/tutorial/errors.html#handling-exceptions]
+helpers: [common, source]
+code: |
+  import ast
+
+  def evaluate(project):
+      paths = source_files(project, (".py",))
+      if not paths:
+          return not_applicable("no Python source")
+      problems, texts = [], read_all(project.get_file_content, paths, limit=MOST)
+      for path, text in texts.items():
+          try:
+              tree = ast.parse(text)
+          except (SyntaxError, ValueError):
+              continue
+          for node in ast.walk(tree):
+              if not isinstance(node, ast.ExceptHandler):
+                  continue
+              wide = node.type is None or (isinstance(node.type, ast.Name) and node.type.id in ("Exception", "BaseException"))
+              silent = all(isinstance(s, ast.Pass) or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)) for s in node.body)
+              raises = any(isinstance(s, ast.Raise) for s in ast.walk(node))
+              if wide and silent:
+                  problems.append(f"{path}:{node.lineno}: every error is ignored")
+              elif node.type is None and not raises:
+                  problems.append(f"{path}:{node.lineno}: bare except also catches Ctrl-C and exit")
+      return verdict(problems, max(len(texts), len(problems)), f"No swallowed errors in {len(texts)} files", "Errors that nobody will ever see", files_not_read=max(0, len(paths) - MOST))
+test_cases:
+  - {name: Specific, files: {app/a.py: "try:\n    x()\nexcept ValueError:\n    pass\n"}, passes: true}
+  - {name: Ignored, files: {app/a.py: "try:\n    x()\nexcept Exception:\n    pass\n"}, passes: false}
+  - {name: Bare, files: {app/a.py: "try:\n    x()\nexcept:\n    log()\n"}, passes: false}
+  - {name: Cleans up and raises, files: {app/a.py: "try:\n    x()\nexcept:\n    undo()\n    raise\n"}, passes: true}

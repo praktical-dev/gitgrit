@@ -1,0 +1,17 @@
+name: Issue Templates
+description: >
+  Bug reports and requests follow a template, so they arrive with the steps,
+  the version and the impact instead of starting a round of questions.
+fix: Add forms under .github/ISSUE_TEMPLATE/ or templates under .gitlab/issue_templates/.
+importance: minor
+labels: [git]
+references: [https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository]
+helpers: [common]
+code: |
+  def evaluate(project):
+      found = find(project.list_repository_files(), "*/issue_template/*.y*ml", "*/issue_template/*.md", "issue_template.md", "*/issue_templates/*.md")
+      found = [f for f in found if not f.lower().endswith(("config.yml", "config.yaml"))]
+      return require(found, "Issues start from a template", "No issue templates")
+test_cases:
+  - {name: A form, files: {.github/ISSUE_TEMPLATE/bug.yml: "name: Bug"}, passes: true}
+  - {name: Only the chooser config, files: {.github/ISSUE_TEMPLATE/config.yml: "blank_issues_enabled: false"}, passes: false}
