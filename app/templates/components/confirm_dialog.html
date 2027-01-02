@@ -3,12 +3,13 @@
 {#   hx-confirm="Title?"  data-confirm-body="…"  data-confirm-action="Remove"  #}
 {#   data-confirm-danger  (red confirm button)                               #}
 {# On a form, {field} in the wording is replaced by that field's value.    #}
-{# A member-role form (data-role-change) gets wording built from the change, #}
-{# and its dropdown goes back to the current role on Cancel.                 #}
+{# A member-role form (data-role-change) lists what the change gives or      #}
+{# takes (RoleGuide, role_picker.js), and goes back to its role on Cancel.   #}
 <dialog id="confirm-dialog" class="modal">
   <form method="dialog" class="modal-box max-w-md">
     <h3 class="font-bold text-lg" data-dialog-title></h3>
     <p class="py-3 text-sm text-base-content/80 whitespace-pre-line" data-dialog-body></p>
+    <ul class="gg-role-changes" data-dialog-changes hidden></ul>
     <div class="modal-action">
       <button value="cancel" class="btn btn-ghost btn-sm">Cancel</button>
       <button value="ok" class="btn btn-primary btn-sm" data-dialog-ok>Confirm</button>
@@ -22,18 +23,17 @@
     if (!dialog || dialog.dataset.wired) return;
     dialog.dataset.wired = "1";
 
-    var ROLE = {
-      owner: { label: "Owner", does: "Owners can do everything: manage owners, admins and members, and delete the workspace." },
-      admin: { label: "Admin", does: "Admins manage members, connections, AI providers and API tokens. They can't touch owners or delete the workspace." },
-      maintainer: { label: "Maintainer", does: "Maintainers decide what is enforced: they write, change and detach standards, delete projects, and manage stacks and reports." },
-      member: { label: "Member", does: "Members add projects, attach standards to them and run checks. They can't change standards or detach them." },
-      viewer: { label: "Viewer", does: "Viewers see everything and change nothing." }
-    };
-    var RANK = { owner: 5, admin: 4, maintainer: 3, member: 2, viewer: 1 };
-
     function ask(opts) {
       dialog.querySelector("[data-dialog-title]").textContent = opts.title;
       dialog.querySelector("[data-dialog-body]").textContent = opts.body || "";
+      var list = dialog.querySelector("[data-dialog-changes]");
+      list.hidden = !opts.changes;
+      list.toggleAttribute("data-losing", !!opts.losing);
+      list.replaceChildren.apply(list, (opts.changes || []).map(function (text) {
+        var item = document.createElement("li");
+        item.appendChild(document.createElement("span")).textContent = text;
+        return item;
+      }));
       var ok = dialog.querySelector("[data-dialog-ok]");
       ok.textContent = opts.action || "Confirm";
       ok.classList.toggle("btn-error", !!opts.danger);
@@ -46,21 +46,24 @@
       });
     }
 
+    // Each role can do all the one below it can, so a change only gives or only takes.
     function roleChange(form) {
-      var to = form.elements.role.value;
-      var from = form.dataset.current;
+      var to = RoleGuide.of(form.elements.role.value);
+      var from = RoleGuide.of(form.dataset.current);
       var self = form.dataset.self === "1";
-      var body = ROLE[to].does;
-      if (self && RANK[to] < RANK[from]) {
-        body += "\n\nThis is your own role: you can't undo it yourself.";
-      }
+      var losing = to.abilities.length < from.abilities.length;
+      var more = losing ? from : to, less = losing ? to : from;
+      var body = (self ? "You" : "They") + (losing ? " will no longer be able to:" : " will also be able to:");
+      if (self && losing) body = "This is your own role: you can't undo it yourself.\n\n" + body;
       return {
         title: self
-          ? "Change your role from " + ROLE[from].label + " to " + ROLE[to].label + "?"
-          : "Change " + form.dataset.memberEmail + " from " + ROLE[from].label + " to " + ROLE[to].label + "?",
+          ? "Change your role from " + from.label + " to " + to.label + "?"
+          : "Change " + form.dataset.memberEmail + " from " + from.label + " to " + to.label + "?",
         body: body,
-        action: "Make " + ROLE[to].label.toLowerCase(),
-        danger: to === "owner" || (self && RANK[to] < RANK[from])
+        changes: more.abilities.filter(function (text) { return less.abilities.indexOf(text) < 0; }),
+        losing: losing,
+        action: "Make " + to.label.toLowerCase(),
+        danger: form.elements.role.value === "owner" || (self && losing)
       };
     }
 
@@ -83,7 +86,7 @@
       };
       ask(opts).then(function (ok) {
         if (ok) evt.detail.issueRequest(true);
-        else if (isRole) elt.elements.role.value = elt.dataset.current;
+        else if (isRole) RoleGuide.show(elt.querySelector("[data-role-picker]"), elt.dataset.current);
       });
     });
   })();

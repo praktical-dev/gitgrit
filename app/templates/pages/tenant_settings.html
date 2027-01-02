@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load time_tags %}
+{% load role_tags static time_tags %}
 
 {% block title %}Workspace Settings — GitGrit{% endblock %}
 
@@ -349,13 +349,12 @@
         <h2 class="collapse-title text-xl font-semibold">API Tokens</h2>
         <div class="collapse-content space-y-4">
       <div class="card bg-base-100">
-        <div class="card-body">
+        <div class="card-body" data-role-scope>
           <h2 class="card-title">Workspace tokens</h2>
           <p class="text-sm opacity-70 -mt-1">For CI/CD and other automation.</p>
           <ul class="list-disc list-inside text-sm opacity-70 space-y-1 mb-2">
             <li>Reaches only <strong>{{ current_tenant.name }}</strong>.</li>
             <li>Not tied to a person, so it keeps working when people come and go.</li>
-            <li>Does what its role allows: a member runs checks and adds projects, a maintainer also changes standards, a viewer only reads.</li>
             <li>Only admins can create or revoke them.</li>
           </ul>
 
@@ -401,21 +400,20 @@
             </div>
           {% endif %}
 
-          <form method="post" action="{% url 'create_workspace_token' %}" class="flex gap-3 items-end">
+          <form method="post" action="{% url 'create_workspace_token' %}" class="flex flex-wrap gap-3 items-end">
             {% csrf_token %}
-            <div class="flex-1">
+            <div class="flex-1 min-w-48">
               <label class="label"><span class="label-text text-sm">Token name</span></label>
               <input type="text" name="token_name" required maxlength="100"
                      placeholder="e.g. GitHub Actions — backend" class="input input-bordered w-full">
             </div>
-            <div>
-              <label class="label" for="token-role"><span class="label-text text-sm">Role</span></label>
-              <select name="role" id="token-role" class="select select-bordered">
-                {% for value, label in token_roles %}<option value="{{ value }}" {% if value == "member" %}selected{% endif %}>{{ label }}</option>{% endfor %}
-              </select>
+            <div class="flex flex-col">
+              <span class="label"><span class="label-text text-sm">Role</span></span>
+              {% role_picker token_roles "member" "Role" %}
             </div>
             <button type="submit" class="btn btn-primary">Create token</button>
           </form>
+          <p class="text-sm text-base-content/80" data-role-summary aria-live="polite">{{ "member"|role_label }}: {{ "member"|role_summary }}</p>
         </div>
       </div>
         </div>
@@ -1107,4 +1105,5 @@
     {% if user.is_superuser %}<a href="{% url 'create_tenant' %}" class="btn btn-primary">Create Workspace</a>{% endif %}
   </div>
 {% endif %}
+{% role_comparison %}<script src="{% static 'app/role_picker.js' %}" defer></script>
 {% endblock %}

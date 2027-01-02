@@ -1,10 +1,13 @@
-{% load time_tags %}{# The member list and invite form. Every action here swaps this panel in   #}
+{% load role_tags time_tags %}{# The member list and invite form. Every action here swaps this panel in   #}
 {# place (HTMX); the plain form posts are the no-JS fallback. Confirmations #}
 {# go through the shared dialog in components/confirm_dialog.html.          #}
 <div id="members-panel" class="space-y-4">
       <div class="card bg-base-100">
         <div class="card-body">
-          <h2 class="card-title">Members</h2>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="card-title">Members</h2>
+            <button type="button" class="btn btn-ghost btn-sm" data-compare-roles>What each role can do</button>
+          </div>
           <div class="overflow-x-auto">
             <table class="table">
               <thead>
@@ -46,13 +49,7 @@
                               data-self="{% if member.user_id == user.pk %}1{% endif %}"
                               data-current="{{ member.role }}">
                           {% csrf_token %}
-                          <select name="role" aria-label="Role of {{ member.user.email }}"
-                                  class="select select-bordered select-xs">
-                            {% for value, label in member.role_choices %}
-                              <option value="{{ value }}" {% if value == member.role %}selected{% endif %}>{{ label }}</option>
-                            {% endfor %}
-                          </select>
-                          <noscript><button type="submit" class="btn btn-xs">Save</button></noscript>
+                          {% role_picker member.role_choices member.role "Role of "|add:member.user.email "select-sm" %}
                         </form>
                       {% else %}
                         <span class="badge {% if member.role == 'owner' %}badge-primary{% elif member.role == 'admin' %}badge-secondary{% else %}badge-ghost{% endif %}"
@@ -122,10 +119,8 @@
                       <form class="inline-flex gap-1" method="post" action="{% url 'approve_join_request' jr.id %}"
                             hx-post="{% url 'approve_join_request' jr.id %}" hx-target="#members-panel" hx-swap="outerHTML">
                         {% csrf_token %}
-                        <select name="role" aria-label="Role for {{ jr.user.email }}" class="select select-bordered select-xs">
-                          {% for value, label in invite_roles %}<option value="{{ value }}" {% if value == "member" %}selected{% endif %}>{{ label }}</option>{% endfor %}
-                        </select>
-                        <button type="submit" class="btn btn-primary btn-xs">Approve</button>
+                        {% role_picker invite_roles "member" "Role for "|add:jr.user.email "select-sm" %}
+                        <button type="submit" class="btn btn-primary btn-sm">Approve</button>
                       </form>
                       <form class="inline" method="post" action="{% url 'decline_join_request' jr.id %}"
                             hx-post="{% url 'decline_join_request' jr.id %}" hx-target="#members-panel" hx-swap="outerHTML"
@@ -133,7 +128,7 @@
                             data-confirm-body="We'll email them that the request was declined."
                             data-confirm-action="Decline" data-confirm-danger>
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-ghost btn-xs text-error">Decline</button>
+                        <button type="submit" class="btn btn-ghost btn-sm text-error">Decline</button>
                       </form>
                     </td>
                   </tr>
@@ -193,7 +188,8 @@
 
       {% if manages_members %}
         <div class="card bg-base-100">
-          <div class="card-body">
+          {% with role=invite_role|default:"member" %}
+          <div class="card-body" data-role-scope>
             <h2 class="card-title">Invite someone</h2>
             <form method="post" action="{% url 'invite_member' %}"
                   hx-post="{% url 'invite_member' %}"
@@ -203,14 +199,13 @@
               <input type="email" name="email" required placeholder="user@example.com"
                      value="{{ invite_email|default:'' }}"
                      class="input input-bordered flex-1">
-              <select name="role" class="select select-bordered">
-                {% for value, label in invite_roles %}<option value="{{ value }}" {% if value == invite_role|default:"member" %}selected{% endif %}>{{ label }}</option>{% endfor %}
-              </select>
+              {% role_picker invite_roles role "Role" %}
               <button type="submit" class="btn btn-primary">Send invitation</button>
             </form>
-            <p class="text-xs text-base-content/60">A viewer only looks. A member adds projects and runs checks. A maintainer also changes standards. An admin also manages settings and people.</p>
+            <p class="text-sm text-base-content/80" data-role-summary aria-live="polite">{{ role|role_label }}: {{ role|role_summary }}</p>
             <p class="text-xs text-base-content/60">We email them a link. New to GitGrit? The invitation lets them in, no access request needed.</p>
           </div>
+          {% endwith %}
         </div>
       {% endif %}
 </div>

@@ -8,6 +8,7 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 - Roles: two new ones, **Maintainer** and **Viewer**. Maintainers decide what is enforced: they write, change and detach standards, remove projects, and manage stacks and reports. Members add projects, attach standards and run checks. Viewers only look. Everyone who was a member is now a maintainer, so nobody loses anything; new invitations start as Member
+- Picking a role shows what each one can do, changing one lists what the person gains or loses, and "What each role can do" compares them all
 - Workspace API tokens have a role: viewer, member or maintainer. Existing tokens are maintainers, new ones start as Member
 - Pages show only what your role can do, and the API refuses the same things
 
