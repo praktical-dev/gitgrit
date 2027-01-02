@@ -35,6 +35,19 @@ LANGUAGE_CHOICES = [
 ]
 
 
+def kept_filters(request) -> dict:
+    """The filters as chosen, for a form that comes back with an error."""
+    if request.method != "POST":
+        return {}
+    filters = posted_filters(request.POST)
+    return {
+        "selected_events": filters.event.events,
+        "ref_pattern": filters.branch.pattern,
+        "selected_languages": filters.language.languages,
+        "selected_technologies": filters.technology.technologies,
+    }
+
+
 def posted_filters(posted) -> StandardFilters:
     """The filters chosen on the standard's form."""
     return StandardFilters.of(
@@ -102,6 +115,7 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
         context["selected_technologies"] = []
         context["selected_label_ids"] = []
         context["ref_pattern"] = ""
+        context.update(kept_filters(self.request))
         context["references"] = self.request.POST.get("references", "")
         context["is_edit"] = False
         return context
@@ -218,6 +232,7 @@ class EditStandardView(LoginRequiredMixin, UpdateView):
             self.object.labels.values_list("pk", flat=True)
         )
         context["ref_pattern"] = criteria.get("ref", "")
+        context.update(kept_filters(self.request))
         context["references"] = self.request.POST.get("references", "\n".join(self.object.references))
         context["is_edit"] = True
         return context

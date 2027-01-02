@@ -24,6 +24,7 @@ class CommitResultGroupingTests(SimpleTestCase):
                 run("No secrets", "failed", 90, importance="required"),
                 run("Changelog", "failed", 10),
                 run("Docs", "running"),
+                run("CronJobs", "skipped", 0, importance="required"),
             ]
         )
 
@@ -34,6 +35,7 @@ class CommitResultGroupingTests(SimpleTestCase):
             # Required, then Major (lowest score first), then Minor.
             ("failed", ["No secrets", "Changelog", "Linter", "Typos"]),
             ("passed", ["Pinned", "Readme"]),
+            ("skipped", ["CronJobs"]),
         ]
 
     def test_empty_groups_are_left_out(self):

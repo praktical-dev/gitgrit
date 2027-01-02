@@ -251,3 +251,32 @@ class TestMarketplace(ManageAPITestCase):
         assert self.get(f"{self.ws}/marketplace/packs/nope/").status_code == 404
         assert self.send("post", f"{self.ws}/marketplace/standards/nope/install/").status_code == 404
         assert self.send("post", f"{self.ws}/marketplace/standards/license-file/update/").status_code == 404
+
+
+class TestStandardTechnologies(ManageAPITestCase):
+    CODE = "def evaluate(project):\n    return {'passed': True, 'score': 100, 'message': 'ok', 'details': {}}\n"
+
+    def create(self, **more):
+        return self.send("post", f"{self.ws}/standards/", {"name": "Limits set", "code": self.CODE, **more})
+
+    def test_are_set_read_and_changed(self):
+        made = self.create(events=["push"], technologies=["Kubernetes"])
+        assert made.status_code == 201, made.content
+        standard = Standard.objects.get(name="Limits set")
+        assert standard.filters.technology.technologies == ("Kubernetes",)
+
+        listed = {s["name"]: s["technologies"] for s in self.get(f"{self.ws}/standards/").json()}
+        assert listed == {"Limits set": ["Kubernetes"], "README Exists": []}
+
+        self.send("patch", f"{self.ws}/standards/{standard.pk}/", {"technologies": ["Docker"]})
+        standard.refresh_from_db()
+        assert standard.filters.technology.technologies == ("Docker",)
+        assert standard.filters.event.events == ("push",)
+
+    def test_an_unknown_one_is_refused(self):
+        assert self.create(technologies=["Kubernets"]).status_code == 400
+
+    def test_code_that_breaks_a_rule_is_refused_with_the_reason(self):
+        r = self.create(code="def evaluate(project, database):\n    return {}\n")
+        assert r.status_code == 400
+        assert "asks for “database”" in r.content.decode()
