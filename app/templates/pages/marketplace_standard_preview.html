@@ -7,7 +7,7 @@
 <div class="mb-6">
   <a href="{% url 'marketplace_browse' %}" class="text-sm opacity-70 hover:opacity-100">&larr; Marketplace</a>
   <div class="flex justify-between items-center mt-1">
-    <h1 class="gg-standard-name text-3xl font-bold">{% standard_picture mp_standard.suggested_labels "large" %}{{ mp_standard.name }}</h1>
+    <h1 class="text-3xl font-bold">{{ mp_standard.name }}</h1>
     <div>
       {% if installed_standard %}
         {% if update_available %}
@@ -33,24 +33,7 @@
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
   <div class="lg:col-span-2 space-y-6">
-    <div class="card bg-base-100 shadow-xl">
-      <div class="card-body">
-        <h2 class="card-title">Why it matters</h2>
-        <p>{{ mp_standard.description }}</p>
-        {% if mp_standard.remediation %}
-          <h2 class="card-title mt-4">How to fix it</h2>
-          <p>{{ mp_standard.remediation }}</p>
-        {% endif %}
-        {% if mp_standard.references %}
-          <h3 class="font-semibold mt-4">Read more</h3>
-          <ul class="text-sm space-y-1">
-            {% for url in mp_standard.references %}
-              <li><a href="{{ url }}" class="link break-all" target="_blank" rel="noopener noreferrer">{{ url }}</a></li>
-            {% endfor %}
-          </ul>
-        {% endif %}
-      </div>
-    </div>
+    {% include "partials/standard_guidance.html" with standard=mp_standard %}
 
     <div class="card bg-base-100 shadow-xl">
       <div class="card-body">
@@ -99,7 +82,7 @@
               <span class="opacity-70">Labels</span>
               <div class="flex flex-wrap gap-1 mt-1">
                 {% for label in mp_standard.suggested_labels %}
-                  <a href="{% url 'marketplace_label' label %}" class="badge badge-outline badge-sm link-hover">{{ label }}</a>
+                  {% label_chip label %}
                 {% endfor %}
               </div>
             </div>

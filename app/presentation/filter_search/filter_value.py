@@ -6,10 +6,12 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class FilterValue:
     """One value a filter field can take: ``value`` is what the query says
-    (lower case, as rows say it), ``label`` how menus and suggestions show it."""
+    (lower case, as rows say it), ``label`` how menus and suggestions show it.
+    ``picture``: a static file menus show beside it."""
 
     value: str
     label: str
+    picture: str = ""
 
     def as_dict(self) -> dict:
         return {"value": self.value, "label": self.label}

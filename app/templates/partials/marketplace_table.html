@@ -61,15 +61,10 @@
                   data-group-status="{{ row.status }}">
                 <td class="gg-smart-select"><input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ mp.pk }}" aria-label="Select {{ mp.name }}"></td>
                 <td class="max-w-xs">
-                  <div class="gg-standard-name">
-                    {% standard_picture mp.suggested_labels %}
-                    <div class="min-w-0">
-                      <a href="{% url 'marketplace_standard_preview' mp.slug %}" class="link link-hover font-medium">{{ mp.name }}</a>
-                      {% if mp.description %}
-                        <p class="text-xs opacity-60 truncate">{{ mp.description }}</p>
-                      {% endif %}
-                    </div>
-                  </div>
+                  <a href="{% url 'marketplace_standard_preview' mp.slug %}" class="link link-hover font-medium">{{ mp.name }}</a>
+                  {% if mp.description %}
+                    <p class="text-xs opacity-60 truncate">{{ mp.description }}</p>
+                  {% endif %}
                 </td>
                 <td class="text-sm whitespace-nowrap">
                   <button type="button" class="inline-flex items-center gap-1 link link-hover" title="Recommended importance. Filter by it"
@@ -79,8 +74,7 @@
                 <td>
                   <div class="flex flex-wrap gap-1">
                     {% for label in mp.suggested_labels %}
-                      <button type="button" class="badge badge-outline badge-sm cursor-pointer" title="Filter by this label"
-                              data-filter-toggle="label" data-filter-value="{{ label|lower }}">{{ label }}</button>
+                      {% label_chip label filters=True %}
                     {% endfor %}
                   </div>
                 </td>

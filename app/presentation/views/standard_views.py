@@ -12,6 +12,7 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from app.presentation.bulk_edit_answer import BulkEditAnswer
 from app.application.standard_bulk_edit import StandardBulkEdit
 from app.application.standard_service import StandardService, create_standard_version
+from app.domain import standard_references
 from app.domain.models import (
     DraftCannotBeEnabled,
     Standard,
@@ -58,7 +59,7 @@ class StandardListView(LoginRequiredMixin, ListView):
 class CreateStandardView(LoginRequiredMixin, CreateView):
     template_name = "pages/standard_form.html"
     model = Standard
-    fields = ["name", "description", "code", "enabled", "draft"]
+    fields = ["name", "description", "remediation", "code", "enabled", "draft"]
 
     def dispatch(self, request, *args, **kwargs):
         if not request.tenant:
@@ -75,6 +76,7 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
         context["selected_languages"] = []
         context["selected_label_ids"] = []
         context["ref_pattern"] = ""
+        context["references"] = self.request.POST.get("references", "")
         context["is_edit"] = False
         return context
 
@@ -83,6 +85,11 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
             validate_standard_code(form.cleaned_data.get("code", ""))
         except ValueError as e:
             form.add_error("code", str(e))
+            return self.form_invalid(form)
+        try:
+            form.instance.references = standard_references.parse(self.request.POST.get("references", ""))
+        except standard_references.InvalidReference as e:
+            form.add_error(None, str(e))
             return self.form_invalid(form)
         form.instance.tenant = self.request.tenant
         events = self.request.POST.getlist("events")
@@ -162,7 +169,7 @@ class StandardDetailView(LoginRequiredMixin, DetailView):
 class EditStandardView(LoginRequiredMixin, UpdateView):
     template_name = "pages/standard_form.html"
     model = Standard
-    fields = ["name", "description", "code", "enabled", "draft"]
+    fields = ["name", "description", "remediation", "code", "enabled", "draft"]
 
     def get_queryset(self):
         tenant = self.request.tenant
@@ -182,6 +189,7 @@ class EditStandardView(LoginRequiredMixin, UpdateView):
             self.object.labels.values_list("pk", flat=True)
         )
         context["ref_pattern"] = criteria.get("ref", "")
+        context["references"] = self.request.POST.get("references", "\n".join(self.object.references))
         context["is_edit"] = True
         return context
 
@@ -190,6 +198,11 @@ class EditStandardView(LoginRequiredMixin, UpdateView):
             validate_standard_code(form.cleaned_data.get("code", ""))
         except ValueError as e:
             form.add_error("code", str(e))
+            return self.form_invalid(form)
+        try:
+            form.instance.references = standard_references.parse(self.request.POST.get("references", ""))
+        except standard_references.InvalidReference as e:
+            form.add_error(None, str(e))
             return self.form_invalid(form)
         events = self.request.POST.getlist("events")
         languages = self.request.POST.getlist("languages")
@@ -263,6 +276,8 @@ def revert_standard_version(request, pk):
     standard = version.standard
     standard.code = version.code
     standard.description = version.description
+    standard.remediation = version.remediation
+    standard.references = version.references
     standard.criteria = version.criteria
     standard.test_cases = version.test_cases
     standard.save()

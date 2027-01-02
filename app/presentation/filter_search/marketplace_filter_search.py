@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.application.marketplace_library import label_catalogue
 from app.domain import importance
 from app.presentation.filter_search.filter_field import FilterField
 from app.presentation.filter_search.filter_search import FilterSearch
@@ -36,7 +37,10 @@ class MarketplaceFilterSearch:
                 ),
                 FilterField(
                     key="label", label="Label",
-                    values=cls._names({str(lbl) for r in rows for lbl in r.standard.suggested_labels or ()}),
+                    values=tuple(
+                        FilterValue(name.lower(), name, label_catalogue().picture_path(name))
+                        for name in sorted({str(lbl) for r in rows for lbl in r.standard.suggested_labels or ()}, key=str.lower)
+                    ),
                     has_menu=True, searched_by_words=True,
                 ),
                 FilterField(

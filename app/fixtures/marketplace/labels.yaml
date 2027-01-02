@@ -1,10 +1,8 @@
-# The labels of the library's standards. One with a picture is a tile on the
-# Marketplace's front page, in this order, and its picture stands beside the
-# standards that carry it, in every workspace: to give a label a picture, save
-# it in app/static/app/images/labels and name it here.
-#
-# A standard shows one picture: that of its label furthest down this list. So
-# keep the broad ones first, and the specific ones last.
+# The labels of the library's standards, in the order the Marketplace shows
+# them. One with a picture is a tile on its front page, and wears the picture
+# wherever the label is shown, in every workspace: to give a label a picture,
+# save it in app/static/app/images/labels and name it here. Workspaces choose
+# from these pictures for labels of their own.
 - {name: security, title: Security, picture: security.webp, description: "Secrets, sign-in, encryption and safe code."}
 - {name: compliance, title: Compliance, picture: compliance.webp, description: "Evidence for auditors, licences, approvals and personal data."}
 - {name: quality, title: Quality, picture: quality.webp, description: "Tests that run, linters, types and code that stays easy to change."}

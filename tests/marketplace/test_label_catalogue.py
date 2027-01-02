@@ -1,7 +1,10 @@
-"""Which picture stands for a standard."""
+"""Which picture a label wears."""
 from django.test import SimpleTestCase
 
 from app.application.marketplace_library import LabelCatalogue, LibraryLabel
+
+SECURITY = "app/images/labels/security.webp"
+DOCKER = "app/images/labels/docker.webp"
 
 
 class LabelCatalogueTests(SimpleTestCase):
@@ -12,18 +15,18 @@ class LabelCatalogueTests(SimpleTestCase):
             LibraryLabel("cost", "Cost"),
         ])
 
-    def picture(self, *names):
-        label = self.catalogue.picture_for(names)
-        return label and label.picture
+    def test_a_label_wears_its_own_picture_however_it_is_written(self):
+        self.assertEqual(self.catalogue.picture_path("docker"), DOCKER)
+        self.assertEqual(self.catalogue.picture_path("Docker"), DOCKER)
 
-    def test_the_most_specific_label_gives_the_picture(self):
-        self.assertEqual(self.picture("security", "docker"), "docker.webp")
-        self.assertEqual(self.picture("docker", "security"), "docker.webp")
+    def test_the_picture_a_workspace_chose_comes_first(self):
+        self.assertEqual(self.catalogue.picture_path("platform", "security"), SECURITY)
+        self.assertEqual(self.catalogue.picture_path("docker", "security"), SECURITY)
 
-    def test_labels_without_a_picture_are_passed_over(self):
-        self.assertEqual(self.picture("cost", "security", "our-own"), "security.webp")
-        self.assertIsNone(self.picture("cost", "our-own"))
-        self.assertIsNone(self.picture())
+    def test_without_a_picture_it_is_just_a_name(self):
+        for name in ("cost", "platform"):
+            self.assertEqual(self.catalogue.picture_path(name), "")
 
-    def test_a_workspace_may_write_the_name_its_own_way(self):
-        self.assertEqual(self.picture("Docker"), "docker.webp")
+    def test_a_choice_the_library_no_longer_has_falls_back(self):
+        self.assertEqual(self.catalogue.picture_path("docker", "gone"), DOCKER)
+        self.assertEqual(self.catalogue.picture_path("docker", "cost"), DOCKER)

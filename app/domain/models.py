@@ -1535,6 +1535,9 @@ class StandardLabel(models.Model):
         related_name="standard_labels",
     )
     name = models.CharField(max_length=100)
+    # The library label whose picture it wears; blank wears its own, if the
+    # library has a label of this name (LabelCatalogue.picture_path).
+    picture = models.CharField(max_length=100, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1574,6 +1577,9 @@ class Standard(models.Model):
     )
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, default="")
+    # How to fix a failure, and where to read more (standard_references.parse).
+    remediation = models.TextField(blank=True, default="")
+    references = models.JSONField(default=list, blank=True)
     code = models.TextField(
         default='def evaluate(project):\n    return {"passed": True, "score": 100, "message": "OK", "details": {}}\n'
     )
@@ -1635,6 +1641,8 @@ class StandardVersion(models.Model):
     version = models.IntegerField()
     code = models.TextField()
     description = models.TextField(blank=True, default="")
+    remediation = models.TextField(blank=True, default="")
+    references = models.JSONField(default=list, blank=True)
     criteria = models.JSONField(default=dict, blank=True)
     test_cases = models.JSONField(default=list, blank=True)
     labels_snapshot = models.JSONField(default=list, blank=True)

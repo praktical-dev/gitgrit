@@ -47,19 +47,6 @@ class MarketplaceExploreView(LoginRequiredMixin, ListView):
         return ctx
 
 
-class MarketplaceLabelView(MarketplaceExploreView):
-    """The standards with one label, in the same table under its picture."""
-
-    def get_queryset(self):
-        self.label = label_catalogue().get(self.kwargs["name"])
-        if self.label is None:
-            raise Http404
-        return super().get_queryset().filter(suggested_labels__contains=[self.label.name])
-
-    def get_context_data(self, **kwargs):
-        return super().get_context_data(label=self.label, **kwargs)
-
-
 class MarketplaceStandardPreviewView(LoginRequiredMixin, DetailView):
     template_name = "pages/marketplace_standard_preview.html"
     model = MarketplaceStandard

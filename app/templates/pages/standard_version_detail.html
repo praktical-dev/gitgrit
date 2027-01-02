@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load label_tags static %}
 
 {% block title %}{{ standard.name }} v{{ version.version }} — GitGrit{% endblock %}
 
@@ -23,7 +23,9 @@
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-  <div class="lg:col-span-2">
+  <div class="lg:col-span-2 space-y-6">
+    {% include "partials/standard_guidance.html" with standard=version %}
+
     <div class="card bg-base-100 shadow-xl">
       <div class="card-body">
         <h2 class="card-title">Code</h2>
@@ -49,18 +51,12 @@
             <span class="opacity-70">Date</span>
             <p>{{ version.created_at|timesince }} ago</p>
           </div>
-          {% if version.description %}
-            <div>
-              <span class="opacity-70">Description</span>
-              <p>{{ version.description }}</p>
-            </div>
-          {% endif %}
           {% if version.labels_snapshot %}
             <div>
               <span class="opacity-70">Labels</span>
               <div class="flex flex-wrap gap-1 mt-1">
                 {% for label in version.labels_snapshot %}
-                  <span class="badge badge-outline badge-sm">{{ label }}</span>
+                  {% label_chip label %}
                 {% endfor %}
               </div>
             </div>

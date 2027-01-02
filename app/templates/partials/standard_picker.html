@@ -112,18 +112,13 @@
                      onchange="updateStandardPickerSelection(this.closest('.standard-picker'))">
             </td>
             <td>
-              <div class="gg-standard-name">
-                {% standard_picture standard.labels.all %}
-                <div>
-                  <a href="{% url 'standard_detail' standard.pk %}" target="_blank" rel="noopener"
-                     class="link link-hover font-medium" data-standard-name>{{ standard.name }}</a>
-                  {% if standard.draft %}
-                    <span class="badge badge-warning badge-sm align-middle">Draft</span>
-                  {% elif not standard.enabled %}
-                    <span class="badge badge-error badge-sm align-middle">Disabled</span>
-                  {% endif %}
-                </div>
-              </div>
+              <a href="{% url 'standard_detail' standard.pk %}" target="_blank" rel="noopener"
+                 class="link link-hover font-medium" data-standard-name>{{ standard.name }}</a>
+              {% if standard.draft %}
+                <span class="badge badge-warning badge-sm align-middle">Draft</span>
+              {% elif not standard.enabled %}
+                <span class="badge badge-error badge-sm align-middle">Disabled</span>
+              {% endif %}
             </td>
             <td>
               <input type="checkbox" name="standards" value="{{ standard.pk }}"
@@ -192,9 +187,7 @@
             <td>
               <div class="flex flex-wrap gap-1">
                 {% for label in standard.labels.all %}
-                  <button type="button" class="badge badge-outline badge-sm cursor-pointer"
-                          title="Filter by this label"
-                          data-filter-toggle="label" data-filter-value="{{ label.name|lower }}">{{ label.name }}</button>
+                  {% label_chip label filters=True %}
                 {% empty %}
                   <span class="text-sm opacity-40">—</span>
                 {% endfor %}

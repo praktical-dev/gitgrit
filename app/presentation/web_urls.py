@@ -125,11 +125,11 @@ from app.presentation.views.profile_views import (
     time_zone_question,
     update_time_zone,
 )
+from app.presentation.views.label_views import choose_label_picture, label_pictures
 from app.presentation.views.marketplace_views import (
     bulk_install_marketplace,
     MarketplaceBrowseView,
     MarketplaceExploreView,
-    MarketplaceLabelView,
     MarketplaceStandardPreviewView,
     install_marketplace_standard,
     update_marketplace_standard,
@@ -418,6 +418,8 @@ urlpatterns = [
     # Standards
     path("standards/", StandardListView.as_view(), name="standard_list"),
     path("standards/bulk/", bulk_edit_standards, name="bulk_edit_standards"),
+    path("standards/labels/", label_pictures, name="label_pictures"),
+    path("standards/labels/<uuid:pk>/picture/", choose_label_picture, name="choose_label_picture"),
     path("standards/new/", CreateStandardView.as_view(), name="create_standard"),
     path("standards/<uuid:pk>/", StandardDetailView.as_view(), name="standard_detail"),
     path("standards/<uuid:pk>/edit/", EditStandardView.as_view(), name="edit_standard"),
@@ -460,7 +462,6 @@ urlpatterns = [
     # Marketplace
     path("marketplace/", MarketplaceBrowseView.as_view(), name="marketplace_browse"),
     path("marketplace/explore/", MarketplaceExploreView.as_view(), name="marketplace_explore"),
-    path("marketplace/labels/<str:name>/", MarketplaceLabelView.as_view(), name="marketplace_label"),
     path("marketplace/bulk/", bulk_install_marketplace, name="bulk_install_marketplace"),
     path(
         "marketplace/standards/<slug:slug>/",

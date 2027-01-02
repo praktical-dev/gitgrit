@@ -1,0 +1,24 @@
+{% load text_tags %}{% comment %}What a team needs to adopt ``standard`` (a workspace's or the
+Marketplace's): why it matters, how to fix it, where to read more.{% endcomment %}
+{% if standard.description or standard.remediation or standard.references %}
+  <div class="card bg-base-100 shadow-xl">
+    <div class="card-body">
+      {% if standard.description %}
+        <h2 class="card-title">Why it matters</h2>
+        <p class="mb-4 whitespace-pre-line">{{ standard.description|inline_code }}</p>
+      {% endif %}
+      {% if standard.remediation %}
+        <h2 class="card-title">How to fix it</h2>
+        <p class="mb-4 whitespace-pre-line">{{ standard.remediation|inline_code }}</p>
+      {% endif %}
+      {% if standard.references %}
+        <h3 class="font-semibold">Read more</h3>
+        <ul class="text-sm space-y-1">
+          {% for url in standard.references %}
+            <li><a href="{{ url }}" class="link break-all" target="_blank" rel="noopener noreferrer">{{ url }}</a></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}

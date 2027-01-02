@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load label_tags static %}
 
 {% block title %}{% if is_edit %}Edit {{ form.instance.name }}{% else %}New Standard{% endif %} — GitGrit{% endblock %}
 
@@ -27,11 +27,32 @@
 
       <div class="form-control">
         <label class="label" for="id_description">
-          <span class="label-text">Description</span>
+          <span class="label-text">Why it matters</span>
         </label>
         <textarea name="description" id="id_description" rows="2"
                   class="textarea textarea-bordered w-full"
-                  placeholder="What does this standard check?">{{ form.instance.description|default:'' }}</textarea>
+                  placeholder="What does this standard check, and what goes wrong without it?">{{ form.instance.description|default:'' }}</textarea>
+      </div>
+
+      <div class="form-control">
+        <label class="label" for="id_remediation">
+          <span class="label-text">How to fix it</span>
+        </label>
+        <textarea name="remediation" id="id_remediation" rows="2"
+                  class="textarea textarea-bordered w-full"
+                  placeholder="What should someone do when it fails?">{{ form.instance.remediation|default:'' }}</textarea>
+      </div>
+
+      <div class="form-control">
+        <label class="label" for="id_references">
+          <span class="label-text">Read more</span>
+        </label>
+        <textarea name="references" id="id_references" rows="2"
+                  class="textarea textarea-bordered w-full"
+                  placeholder="Web addresses, one per line">{{ references }}</textarea>
+        {% if form.non_field_errors %}
+          <p class="mt-1 text-sm text-error">{{ form.non_field_errors.0 }}</p>
+        {% endif %}
       </div>
 
       <div class="form-control">
@@ -45,7 +66,7 @@
                 <input type="checkbox" name="labels" value="{{ label.pk }}"
                        class="checkbox checkbox-xs"
                        {% if label.pk in selected_label_ids %}checked{% endif %}>
-                <span class="badge badge-outline badge-sm">{{ label.name }}</span>
+                {% label_chip label %}
               </label>
             {% endfor %}
           </div>

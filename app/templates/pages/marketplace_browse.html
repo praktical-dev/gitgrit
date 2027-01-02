@@ -15,7 +15,7 @@
 {% if tiles %}
   <nav class="gg-market-grid" aria-label="Standards by label">
     {% for label, count in tiles %}
-      <a href="{% url 'marketplace_label' label.name %}" class="gg-market-tile" title="{{ label.description }}">
+      <a href="{% url 'marketplace_explore' %}?q=label:{{ label.name }}" class="gg-market-tile" title="{{ label.description }}">
         <img src="{% static label.picture_path %}" alt="" width="768" height="515">
         <span class="gg-market-tile-name">{{ label.title }} <span class="gg-market-tile-count">{{ count }}<span class="sr-only"> standard{{ count|pluralize }}</span></span></span>
       </a>

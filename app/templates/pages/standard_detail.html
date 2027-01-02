@@ -7,7 +7,7 @@
 <div class="flex justify-between items-center mb-6">
   <div>
     <a href="{% url 'standard_list' %}" class="text-sm opacity-70 hover:opacity-100">&larr; Standards</a>
-    <h1 class="gg-standard-name text-3xl font-bold">{% standard_picture standard.labels.all "large" %}{{ standard.name }}</h1>
+    <h1 class="text-3xl font-bold">{{ standard.name }}</h1>
   </div>
   <div class="flex gap-2">
     <a href="{% url 'edit_standard' standard.pk %}" class="btn btn-ghost btn-sm">Edit</a>
@@ -23,6 +23,8 @@
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
   <div class="lg:col-span-2 space-y-6">
+    {% include "partials/standard_guidance.html" %}
+
     <div class="card bg-base-100 shadow-xl">
       <div class="card-body">
         <h2 class="card-title">Code</h2>
@@ -80,18 +82,12 @@
       <div class="card-body">
         <h2 class="card-title text-base">Details</h2>
         <div class="space-y-3 text-sm">
-          {% if standard.description %}
-            <div>
-              <span class="opacity-70">Description</span>
-              <p>{{ standard.description }}</p>
-            </div>
-          {% endif %}
           {% if standard.labels.all %}
             <div>
               <span class="opacity-70">Labels</span>
               <div class="flex flex-wrap gap-1 mt-1">
                 {% for label in standard.labels.all %}
-                  <span class="badge badge-outline badge-sm">{{ label.name }}</span>
+                  {% label_chip label %}
                 {% endfor %}
               </div>
             </div>

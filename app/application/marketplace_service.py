@@ -88,6 +88,8 @@ def update_standard(tenant: Tenant, user: User | None, slug: str) -> tuple[Stand
         raise NotFoundError(f"{mp.name!r} isn't installed in this workspace.")
     standard.code = mp.code
     standard.description = mp.description
+    standard.remediation = mp.remediation
+    standard.references = mp.references
     standard.criteria = mp.criteria
     standard.test_cases = mp.test_cases
     standard.source_version = mp.version
@@ -107,6 +109,8 @@ def _install(tenant: Tenant, user: User | None, mp: MarketplaceStandard) -> tupl
         tenant=tenant,
         name=mp.name,
         description=mp.description,
+        remediation=mp.remediation,
+        references=mp.references,
         code=mp.code,
         criteria=mp.criteria,
         test_cases=mp.test_cases,

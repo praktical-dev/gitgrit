@@ -89,21 +89,6 @@
   outline-offset: 2px;
 }
 
-/* One label's page: its picture beside its name. */
-.gg-market-label {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.gg-market-label img {
-  flex: none;
-  width: 11rem;
-  height: auto;
-  border-radius: var(--gg-radius);
-}
-
 @media (max-width: 64rem) {
   .gg-market-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -117,10 +102,6 @@
 
   .gg-market-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .gg-market-label img {
-    width: 7rem;
   }
 }
 

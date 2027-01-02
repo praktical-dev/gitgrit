@@ -1,0 +1,12 @@
+{% load label_tags static %}{% comment %}One label of the Labels dialog: what it looks like, and the pictures it could wear.{% endcomment %}
+<details class="gg-label-choice" name="label-picture">
+  <summary>{% label_chip label %}<span class="text-sm opacity-70">Change picture</span></summary>
+  <div class="gg-label-choices" hx-target="closest details" hx-swap="outerHTML">
+    {% for option in pictures %}
+      <button type="button" hx-post="{% url 'choose_label_picture' label.pk %}" name="picture" value="{{ option.name }}" aria-pressed="{% if label.picture == option.name %}true{% else %}false{% endif %}">
+        <img src="{% static option.picture_path %}" alt="" width="768" height="515" loading="lazy">{{ option.title }}
+      </button>
+    {% endfor %}
+    {% if label.picture %}<button type="button" hx-post="{% url 'choose_label_picture' label.pk %}" name="picture" value="">Remove picture</button>{% endif %}
+  </div>
+</details>

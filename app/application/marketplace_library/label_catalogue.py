@@ -11,7 +11,7 @@ from app.application.marketplace_library.library_root import LIBRARY_ROOT
 
 
 class LabelCatalogue:
-    """The labels of ``labels.yaml``, in its order: broad ones first."""
+    """The labels of ``labels.yaml``, in its order."""
 
     def __init__(self, labels: Iterable[LibraryLabel]) -> None:
         self.labels = tuple(labels)
@@ -29,11 +29,13 @@ class LabelCatalogue:
     def pictured(self) -> tuple[LibraryLabel, ...]:
         return tuple(label for label in self.labels if label.picture)
 
-    def picture_for(self, names: Iterable[str]) -> LibraryLabel | None:
-        """Of a standard's labels, the one whose picture stands for it: the
-        most specific, so a Docker standard about security shows Docker."""
-        known = [label for label in map(self.get, names) if label and label.picture]
-        return max(known, key=lambda label: self._positions[label.name], default=None)
+    def picture_path(self, name: str, chosen: str = "") -> str:
+        """The picture of the label ``name``, as a static file: the one its
+        workspace chose (the name of a pictured label), or else its own here.
+        Blank without either."""
+        own, borrowed = self.get(name), self.get(chosen)
+        label = borrowed if borrowed and borrowed.picture else own
+        return label.picture_path if label else ""
 
 
 @cache
