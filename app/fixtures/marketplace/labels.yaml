@@ -2,7 +2,8 @@
 # them. One with a picture is a tile on its front page, and wears the picture
 # wherever the label is shown, in every workspace: to give a label a picture,
 # save it in app/static/app/images/labels and name it here. Workspaces choose
-# from these pictures for labels of their own.
+# from these pictures for labels of their own. They are one set: soft 3D icons
+# in grey steel with a cyan glow, 320 by 320, on a see-through background.
 - {name: security, title: Security, picture: security.webp, description: "Secrets, sign-in, encryption and safe code."}
 - {name: compliance, title: Compliance, picture: compliance.webp, description: "Evidence for auditors, licences, approvals and personal data."}
 - {name: quality, title: Quality, picture: quality.webp, description: "Tests that run, linters, types and code that stays easy to change."}

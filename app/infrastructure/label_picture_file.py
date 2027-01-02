@@ -14,7 +14,7 @@ class LabelPictureFile:
     kept whole, on a backdrop it can be seen on."""
 
     SIZE = (384, 256)
-    # Labels trim a little off the sides.
+    # A logo keeps some air around it.
     LOGO_BOX = (308, 224)
     LIGHT, DARK = (244, 246, 250), (17, 21, 33)
     CONTENT_TYPE = "image/webp"

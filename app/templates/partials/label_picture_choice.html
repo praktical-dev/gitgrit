@@ -25,7 +25,7 @@ the library's, and the workspace's own (``uploaded``). ``error`` is about an upl
     {% endfor %}
     {% for option in pictures %}
       <button type="button" hx-post="{{ choose_url }}" name="picture" value="{{ option.name }}" aria-pressed="{% if label.picture == option.name %}true{% else %}false{% endif %}">
-        <img src="{% static option.picture_path %}" alt="" width="768" height="515" loading="lazy">{{ option.title }}
+        <img src="{% static option.picture_path %}" alt="" width="320" height="320" loading="lazy">{{ option.title }}
       </button>
     {% endfor %}
     {% if label.picture or label.uploaded_picture_id %}<button type="button" hx-post="{{ choose_url }}" name="picture" value="">Use none</button>{% endif %}
