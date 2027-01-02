@@ -16,7 +16,19 @@ criteria:
   languages:
     - Python
 code: |
-  def evaluate(project):
+  def _text_lines(content):
+      """The first and last lines (from 1) of ``content`` that hold text."""
+      numbered = [n for n, line in enumerate(content.replace("\r\n", "\n").split("\n"), 1) if line.strip()]
+      return numbered[0], min(numbered[-1], numbered[0] + 199)
+
+
+  def _line_where(content, test):
+      """The number (from 1) of the first line ``test`` accepts, or None."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      return next((n for n, line in enumerate(lines, 1) if test(line)), None)
+
+
+  def evaluate(project, evidence):
       files = project.list_files()
       sources = []
 
@@ -24,16 +36,25 @@ code: |
           content = project.get_file_content(".python-version")
           if content and content.strip():
               sources.append(f".python-version ({content.strip()})")
+              evidence.quote(".python-version", *_text_lines(content), claim=f".python-version pins Python {content.strip()}", supports="pass")
 
       if "pyproject.toml" in files:
           content = project.get_file_content("pyproject.toml")
           if content and "requires-python" in content:
               sources.append("pyproject.toml (requires-python)")
+              line = _line_where(content, lambda text: "requires-python" in text)
+              evidence.quote("pyproject.toml", line, claim="pyproject.toml has a requires-python line", supports="pass")
 
       if "runtime.txt" in files:
           content = project.get_file_content("runtime.txt")
           if content and "python" in content.lower():
               sources.append(f"runtime.txt ({content.strip()})")
+              line = _line_where(content, lambda text: "python" in text.lower())
+              claim = "runtime.txt names the Python runtime"
+              if line:
+                  evidence.quote("runtime.txt", line, claim=claim, supports="pass")
+              else:
+                  evidence.present("runtime.txt", claim=claim, supports="pass")
 
       if sources:
           return {
@@ -43,6 +64,15 @@ code: |
               "details": {"sources": sources},
           }
 
+      for path, what in (
+          (".python-version", "gives no Python version"),
+          ("pyproject.toml", "does not set requires-python"),
+          ("runtime.txt", "names no Python runtime"),
+      ):
+          if path in files:
+              evidence.present(path, claim=f"{path} {what}", supports="fail")
+          else:
+              evidence.absent(path, claim=f"No {path} is committed", supports="fail")
       return {
           "passed": False,
           "score": 0,

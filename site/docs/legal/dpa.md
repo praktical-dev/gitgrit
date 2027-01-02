@@ -5,7 +5,7 @@ description: The GDPR Article 28 terms under which GitGrit processes personal da
 
 # Data Processing Agreement
 
-*Effective 2026-11-26.*
+*Effective 2027-01-01.*
 
 This Data Processing Agreement ("DPA") forms part of the [Terms of Service](terms.md) between you, the customer ("Customer"), and Kfir Zvi, self-employed, NIF Z5107624L, Calle Arquitectos Alamo y Ceballos 1, 26006 Logroño, La Rioja, Spain ("GitGrit"). It applies whenever GitGrit processes personal data on the Customer's behalf through the hosted service at [app.gitgrit.dev](https://app.gitgrit.dev) (the "Service"), and satisfies Article 28(3) of Regulation (EU) 2016/679 ("GDPR") and the UK GDPR. It does not apply to self-hosted GitGrit, where GitGrit processes nothing.
 
@@ -17,7 +17,7 @@ The Customer is the controller and GitGrit is the processor of the personal data
 | --- | --- |
 | Subject matter | Evaluating the Customer's connected repositories and uploaded artifacts against the standards the Customer enables, and showing the results. |
 | Duration | For as long as the Customer uses the Service, plus the deletion period in section 9. |
-| Nature and purpose | Retrieving repository data from GitHub or GitLab on request, running standards in sandboxed containers, storing execution records and scores, and showing them to the Customer's workspace members. |
+| Nature and purpose | Retrieving repository data from GitHub or GitLab on request, running standards in sandboxed containers, storing execution records, scores, and the evidence each result rests on (the lines a standard quotes with the few lines around them, file paths, and the names of the files searched), and showing them to the Customer's workspace members. Evidence is stored only for that purpose and only within the scope of what the Customer's standards check. |
 | Categories of data subjects | People whose data appears in the Customer's repositories: commit authors, committers, reviewers, repository members, and anyone named in the repository contents. |
 | Types of personal data | Names, usernames, email addresses, and avatar URLs from commit metadata and platform member lists, and any personal data inside files that the Customer's standards read. |
 | Special categories | None intended. The Customer must not use the Service to process special-category data (GDPR Article 9) or data on criminal convictions. |
@@ -63,7 +63,7 @@ GitGrit notifies the Customer without undue delay, and in any case within forty-
 
 ## 9. Deletion
 
-When the Customer closes its account or removes a connection or project, GitGrit deletes the related personal data within thirty (30) days, and from backups within ninety (90) days, unless EU or Member State law requires it to keep the data. The Customer can export its results through the API before closing its account.
+When the Customer closes its account or removes a connection or project, GitGrit deletes the related personal data within thirty (30) days, and from backups within ninety (90) days, unless EU or Member State law requires it to keep the data. A report copy the Customer chose to save keeps its evidence after a connection or project is removed, until the Customer deletes the copy or closes its account. The Customer can export its results through the API before closing its account.
 
 ## 10. Audits
 

@@ -15,7 +15,7 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       MAX_LINES = 200
       candidates = [
           "CLAUDE.md",
@@ -28,6 +28,8 @@ code: |
       found = [c for c in candidates if c in files]
 
       if not found:
+          for path in candidates:
+              evidence.absent(path, claim=f"No {path} is committed", supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -40,13 +42,26 @@ code: |
       for path in found:
           content = project.get_file_content(path)
           if content is None:
+              evidence.present(path, claim=f"{path} could not be read, so its length was not checked", supports="pass")
               continue
           # Count lines including a trailing partial line.
           line_count = content.count("\n") + (0 if content.endswith("\n") or not content else 1)
           if line_count > MAX_LINES:
               oversized.append({"path": path, "lines": line_count, "limit": MAX_LINES})
+              # Quote the last line with text on it, when that is past the limit.
+              lines = content.replace("\r\n", "\n").split("\n")
+              last = max((n for n, line in enumerate(lines, 1) if line.strip()), default=0)
+              if last > MAX_LINES:
+                  evidence.quote(
+                      path, last,
+                      claim=f"{path} still has text at line {last}, past the {MAX_LINES}-line limit ({line_count} lines in all)",
+                      supports="fail",
+                  )
+              else:
+                  evidence.present(path, claim=f"{path} has {line_count} lines, over the {MAX_LINES}-line limit", supports="fail")
           else:
               sized.append({"path": path, "lines": line_count})
+              evidence.present(path, claim=f"{path} has {line_count} lines, within the {MAX_LINES}-line limit", supports="pass")
 
       if not oversized:
           return {

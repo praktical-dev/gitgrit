@@ -4,13 +4,13 @@
 {% block title %}Standards — GitGrit{% endblock %}
 
 {% block content %}
-<div class="flex justify-between items-center mb-6">
+<div class="flex flex-wrap gap-3 justify-between items-center mb-6">
   <h1 class="text-3xl font-bold">Standards</h1>
   <div class="flex gap-2">
     <button type="button" class="btn btn-ghost btn-sm" onclick="label_pictures_modal.showModal()"
             hx-get="{% url 'label_pictures' %}" hx-target="#label-pictures">Labels</button>
     <a href="{% url 'marketplace_browse' %}" class="btn btn-ghost btn-sm">Browse Marketplace</a>
-    <a href="{% url 'create_standard' %}" class="btn btn-primary btn-sm">New Standard</a>
+    <a href="{% url 'create_standard' %}" class="btn btn-primary btn-sm" data-tour="new-standard">New Standard</a>
   </div>
 </div>
 

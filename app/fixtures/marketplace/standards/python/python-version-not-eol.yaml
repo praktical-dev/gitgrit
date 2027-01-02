@@ -39,10 +39,16 @@ code: |
           return int(match.group(1)), int(match.group(2))
       return None
 
-  def evaluate(project):
+  def _text_lines(content):
+      """The first and last lines (from 1) of ``content`` that hold text."""
+      numbered = [n for n, line in enumerate(content.replace("\r\n", "\n").split("\n"), 1) if line.strip()]
+      return numbered[0], min(numbered[-1], numbered[0] + 199)
+
+  def evaluate(project, evidence):
       files = project.list_files()
       version_str = None
       source = None
+      location = None  # (path, start line, end line) the version was read from
 
       # Check .python-version
       if ".python-version" in files:
@@ -50,15 +56,17 @@ code: |
           if content and content.strip():
               version_str = content.strip()
               source = ".python-version"
+              location = (".python-version", *_text_lines(content))
 
       # Check .tool-versions
       if not version_str and ".tool-versions" in files:
           content = project.get_file_content(".tool-versions")
           if content:
-              for line in content.splitlines():
+              for i, line in enumerate(content.splitlines(), 1):
                   if line.strip().startswith("python"):
                       version_str = line.split()[-1] if len(line.split()) > 1 else None
                       source = ".tool-versions"
+                      location = (".tool-versions", i, i)
                       break
 
       # Check pyproject.toml for requires-python
@@ -69,6 +77,8 @@ code: |
               if match:
                   version_str = match.group(1)
                   source = "pyproject.toml (requires-python)"
+                  start = content.count("\n", 0, match.start()) + 1
+                  location = ("pyproject.toml", start, content.count("\n", 0, match.end()) + 1)
 
       # Check runtime.txt (Heroku-style)
       if not version_str and "runtime.txt" in files:
@@ -76,8 +86,19 @@ code: |
           if content and "python" in content.lower():
               version_str = content.strip().lower().replace("python-", "")
               source = "runtime.txt"
+              location = ("runtime.txt", *_text_lines(content))
 
       if not version_str:
+          for path, what in (
+              (".python-version", "gives no Python version"),
+              (".tool-versions", "gives no Python version"),
+              ("pyproject.toml", 'has no requires-python = "..." setting'),
+              ("runtime.txt", "names no Python version"),
+          ):
+              if path in files:
+                  evidence.present(path, claim=f"{path} {what}", supports="fail")
+              else:
+                  evidence.absent(path, claim=f"No {path} is committed", supports="fail")
           return {
               "passed": False,
               "score": 30,
@@ -85,8 +106,13 @@ code: |
               "details": {"checked": [".python-version", ".tool-versions", "pyproject.toml", "runtime.txt"]},
           }
 
+      def cite(claim, supports):
+          path, start, end = location
+          evidence.quote(path, start, end, claim=claim, supports=supports)
+
       parsed = _extract_version(version_str)
       if parsed is None:
+          cite(f"{location[0]} sets the Python version to {version_str}, which has no major.minor version to check", "pass")
           return {
               "passed": True,
               "score": 70,
@@ -99,6 +125,7 @@ code: |
       today = date.today()
 
       if eol_date and today > eol_date:
+          cite(f"{location[0]} pins Python {major}.{minor}, which reached end of life on {eol_date.isoformat()}", "fail")
           return {
               "passed": False,
               "score": 0,
@@ -109,6 +136,7 @@ code: |
       if eol_date:
           days_left = (eol_date - today).days
           if days_left < 180:
+              cite(f"{location[0]} pins Python {major}.{minor}, which reaches end of life on {eol_date.isoformat()}, in {days_left} days", "pass")
               return {
                   "passed": True,
                   "score": 60,
@@ -116,6 +144,10 @@ code: |
                   "details": {"version": f"{major}.{minor}", "eol_date": eol_date.isoformat(), "days_left": days_left, "source": source},
               }
 
+      if eol_date:
+          cite(f"{location[0]} pins Python {major}.{minor}, supported until {eol_date.isoformat()}", "pass")
+      else:
+          cite(f"{location[0]} pins Python {major}.{minor}, which is not in this check's end-of-life table", "pass")
       return {
           "passed": True,
           "score": 100,

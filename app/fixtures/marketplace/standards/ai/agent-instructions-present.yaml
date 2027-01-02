@@ -14,7 +14,7 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       candidates = [
           "CLAUDE.md",
           "AGENTS.md",
@@ -26,6 +26,8 @@ code: |
       found = [c for c in candidates if c in files]
 
       if found:
+          for path in found:
+              evidence.present(path, claim=f"{path} gives AI assistants their instructions", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -33,6 +35,8 @@ code: |
               "details": {"found": found},
           }
 
+      for path in candidates:
+          evidence.absent(path, claim=f"No {path} is committed", supports="fail")
       return {
           "passed": False,
           "score": 0,

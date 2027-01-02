@@ -12,11 +12,32 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  import fnmatch
+
+
+  def _any_case(name):
+      """An fnmatch pattern for ``name`` in any letter case."""
+      return "".join(f"[{c.upper()}{c.lower()}]" if c.isalpha() else c for c in name)
+
+
+  def _cite_absent(evidence, files, broad, narrow, claim):
+      """Cite that no file matches ``broad``, or, when some file does (one
+      the check does not count), each ``narrow`` pattern no file matches.
+      GitGrit re-checks each pattern against the file list with fnmatch."""
+      def unmatched(pattern):
+          return not any(fnmatch.fnmatchcase(f, pattern) for f in files)
+
+      for pattern in [broad] if unmatched(broad) else narrow:
+          if unmatched(pattern):
+              evidence.absent(pattern, claim=claim, supports="fail")
+
+
+  def evaluate(project, evidence):
       files = project.list_files()
       contributing = [f for f in files if f.lower().split("/")[-1].startswith("contributing")]
 
       if contributing:
+          evidence.present(contributing[0], claim=f"{contributing[0]} is a contributing guide", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -27,6 +48,13 @@ code: |
       # Check README for a contributing section as partial credit
       readme_content = project.get_file_content("README.md")
       if readme_content and "contributing" in readme_content.lower():
+          lines = readme_content.replace("\r\n", "\n").split("\n")
+          line = next((n for n, text in enumerate(lines, 1) if "contributing" in text.lower()), None)
+          claim = "README.md covers contributing, though there is no CONTRIBUTING file"
+          if line:
+              evidence.quote("README.md", line, claim=claim, supports="pass")
+          else:
+              evidence.present("README.md", claim=claim, supports="pass")
           return {
               "passed": True,
               "score": 70,
@@ -34,6 +62,17 @@ code: |
               "details": {"source": "README.md"},
           }
 
+      stem = _any_case("contributing")
+      _cite_absent(
+          evidence, files, f"*{stem}*", [f"{stem}*", f"*/{stem}*"],
+          claim="No CONTRIBUTING file (any case or extension, in any directory) is committed",
+      )
+      if "README.md" not in files:
+          evidence.absent("README.md", claim="No README.md that could hold a contributing section", supports="fail")
+      elif readme_content is None:
+          evidence.present("README.md", claim="README.md could not be read, so no contributing section was found", supports="fail")
+      else:
+          evidence.present("README.md", claim="README.md does not mention contributing", supports="fail")
       return {
           "passed": False,
           "score": 0,

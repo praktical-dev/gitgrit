@@ -13,12 +13,13 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       files = project.list_files()
 
       if ".gitignore" in files:
           content = project.get_file_content(".gitignore")
           lines = [l.strip() for l in (content or "").splitlines() if l.strip() and not l.startswith("#")]
+          evidence.present(".gitignore", claim=f".gitignore is committed with {len(lines)} rule(s)", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -26,6 +27,7 @@ code: |
               "details": {"rule_count": len(lines)},
           }
 
+      evidence.absent(".gitignore", claim="No .gitignore at the project root", supports="fail")
       return {
           "passed": False,
           "score": 0,

@@ -8,6 +8,7 @@ from app.infrastructure.delivery.github_deployment_sources import GitHubDeployme
 from app.infrastructure.delivery.github_pull_requests import pull_request_from_payload
 from app.infrastructure.delivery.github_repository_activity import GitHubRepositoryActivity
 from app.infrastructure.delivery.unsupported_platform_sources import UnsupportedPlatformSources
+from app.infrastructure.delivery.uploaded_build_sources import UploadedBuildSources
 from app.infrastructure.delivery.unsupported_repository_activity import UnsupportedRepositoryActivity
 from app.infrastructure.platform_client import get_platform_client
 from app.models import DeliverySettings, Project
@@ -17,6 +18,8 @@ def deployment_sources_for(project: Project, settings: DeliverySettings) -> Depl
     """The deployment sources for a project's platform."""
     if project.platform == Platform.GITHUB:
         return GitHubDeploymentSources(project, settings)
+    if project.is_artifact:
+        return UploadedBuildSources(project)
     return UnsupportedPlatformSources(Platform(project.platform).label)
 
 
@@ -34,6 +37,7 @@ __all__ = [
     "GitHubRepositoryActivity",
     "UnsupportedPlatformSources",
     "UnsupportedRepositoryActivity",
+    "UploadedBuildSources",
     "deployment_sources_for",
     "pull_request_from_payload",
     "repository_activity_for",

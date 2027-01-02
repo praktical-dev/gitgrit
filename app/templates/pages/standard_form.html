@@ -6,7 +6,10 @@
 {% block content %}
 <div class="max-w-4xl mx-auto">
   <a href="{% url 'standard_list' %}" class="text-sm opacity-70 hover:opacity-100">&larr; Standards</a>
-  <h1 class="text-3xl font-bold mb-6">{% if is_edit %}Edit Standard{% else %}New Standard{% endif %}</h1>
+  <div class="mb-6">
+    <h1 class="text-3xl font-bold">{% if is_edit %}Edit Standard{% else %}New Standard{% endif %}</h1>
+    {% if not is_edit and not example %}<p class="mt-1 text-sm w-fit" data-tour="standard-example">New to this? <a href="?example=runbook" class="link link-primary">Start from an example</a></p>{% endif %}
+  </div>
 
   <form method="post" id="standard-form" class="card bg-base-100 shadow-xl">
     {% csrf_token %}
@@ -78,7 +81,7 @@
         <p class="text-xs opacity-60 mt-1">Categorize standards for filtering (e.g. security, quality, documentation).</p>
       </div>
 
-      <div class="form-control">
+      <div class="form-control" data-tour="standard-events">
         <label class="label">
           <span class="label-text">Trigger Events</span>
         </label>
@@ -122,12 +125,12 @@
         <p class="text-xs opacity-60 mt-1">Only run for projects with these languages. Leave empty to match all.</p>
       </div>
 
-      <div role="tablist" class="tabs tabs-bordered">
+      <div role="tablist" class="tabs tabs-bordered" data-tour="standard-tests">
         <a role="tab" class="tab tab-active" data-tab="code" onclick="switchTab('code')">Code</a>
         <a role="tab" class="tab" data-tab="tests" onclick="switchTab('tests')">Tests</a>
       </div>
 
-      <div id="tab-code">
+      <div id="tab-code" data-tour="standard-code">
         <div class="form-control">
           <textarea name="code" id="id_code" rows="16"
                     class="textarea textarea-bordered w-full font-mono text-sm leading-relaxed"
@@ -163,7 +166,7 @@
 
       <div class="card-actions justify-end mt-4">
         <a href="{% url 'standard_list' %}" class="btn btn-ghost">Cancel</a>
-        <button type="submit" class="btn btn-primary">{% if is_edit %}Save{% else %}Create{% endif %}</button>
+        <button type="submit" class="btn btn-primary" data-tour="standard-create">{% if is_edit %}Save{% else %}Create{% endif %}</button>
       </div>
     </div>
   </form>

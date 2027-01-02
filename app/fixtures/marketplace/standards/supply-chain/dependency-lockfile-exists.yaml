@@ -13,7 +13,22 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  import fnmatch
+
+
+  def _cite_absent(evidence, files, broad, narrow, claim):
+      """Cite that no file matches ``broad``, or, when some file does (one
+      the check does not count), each ``narrow`` pattern no file matches.
+      GitGrit re-checks each pattern against the file list with fnmatch."""
+      def unmatched(pattern):
+          return not any(fnmatch.fnmatchcase(f, pattern) for f in files)
+
+      for pattern in [broad] if unmatched(broad) else narrow:
+          if unmatched(pattern):
+              evidence.absent(pattern, claim=claim, supports="fail")
+
+
+  def evaluate(project, evidence):
       files = project.list_files()
       basenames = {f.rsplit("/", 1)[-1] if "/" in f else f for f in files}
 
@@ -36,6 +51,9 @@ code: |
 
       if found:
           managers = ", ".join(found.keys())
+          for mgr, lf in found.items():
+              path = next(f for f in files if f.rsplit("/", 1)[-1] == lf)
+              evidence.present(path, claim=f"{path} locks the {mgr} dependencies", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -43,6 +61,8 @@ code: |
               "details": {"lockfiles": found},
           }
 
+      for mgr, lf in lockfiles.items():
+          _cite_absent(evidence, files, f"*{lf}", [lf, f"*/{lf}"], claim=f"No {lf} ({mgr}) is committed in any directory")
       return {
           "passed": False,
           "score": 0,

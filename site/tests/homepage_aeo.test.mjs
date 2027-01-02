@@ -64,6 +64,8 @@ GitGrit is not an AI code reviewer. AI reviewers such as CodeRabbit comment on o
 - [Search & Bulk Edit](https://gitgrit.dev/features/search/): GitHub-style filters (health:failed lifecycle:production), sort, group, choose columns, bulk edit
 - [Stacks & the Stack Map](https://gitgrit.dev/features/stacks/): group projects into systems; an AI-built map of services, dependencies and infrastructure
 - [AI Standards & Budgets](https://gitgrit.dev/features/ai/): bring your own model (Anthropic, OpenAI, Bedrock, Vertex, Ollama…), LLM standards, per-model token budgets
+- [Evidence](https://gitgrit.dev/features/evidence/): the exact lines, files and commit behind every result, read back and verified by GitGrit after the run
+- [Compliance Reports](https://gitgrit.dev/features/reports/): standards picked by label across projects picked by stack, with gaps and evidence; any past date, saved copies, PDF and JSON
 - [Notifications](https://gitgrit.dev/features/notifications/): who is told when standards fail, a project fails, a connection breaks or a budget runs low
 - [Usage](https://gitgrit.dev/features/usage/): executions and sandbox run time per month, trigger and project
 - [REST API & Tokens](https://gitgrit.dev/api/rest/): every endpoint, personal and workspace tokens
@@ -112,6 +114,8 @@ ${FAQ_PLAIN}
 - [Search & Bulk Edit](https://gitgrit.dev/features/search/): GitHub-style filters (health:failed lifecycle:production), sort, group, choose columns, bulk edit
 - [Stacks & the Stack Map](https://gitgrit.dev/features/stacks/): group projects into systems; an AI-built map of services, dependencies and infrastructure
 - [AI Standards & Budgets](https://gitgrit.dev/features/ai/): bring your own model (Anthropic, OpenAI, Bedrock, Vertex, Ollama…), LLM standards, per-model token budgets
+- [Evidence](https://gitgrit.dev/features/evidence/): the exact lines, files and commit behind every result, read back and verified by GitGrit after the run
+- [Compliance Reports](https://gitgrit.dev/features/reports/): standards picked by label across projects picked by stack, with gaps and evidence; any past date, saved copies, PDF and JSON
 - [Notifications](https://gitgrit.dev/features/notifications/): who is told when standards fail, a project fails, a connection breaks or a budget runs low
 - [Usage](https://gitgrit.dev/features/usage/): executions and sandbox run time per month, trigger and project
 - [REST API & Tokens](https://gitgrit.dev/api/rest/): every endpoint, personal and workspace tokens

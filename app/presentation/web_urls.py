@@ -118,6 +118,19 @@ from app.presentation.views.github_app_views import (
     github_app_install_new,
 )
 from app.presentation.views.badge_views import project_badge
+from app.presentation.views.report_views import project_report, project_report_json
+from app.presentation.views.workspace_report_views import (
+    create_report,
+    delete_report,
+    delete_report_copy,
+    edit_report,
+    report_copy,
+    report_coverage,
+    report_detail,
+    report_list,
+    save_report_copy,
+)
+from app.presentation.views.evidence_views import evidence_file, evidence_files, evidence_proof
 from app.presentation.views.feedback_views import feedback_history, submit_feedback
 from app.presentation.views.profile_views import (
     ProfileView,
@@ -162,6 +175,17 @@ from app.presentation.views.token_views import (
     revoke_workspace_token,
 )
 
+from app.presentation.views.agent_views import connect_agent
+from app.presentation.views.tour_views import (
+    end_tour,
+    explain_ending_tour,
+    move_on_in_tour,
+    spend_time_on_tour,
+    take_tour,
+    tour_state,
+)
+from app.presentation.views.tour_statistics_views import admin_tours
+
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("setup/", first_run_setup, name="first_run_setup"),
@@ -169,6 +193,7 @@ urlpatterns = [
     path("access/resend/", resend_confirmation, name="resend_confirmation"),
     path("staff/", admin_dashboard, name="admin_dashboard"),
     path("staff/runtimes/", admin_runtimes, name="admin_runtimes"),
+    path("staff/tours/", admin_tours, name="admin_tours"),
     path("staff/host/", admin_host_sizing, name="admin_host_sizing"),
     path("runtimes/", workspace_runtimes, name="workspace_runtimes"),
     path("staff/access-requests/", access_request_list, name="access_request_list"),
@@ -194,6 +219,13 @@ urlpatterns = [
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("dashboard/refresh-map/", refresh_map, name="refresh_map"),
     path("dashboard/ai-usage/", dashboard_ai_usage, name="dashboard_ai_usage"),
+    path("connect-agent/", connect_agent, name="connect_agent"),
+    path("tour/", tour_state, name="tour_state"),
+    path("tour/move-on/", move_on_in_tour, name="move_on_in_tour"),
+    path("tour/end/", end_tour, name="end_tour"),
+    path("tour/time/", spend_time_on_tour, name="spend_time_on_tour"),
+    path("tour/why/", explain_ending_tour, name="explain_ending_tour"),
+    path("tour/take/", take_tour, name="take_tour"),
     path("notifications/panel/", notification_panel, name="notification_panel"),
     path("notifications/read-all/", mark_all_read, name="notifications_mark_all_read"),
     path("notifications/bell/", notification_bell, name="notification_bell"),
@@ -355,6 +387,8 @@ urlpatterns = [
     ),
     path("projects/<uuid:pk>/", ProjectDetailView.as_view(), name="project_detail"),
     path("projects/<uuid:pk>/edit/", EditProjectView.as_view(), name="edit_project"),
+    path("projects/<uuid:pk>/report/", project_report, name="project_report"),
+    path("projects/<uuid:pk>/report.json", project_report_json, name="project_report_json"),
     path(
         "projects/<uuid:pk>/commits/upload/",
         upload_project_commit,
@@ -440,6 +474,19 @@ urlpatterns = [
         StandardExecutionDetailView.as_view(),
         name="standard_execution_detail",
     ),
+    # Reports
+    path("reports/", report_list, name="report_list"),
+    path("reports/new/", create_report, name="create_report"),
+    path("reports/coverage/", report_coverage, name="report_coverage"),
+    path("reports/<uuid:pk>/", report_detail, name="report_detail"),
+    path("reports/<uuid:pk>/edit/", edit_report, name="edit_report"),
+    path("reports/<uuid:pk>/delete/", delete_report, name="delete_report"),
+    path("reports/<uuid:pk>/copies/", save_report_copy, name="save_report_copy"),
+    path("reports/<uuid:pk>/copies/<uuid:copy_pk>/", report_copy, name="report_copy"),
+    path("reports/<uuid:pk>/copies/<uuid:copy_pk>/delete/", delete_report_copy, name="delete_report_copy"),
+    path("evidence/<uuid:pk>/", evidence_proof, name="evidence_proof"),
+    path("evidence/<uuid:pk>/file/", evidence_file, name="evidence_file"),
+    path("evidence/files/<uuid:pk>/", evidence_files, name="evidence_files"),
     path(
         "standards/versions/<uuid:pk>/",
         StandardVersionDetailView.as_view(),

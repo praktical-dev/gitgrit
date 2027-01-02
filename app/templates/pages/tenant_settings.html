@@ -119,7 +119,7 @@
       </div>
 
       {% if is_admin %}
-        <div class="card bg-base-100" id="add-connection-card">
+        <div class="card bg-base-100" id="add-connection-card" data-tour="connect">
           <div class="card-body">
             <h2 class="card-title">Add Connection</h2>
             {% if github_app_enabled %}
@@ -873,13 +873,14 @@
           <label class="form-control w-full">
             <span class="label-text text-sm mb-1">API key</span>
             <input type="password" name="api_key" required autocomplete="off" class="input input-bordered w-full">
+            <span class="label-text text-xs opacity-60 mt-1">Vertex AI: the whole JSON key file of a service account. Bedrock: a Bedrock API key.</span>
           </label>
           <label class="form-control w-full">
             <span class="label-text text-sm mb-1">Display name <span class="opacity-60">(optional)</span></span>
             <input type="text" name="display_name" class="input input-bordered w-full" placeholder="e.g. Anthropic (team account)">
           </label>
           <label class="form-control w-full">
-            <span class="label-text text-sm mb-1">Base URL <span class="opacity-60">(only for LiteLLM Proxy or Ollama)</span></span>
+            <span class="label-text text-sm mb-1">Base URL <span class="opacity-60">(for Azure, Ollama, a proxy, or a Bedrock or Vertex AI region)</span></span>
             <input type="text" name="base_url" class="input input-bordered w-full" placeholder="https://…">
           </label>
           <div class="modal-action mt-5">

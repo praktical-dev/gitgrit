@@ -7,7 +7,7 @@
     {% marketplace_filter_search rows as list_filter_search %}
     {% filter_search list_filter_search label="Filter the Marketplace" query=request.GET.q %}
     {% marketplace_smart_table as table %}
-    <div data-smart-table>
+    <div data-smart-table data-tour="install-standards">
       {% smart_table_toolbar table %}
       <div class="overflow-x-auto lg:overflow-visible">
         <table class="table gg-smart-table">

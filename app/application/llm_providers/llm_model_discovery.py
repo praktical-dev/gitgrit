@@ -1,8 +1,8 @@
 """Finding the models a provider's key can use, as a background job.
 
-Discovery probes each model with one tiny completion through the LLM
-client (litellm), which only the background worker loads: the web process
-asks for it and shows "Finding models…" until the job is done. A provider
+Discovery probes each model with one tiny completion, which can take 20
+seconds: too long for a request, so the web process asks for it and shows
+"Finding models…" until the job is done. A provider
 whose discovery is under way is ``FINDING``; the job sets it ``READY``
 whatever happens, so the page never waits forever on a failed job.
 """

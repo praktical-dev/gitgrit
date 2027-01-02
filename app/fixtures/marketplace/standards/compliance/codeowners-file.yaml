@@ -12,7 +12,7 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       files = project.list_files()
       codeowners_paths = [
           "CODEOWNERS",
@@ -22,6 +22,7 @@ code: |
       found = [f for f in files if f in codeowners_paths]
 
       if found:
+          evidence.present(found[0], claim=f"{found[0]} assigns code owners", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -29,6 +30,8 @@ code: |
               "details": {"path": found[0]},
           }
 
+      for path in codeowners_paths:
+          evidence.absent(path, claim=f"No {path} is committed", supports="fail")
       return {
           "passed": False,
           "score": 0,

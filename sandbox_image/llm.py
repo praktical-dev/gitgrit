@@ -17,17 +17,10 @@ a standard fails.
 from __future__ import annotations
 
 import inspect
-import json
-import time
+from typing import Literal
 
-import litellm
+from llm_client import LLMClient, ToolLoop
 from pydantic import BaseModel
-
-try:
-    from litellm.exceptions import RateLimitError as _RateLimitError
-except Exception:  # litellm is stubbed in unit tests
-    class _RateLimitError(Exception):
-        pass
 
 # Hard guardrails. A confused model must not loop forever or run up a bill.
 # These also seed the future per-workspace token-budget feature. The caps also
@@ -35,18 +28,41 @@ except Exception:  # litellm is stubbed in unit tests
 # so reading fewer/smaller files is what keeps us under provider rate limits.
 MAX_ITERATIONS = 12  # model round-trips per evaluate()
 MAX_TOOL_CALLS = 20  # total tool executions per evaluate()
-_CAP_NOTICE = f"Tool-call limit ({MAX_TOOL_CALLS}) reached; this call was not executed. Answer with what you have."
 MAX_TOOL_RESULT_CHARS = 6000  # cap each tool result fed back to the model
-RATE_LIMIT_RETRIES = 3  # retry transient 429s with linear backoff
+MAX_LIST_CHARS = 12000  # a file list may be longer: about 300 paths
 
 _SYSTEM_PROMPT = (
     "You are evaluating a software repository against an engineering standard. "
     "Use the provided tools to inspect the repository yourself: list files, read "
     "the ones that matter, and gather enough concrete evidence to make a fair "
     "judgment. Do not assume — verify by reading. Read large or minified files "
-    "in pages with read_file_lines. When you have enough evidence, "
-    "stop calling tools and return your final structured verdict."
+    "in pages with read_file_lines.\n\n"
+    "Back the verdict with evidence, whether it passes or fails: for each "
+    "point it rests on, cite the file path, the line numbers read_file_lines "
+    "showed, and the exact text copied character for character (without the "
+    "'N: ' line-number prefix): the shortest text that proves the point, such "
+    "as one value rather than its whole line. Say whether the citation supports "
+    "passing or failing, and what it shows. To rest on a file existing or "
+    "missing, cite it with kind 'file_present' or 'file_absent' and no quote. "
+    "GitGrit re-reads every citation from the repository and flags any that do "
+    "not match the file, so never cite text you did not read."
 )
+
+
+class Citation(BaseModel):
+    """One piece of evidence a model cites (``evidence.EvidenceRecorder``)."""
+
+    kind: Literal["quote", "file_present", "file_absent"] = "quote"
+    path: str
+    start_line: int | None = None
+    end_line: int | None = None
+    # Optional cursors (1-based, end exclusive); GitGrit finds the span of
+    # ``quote`` on its lines when they are left out.
+    start_column: int | None = None
+    end_column: int | None = None
+    quote: str = ""
+    supports: Literal["pass", "fail"]
+    claim: str
 
 
 class StandardVerdict(BaseModel):
@@ -55,6 +71,7 @@ class StandardVerdict(BaseModel):
     passed: bool
     reason: str
     violations: list[str] = []
+    evidence: list[Citation] = []
 
 
 class LLMRoleNotConfigured(RuntimeError):
@@ -145,176 +162,85 @@ def make_project_tools(project):
     return schemas, dispatch
 
 
-def _summarize(value):
-    """Short, log-friendly description of a tool result (never the full payload)."""
-    if value is None:
-        return "null"
-    if isinstance(value, str):
-        return f"{len(value)} chars"
-    if isinstance(value, (list, tuple)):
-        return f"{len(value)} items"
-    if isinstance(value, dict):
-        return f"{len(value)} keys"
-    return type(value).__name__
-
-
-def _truncate_for_model(value, limit=MAX_TOOL_RESULT_CHARS):
-    """Cap a tool result before sending it to the model. Large file contents
-    would otherwise accumulate in the conversation and blow provider rate
-    limits, since every call re-sends the whole history."""
-    if isinstance(value, str) and len(value) > limit:
-        return value[:limit] + (
-            f"\n…[truncated {len(value) - limit} chars; read the rest in pages "
-            "with read_file_lines]"
-        )
-    return value
-
-
 class _RoleRunner:
     """Runs the agentic loop for one role. Accumulates token usage into the
     shared ``usage`` dict owned by the parent ``LLM`` so the entrypoint can
     report totals regardless of how many roles a standard touches, and records
     its process into the optional logger."""
 
-    def __init__(self, role_name, model, base_url, api_key, project, usage, logger, provider_id=None, model_name=None):
+    def __init__(self, role_name, model, base_url, api_key, project, usage, logger, provider_id=None, model_name=None, evidence=None):
         self._role_name = role_name
         self._model = model
+        self._client = LLMClient(model, api_key=api_key, base_url=base_url)
         # Who the host bills this role's tokens to: its provider and the
-        # model's own name (``model`` is LiteLLM's "provider_type/name").
+        # model's own name (``model`` is "provider_type/name").
         self._provider_id = provider_id
         self._model_name = model_name or model
-        self._base_url = base_url or None
-        self._api_key = api_key or None
         self._project = project
         self._usage = usage
         self._logger = logger
+        self._evidence = evidence
 
     def _emit(self, message):
         if self._logger is not None:
             self._logger.info(message)
 
+    def _warn(self, message):
+        if self._logger is not None:
+            self._logger.warning(message)
+
     def _complete(self, messages, **kwargs):
-        attempt = 0
-        while True:
-            try:
-                resp = litellm.completion(
-                    model=self._model,
-                    messages=messages,
-                    api_base=self._base_url,
-                    api_key=self._api_key,
-                    **kwargs,
-                )
-                break
-            except _RateLimitError:
-                attempt += 1
-                if attempt > RATE_LIMIT_RETRIES:
-                    raise
-                wait = 20 * attempt
-                if self._logger is not None:
-                    self._logger.warning(
-                        f"rate limited by provider; retrying in {wait}s "
-                        f"(attempt {attempt}/{RATE_LIMIT_RETRIES})"
-                    )
-                time.sleep(wait)
-        u = getattr(resp, "usage", None)
-        prompt = (getattr(u, "prompt_tokens", 0) or 0) if u else 0
-        completion = (getattr(u, "completion_tokens", 0) or 0) if u else 0
-        if u:
-            self._usage["prompt_tokens"] += prompt
-            self._usage["completion_tokens"] += completion
-            self._usage["total_tokens"] += getattr(u, "total_tokens", 0) or 0
+        reply = self._client.complete(messages, on_retry=self._warn, **kwargs)
+        prompt, completion = reply.usage.input, reply.usage.output
+        self._usage["prompt_tokens"] += prompt
+        self._usage["completion_tokens"] += completion
+        self._usage["total_tokens"] += reply.usage.total
+        # Part of prompt_tokens, kept apart because they're priced apart.
+        self._usage["cache_read_tokens"] += reply.usage.cache_read
+        self._usage["cache_write_tokens"] += reply.usage.cache_write
         self._usage["calls"] += 1
         # Per model too: roles can use different models, priced apart.
         per_model = self._usage.setdefault("by_model", {}).setdefault(
             self._model,
             {"provider_id": self._provider_id, "model": self._model_name,
-             "prompt_tokens": 0, "completion_tokens": 0, "calls": 0},
+             "prompt_tokens": 0, "completion_tokens": 0, "calls": 0,
+             "cache_read_tokens": 0, "cache_write_tokens": 0},
         )
         per_model["prompt_tokens"] += prompt
         per_model["completion_tokens"] += completion
+        per_model["cache_read_tokens"] += reply.usage.cache_read
+        per_model["cache_write_tokens"] += reply.usage.cache_write
         per_model["calls"] += 1
-        return resp
+        return reply
 
     def evaluate(self, instructions, response_model=StandardVerdict):
         """Run the loop, then return a validated ``response_model`` instance."""
         self._emit(f"llm.{self._role_name}: starting evaluation with {self._model}")
         tool_schemas, dispatch = make_project_tools(self._project)
-        messages = [
-            {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user", "content": instructions},
-        ]
-
-        tool_calls_made = 0
-        capped = False
-        for i in range(MAX_ITERATIONS):
-            resp = self._complete(messages, tools=tool_schemas, tool_choice="auto")
-            msg = resp.choices[0].message
-            tool_calls = getattr(msg, "tool_calls", None) or []
-            if not tool_calls:
-                self._emit(f"iteration {i + 1}: model finished gathering evidence")
-                break
-
-            # Record the assistant turn that requested the tools.
-            messages.append(
-                msg.model_dump() if hasattr(msg, "model_dump") else dict(msg)
-            )
-
-            for call in tool_calls:
-                if tool_calls_made >= MAX_TOOL_CALLS:
-                    # Still answer the call: a tool_use left without a
-                    # tool_result makes Anthropic reject the next request
-                    # (400 "tool_use ids were found without tool_result
-                    # blocks"); seen on staging 2026-10-15 with Haiku 5.5.
-                    if not capped:
-                        self._emit(f"reached tool-call cap ({MAX_TOOL_CALLS}); stopping")
-                        capped = True
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": call.id,
-                            "content": json.dumps(_CAP_NOTICE),
-                        }
-                    )
-                    continue
-                tool_calls_made += 1
-                name = call.function.name
-                try:
-                    args = json.loads(call.function.arguments or "{}")
-                except json.JSONDecodeError:
-                    args = {}
-                fn = dispatch.get(name)
-                try:
-                    result = fn(**args) if fn else f"Unknown tool: {name}"
-                except Exception as exc:  # tool errors are fed back, not fatal
-                    result = f"Tool error: {exc}"
-                arg_str = ", ".join(f"{k}={v!r}" for k, v in args.items())
-                self._emit(f"tool: {name}({arg_str}) → {_summarize(result)}")
-                messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": call.id,
-                        "content": json.dumps(_truncate_for_model(result)),
-                    }
-                )
-
-            if tool_calls_made >= MAX_TOOL_CALLS:
-                break
-
-        # Force a structured final answer (no tools on this call).
-        messages.append(
-            {
-                "role": "user",
-                "content": "Provide your final verdict now as the structured response.",
-            }
-        )
-        final = self._complete(messages, response_format=response_model)
-        content = final.choices[0].message.content
-        verdict = response_model.model_validate_json(content)
+        verdict = ToolLoop(
+            self._complete,
+            tool_schemas,
+            dispatch,
+            max_turns=MAX_ITERATIONS,
+            max_calls=MAX_TOOL_CALLS,
+            max_result_chars=MAX_TOOL_RESULT_CHARS,
+            max_list_chars=MAX_LIST_CHARS,
+            cut_hint="read the rest in pages with read_file_lines",
+            log=self._emit,
+            warn=self._warn,
+        ).run(_SYSTEM_PROMPT, instructions, response_model)
         passed = getattr(verdict, "passed", None)
+        citations = getattr(verdict, "evidence", None) or []
         self._emit(
-            f"llm.{self._role_name}: verdict passed={passed} "
-            f"({self._usage['total_tokens']} tokens, {self._usage['calls']} calls)"
+            f"llm.{self._role_name}: verdict passed={passed} with {len(citations)} citation(s) "
+            f"({self._usage['total_tokens']} tokens, {self._usage['calls']} calls, "
+            f"{self._usage['cache_read_tokens']} read from cache)"
         )
+        if self._evidence is not None:
+            for citation in citations:
+                raw = citation.model_dump() if hasattr(citation, "model_dump") else dict(citation)
+                # read_file_lines numbers long lines' pieces; cite the file's lines.
+                self._evidence.cite(raw, display_lines=True)
         return verdict
 
 
@@ -322,15 +248,19 @@ class LLM:
     """The object passed to standards as ``llm``. Roles are a fixed, static set
     — the workspace assigns a provider+model to each, but cannot add new ones."""
 
-    def __init__(self, roles_config, project, logger=None):
+    def __init__(self, roles_config, project, logger=None, evidence=None):
         # roles_config: {"reasoning": {"model","base_url","api_key"}, "code": {...}}
         self._roles_config = roles_config or {}
         self._project = project
         self._logger = logger
+        # Where the models' citations go (``evidence.EvidenceRecorder``).
+        self._evidence = evidence
         self.usage = {
             "prompt_tokens": 0,
             "completion_tokens": 0,
             "total_tokens": 0,
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "calls": 0,
         }
 
@@ -351,6 +281,7 @@ class LLM:
             self._logger,
             provider_id=cfg.get("provider_id"),
             model_name=cfg.get("model_name"),
+            evidence=self._evidence,
         )
 
     @property

@@ -4,6 +4,7 @@ Each one runs here on its own test cases, through the sandbox's own
 ``ProjectContext`` and mock provider, and must survive files that are empty,
 broken or not what their name promises: a standard that crashes counts as an
 error on a customer's project."""
+import inspect
 import json
 import re
 import sys
@@ -28,14 +29,24 @@ class LibraryStandardTests(SimpleTestCase):
         super().setUpClass()
         cls.library = MarketplaceLibrary()
         with mock.patch.object(sys, "path", [SANDBOX, *sys.path]):
+            from evidence import EvidenceRecorder
             from project_context import ProjectContext
             from providers.mock import MockProvider
+        cls.recorder = EvidenceRecorder
         cls.context = staticmethod(lambda data: ProjectContext(MockProvider("test", data)))
 
     def run_standard(self, standard, data):
+        """Its result, with the evidence as the sandbox's entrypoint sends it."""
         scope = {}
         exec(compile(standard.code, standard.slug, "exec"), scope)
-        return scope["evaluate"](self.context(data))
+        project = self.context(data)
+        recorder = self.recorder(project)
+        evaluate = scope["evaluate"]
+        asks = "evidence" in inspect.signature(evaluate).parameters
+        result = evaluate(project, evidence=recorder) if asks else evaluate(project)
+        for item in result.pop("evidence", []):
+            recorder.cite(item)
+        return {**result, "evidence": recorder.to_list()}
 
     def test_every_case_gives_what_it_expects(self):
         for standard in self.library.standards:

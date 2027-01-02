@@ -24,7 +24,7 @@
       {% else %}
         <form method="post" action="{% url 'install_marketplace_standard' mp_standard.slug %}" class="inline">
           {% csrf_token %}
-          <button type="submit" class="btn btn-primary btn-sm">Install</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-tour="install-standard">Install</button>
         </form>
       {% endif %}
     </div>

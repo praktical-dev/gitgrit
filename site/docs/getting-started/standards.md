@@ -53,6 +53,35 @@ def evaluate(project, log):
 
 `log` has `info`, `warn`, `error` and `debug`. GitGrit adds its own lines too: when the run started, what `evaluate` returned, and how long it took.
 
+## Evidence
+
+Add an `evidence` parameter and record what the result rests on. GitGrit [reads each location again](../features/evidence.md#verified-by-gitgrit) after the run and shows it next to the result:
+
+```python
+def evaluate(project, evidence):
+    dockerfile = project.get_file_content("Dockerfile") or ""
+    for number, line in enumerate(dockerfile.splitlines(), 1):
+        if line.startswith("FROM ") and ":latest" in line:
+            evidence.quote("Dockerfile", number, text=":latest", claim="The base image is not pinned")
+            return {"passed": False, "score": 0, "message": "Unpinned base image", "details": {}}
+    ...
+```
+
+| Call | Records |
+|---|---|
+| `evidence.quote(path, line, text=…)` | Text on a line. Leave out `text` to quote the whole line, and add an `end_line` after `line` for several |
+| `evidence.find(path, text)` | The first place in the file that holds `text`. Returns `None`, and records nothing, when there is none |
+| `evidence.present(path)` | The file exists |
+| `evidence.absent(path)` | No such file exists |
+
+`present` and `absent` take patterns too, such as `LICENSE*`. Each call also takes:
+
+- `claim`: one sentence on what this shows. Always write one.
+- `supports`: `"pass"` or `"fail"`, the result it speaks for. `present` defaults to `"pass"`, the others to `"fail"`.
+- `repository=True`: the path starts at the repository's root, for a project inside a [monorepo](monorepos.md).
+
+Record evidence when the standard passes, too: that is what a [report](../features/reports.md) shows an auditor. A run keeps up to 200 pieces.
+
 ## Asking an AI model
 
 Add an `llm` parameter, and a model judges what a file check can't: *"the README explains local setup"*. See [AI Standards & Budgets](../features/ai.md#writing-an-llm-standard).

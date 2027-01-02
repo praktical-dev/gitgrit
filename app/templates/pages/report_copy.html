@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load static time_tags %}
+
+{% block title %}{{ page.name }}, saved copy — Reports — GitGrit{% endblock %}
+
+{% block extra_head %}<link href="{% static 'app/report.css' %}" rel="stylesheet" type="text/css" />{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-3 mb-6">
+  <div class="min-w-0">
+    <a href="{% url 'report_detail' report.pk %}#copies" class="text-sm opacity-70 hover:opacity-100 no-print">&larr; {{ report.name }}</a>
+    <h1 class="text-3xl font-bold break-words">{{ page.name }}</h1>
+    {% if page.description %}<p class="text-sm opacity-70 mt-1">{{ page.description }}</p>{% endif %}
+    <p class="text-sm mt-1"><span class="badge badge-outline badge-sm align-middle">Saved copy</span> <span class="opacity-70">Results as of {% if page.as_of_day %}{{ page.as_of_day|date:"j M Y" }}{% else %}{% local_time page.as_of "j M Y, H:i" %}{% endif %}. It never changes.</span></p>
+  </div>
+  <div class="flex flex-wrap shrink-0 gap-2 no-print">
+    <button type="button" class="btn btn-sm btn-ghost text-error" onclick="document.getElementById('delete_copy_modal').showModal()">Delete</button>
+    <button type="button" class="btn btn-sm btn-outline" data-download-report data-filename="{{ page.name|slugify|default:"report" }}-{{ page.as_of|date:'Y-m-d' }}.json">Download JSON</button>
+    <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print / save PDF</button>
+  </div>
+</div>
+
+{% include "partials/workspace_report.html" %}
+
+<dialog id="delete_copy_modal" class="modal">
+  <div class="modal-box">
+    <h3 class="font-bold text-lg">Delete this copy?</h3>
+    <p class="py-3 text-sm">It can't be brought back. The report and its other copies stay.</p>
+    <div class="modal-action">
+      <form method="dialog"><button class="btn btn-ghost btn-sm">Cancel</button></form>
+      <form method="post" action="{% url 'delete_report_copy' report.pk copy.pk %}">{% csrf_token %}<button type="submit" class="btn btn-error btn-sm">Delete</button></form>
+    </div>
+  </div>
+</dialog>
+{% include "partials/evidence_proof_dialog.html" %}
+<script src="{% static 'app/report.js' %}"></script>
+{% endblock %}

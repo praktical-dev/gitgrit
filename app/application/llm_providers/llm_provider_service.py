@@ -7,6 +7,8 @@ from app.application.llm_providers.llm_provider_error import LLMProviderError
 from app.domain.models import LLMProvider, LLMProviderType, LLMRole
 from app.application.llm_providers.llm_model_discovery import LLMModelDiscovery
 from app.infrastructure.llm_models import test_provider
+from app.infrastructure.vertex_sign_in import VertexSignIn
+from sandbox_image.llm_client import PROVIDERS
 
 
 class LLMProviderService:
@@ -28,6 +30,7 @@ class LLMProviderService:
         if not api_key:
             raise LLMProviderError("API key is required.")
         base_url = (base_url or "").strip()
+        cls._check_connection(provider_type, base_url, api_key)
         provider = LLMProvider.objects.create(
             tenant=tenant,
             provider_type=provider_type,
@@ -38,8 +41,8 @@ class LLMProviderService:
         LLMModelDiscovery.request(provider)
         return provider
 
-    @staticmethod
-    def edit(provider: LLMProvider, *, display_name=None, base_url=None, api_key=None, models=None) -> LLMProvider:
+    @classmethod
+    def edit(cls, provider: LLMProvider, *, display_name=None, base_url=None, api_key=None, models=None) -> LLMProvider:
         """Change what is passed; None leaves a field as it is. A blank name
         or key is ignored (a key is never shown, so blank means keep it);
         ``models`` replaces the list when it names any."""
@@ -49,6 +52,7 @@ class LLMProviderService:
             provider.base_url = base_url.strip()
         if api_key and api_key.strip():
             provider.api_key = api_key.strip()
+        cls._check_connection(provider.provider_type, provider.base_url, provider.api_key)
         if models is not None:
             names = models if isinstance(models, (list, tuple)) else re.split(r"[\n,]", models)
             names = [m.strip() for m in names if m and m.strip()]
@@ -64,8 +68,8 @@ class LLMProviderService:
     @staticmethod
     def test(provider: LLMProvider) -> bool:
         """True when the provider accepts the key: one read of its model
-        list over HTTP, in the request (10 s at most). It needs no LLM
-        client, so it stays out of the job queue."""
+        list (or, for Vertex AI, the sign-in), in the request (10 s at
+        most)."""
         return test_provider(provider.provider_type, provider.base_url, provider.api_key)
 
     @staticmethod
@@ -93,6 +97,18 @@ class LLMProviderService:
             tenant=tenant, name=role, defaults={"provider": provider, "model": model}
         )
         return row
+
+    @staticmethod
+    def _check_connection(provider_type: str, base_url: str, api_key: str) -> None:
+        """Say what is missing now, not when a run fails: a base URL for a
+        provider with no common address, Vertex AI's service account."""
+        try:
+            if provider_type == LLMProviderType.VERTEX_AI:
+                VertexSignIn(api_key, base_url)
+            else:
+                PROVIDERS[provider_type].base_url(base_url)
+        except ValueError as exc:
+            raise LLMProviderError(str(exc)) from None
 
     @staticmethod
     def auto_name(tenant, provider_type: str) -> str:

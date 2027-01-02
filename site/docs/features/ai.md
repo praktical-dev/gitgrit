@@ -21,7 +21,18 @@ In **Workspace Settings → LLM Providers**, owners and admins add a provider wi
 
 ![LLM providers, roles and budgets in Workspace Settings](../images/app/settings-llm.jpg){ .gg-shot loading=lazy }
 
-Supported providers: **Anthropic**, **OpenAI**, **Azure OpenAI**, **AWS Bedrock**, **Google Vertex AI**, **Google Gemini**, **Mistral**, **Ollama** and any **LiteLLM proxy**. Give a **Base URL** for a self-hosted or proxied endpoint. Keys are encrypted at rest and only reach the sandbox for the run that needs them.
+GitGrit calls each provider directly, with its own small client: there is no third-party AI library or gateway in between. Supported providers:
+
+| Provider | API key | Base URL |
+|---|---|---|
+| **Anthropic**, **OpenAI**, **Google Gemini**, **Mistral**, **xAI**, **DeepSeek**, **Groq**, **OpenRouter** | The provider's API key | Leave empty |
+| **Azure OpenAI** | The resource's key | `https://<resource>.openai.azure.com`. Model names are your deployment names |
+| **AWS Bedrock** | A Bedrock API key (not an AWS access key) | `https://bedrock-runtime.<region>.amazonaws.com`. Empty is `us-west-2`. Enter the models by hand |
+| **Google Vertex AI** | The whole JSON key file of a service account with the *Vertex AI User* role | `https://<region>-aiplatform.googleapis.com`. Empty is the global endpoint. Enter the models by hand; Gemini and Claude models work |
+| **Ollama** | Any text | The server's address, like `http://ollama.internal:11434` |
+| **LiteLLM Proxy**, **Other (OpenAI-compatible)**: vLLM, LM Studio, your own gateway | The gateway's key | The address that `/chat/completions` is added to, usually ending in `/v1` |
+
+Keys are encrypted at rest and only reach the sandbox for the run that needs them. A Vertex AI key never does: the sandbox gets a token that ends within the hour.
 
 Standards never name a provider. They use a **role**, and each role points at one provider and model:
 

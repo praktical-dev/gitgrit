@@ -35,6 +35,7 @@ from app.domain.architecture.topology import (
 from app.domain.projects import SuggestedProject
 from app.infrastructure.llm_agent import LLMAgent
 from app.infrastructure.topology.toolbox import RepoToolbox
+from app.infrastructure.vertex_sign_in import VertexSignIn
 
 ROLE = "reasoning"
 
@@ -62,8 +63,7 @@ _DISCOVERY_PROMPT = (
     "a short name (usually the directory name or the manifest's package name), "
     "a kind (service | frontend | library | job | infra | other), a one-line "
     "description, and the languages/frameworks you can see in its manifest. "
-    "Return at most 25 units. When you have enough evidence, stop calling "
-    "tools and return the structured result."
+    "Return at most 25 units."
 )
 
 
@@ -130,9 +130,7 @@ _DEPENDENCY_PROMPT = (
     "conservative — omit if there's no clear signal.\n"
     "Note a third party can be BOTH (e.g. you call Stripe's API = provider, and "
     "Stripe calls your webhook = consumer). Do not include this project "
-    "itself, its repository, or other workspace projects as external. When "
-    "you have enough evidence, stop calling tools and return the structured "
-    "result."
+    "itself, its repository, or other workspace projects as external."
 )
 
 
@@ -228,10 +226,11 @@ class LLMTopologyInference:
         return self._config.get("model_name") or self._config.get("model", "")
 
     def _default_agent(self, log):
+        config = VertexSignIn.prepare(self._config)
         return LLMAgent(
-            model=self._config["model"],
-            api_key=self._config.get("api_key"),
-            base_url=self._config.get("base_url"),
+            model=config["model"],
+            api_key=config.get("api_key"),
+            base_url=config.get("base_url"),
             log=log,
         )
 

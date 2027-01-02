@@ -15,6 +15,7 @@ class DeploymentStrategy(StrEnum):
     DEPLOY_BRANCH = "deploy_branch"
     DEFAULT_BRANCH = "default_branch"
     REPORTED = "reported"
+    UPLOADS = "uploads"
 
     @property
     def label(self) -> str:
@@ -25,11 +26,19 @@ class DeploymentStrategy(StrEnum):
         return _DESCRIPTIONS[self]
 
     @classmethod
-    def detection_order(cls) -> tuple[DeploymentStrategy, ...]:
+    def detection_order(cls, uploaded: bool = False) -> tuple[DeploymentStrategy, ...]:
         """The strategies ``AUTO`` tries, most precise first. The default
         branch comes last: every repository has one, so it always answers,
-        but it only approximates a deployment."""
+        but it only approximates a deployment. A project of uploaded builds
+        has no repository: each version uploaded is its delivery."""
+        if uploaded:
+            return (cls.UPLOADS,)
         return (cls.ENVIRONMENTS, cls.RELEASE_TAGS, cls.DEFAULT_BRANCH)
+
+    @classmethod
+    def for_uploads(cls) -> tuple[DeploymentStrategy, ...]:
+        """What a project of uploaded builds can be measured by."""
+        return (cls.AUTO, cls.UPLOADS, cls.REPORTED)
 
     @classmethod
     def choices(cls) -> list[tuple[str, str]]:
@@ -44,6 +53,7 @@ _LABELS = {
     DeploymentStrategy.DEPLOY_BRANCH: "Pushes to a deploy branch",
     DeploymentStrategy.DEFAULT_BRANCH: "Pushes to the default branch",
     DeploymentStrategy.REPORTED: "Reported to GitGrit",
+    DeploymentStrategy.UPLOADS: "Uploaded versions",
 }
 
 _DESCRIPTIONS = {
@@ -63,4 +73,5 @@ _DESCRIPTIONS = {
         "an approximation otherwise."
     ),
     DeploymentStrategy.REPORTED: "Each deployment your pipeline reports to the GitGrit API.",
+    DeploymentStrategy.UPLOADS: "Each new version uploaded to the default branch.",
 }

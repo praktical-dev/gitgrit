@@ -12,11 +12,12 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       files = project.list_files()
       readme_files = [f for f in files if f.lower().startswith("readme")]
 
       if readme_files:
+          evidence.present(readme_files[0], claim=f"{readme_files[0]} is the project's README", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -24,6 +25,7 @@ code: |
               "details": {"readme_files": readme_files},
           }
 
+      evidence.absent("[Rr][Ee][Aa][Dd][Mm][Ee]*", claim="No README file (any case or extension) is committed", supports="fail")
       return {
           "passed": False,
           "score": 0,

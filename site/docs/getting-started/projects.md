@@ -77,6 +77,7 @@ A standard can limit which events and branches it runs on. See [Writing Standard
 - **Results**: each branch's score and its commits, each with its own score and every standard's message
 - **Delivery**: how the project ships: deployments, lead time and pull requests ([Delivery Metrics](../features/delivery.md))
 - **Standards**: attach and detach standards and set their [importance](#importance)
+- **Compliance report**: every attached standard with its evidence, to print or save as PDF ([Compliance Reports](../features/reports.md#one-projects-report))
 - **Get your Badge**: an embeddable score badge for your README ([Compliance Badges](../features/badges.md))
 - **Edit**: lifecycle and owner. **Remove** deletes the project, its results and its webhook.
 
@@ -100,7 +101,7 @@ Feature branches get their own grade, from their own newest commit, without touc
 
 ![Results on a feature branch](../images/app/project-results-branch.jpg){ .gg-shot loading=lazy }
 
-Open any result for its full message, details and the run's log. For an [AI standard](../features/ai.md), the log shows each file the model read and the tokens it spent.
+Open any result for its [evidence](../features/evidence.md), full message, details and the run's log. For an [AI standard](../features/ai.md), the log shows each file the model read and the tokens it spent.
 
 ## Importance
 

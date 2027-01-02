@@ -14,11 +14,37 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  import fnmatch
+
+
+  def _any_case(name):
+      """An fnmatch pattern for ``name`` in any letter case."""
+      return "".join(f"[{c.upper()}{c.lower()}]" if c.isalpha() else c for c in name)
+
+
+  def _cite_absent(evidence, files, broad, narrow, claim, supports):
+      """Cite that no file matches ``broad``, or, when some file does (one
+      the check does not count), each ``narrow`` pattern no file matches.
+      GitGrit re-checks each pattern against the file list with fnmatch."""
+      def unmatched(pattern):
+          return not any(fnmatch.fnmatchcase(f, pattern) for f in files)
+
+      for pattern in [broad] if unmatched(broad) else narrow:
+          if unmatched(pattern):
+              evidence.absent(pattern, claim=claim, supports=supports)
+
+
+  def evaluate(project, evidence):
       files = project.list_files()
-      has_dockerfile = any(f.split("/")[-1].lower().startswith("dockerfile") for f in files)
+      dockerfiles = [f for f in files if f.split("/")[-1].lower().startswith("dockerfile")]
+      has_dockerfile = bool(dockerfiles)
 
       if not has_dockerfile:
+          stem = _any_case("dockerfile")
+          _cite_absent(
+              evidence, files, f"*{stem}*", [f"{stem}*", f"*/{stem}*"],
+              claim="No Dockerfile is committed, so a .dockerignore is not required", supports="pass",
+          )
           return {
               "passed": True,
               "score": 100,
@@ -27,6 +53,7 @@ code: |
           }
 
       if ".dockerignore" in files:
+          evidence.present(".dockerignore", claim=".dockerignore keeps unneeded files out of the build context", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -34,6 +61,8 @@ code: |
               "details": {},
           }
 
+      evidence.present(dockerfiles[0], claim=f"{dockerfiles[0]} is a Dockerfile, so a .dockerignore is needed", supports="fail")
+      evidence.absent(".dockerignore", claim="No .dockerignore at the project root", supports="fail")
       return {
           "passed": False,
           "score": 0,

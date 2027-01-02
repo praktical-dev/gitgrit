@@ -7,6 +7,39 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.35.0] - 2027-01-02
+
+- Guided tour: whoever starts a workspace is led, on the real pages, from installing standards to a first grade with its evidence, a standard of their own, a compliance report, a connected agent and how to read the dashboard. It lights the button to click next and never opens a page for you. Everyone who joins later gets a short tour of what is there. "Take the tour" in the profile menu starts it again
+- New page "Connect your agent": install the command line, sign in, and the note to put in `AGENTS.md`
+- New Standard: **Start from an example** fills in a small standard that works and records evidence
+- Pre-flight checklist: standards first, then the connection and the project
+- Admin, **Guided tour**: every tour taken, step by step, with its time, rating and comment, then the totals. The tour ends by asking how useful it was, and ending it early asks why; both can be skipped. People, workspaces and comments are cleared after 12 months (`TOUR_RUN_RETENTION_DAYS`). Nothing leaves your own instance's database, except comments, which reach your superusers by email like feedback does
+- Clark, GitGrit's badger, answers the feedback button, with a link to the docs at the top of the chat
+- Staging links to staging: `DOCS_URL` is the website the app links to, and `DOCS_APP_URL` the app the website links to. Both default to production
+- Privacy Policy: what the guided tour records, why, and for how long
+
+## [0.34.1] - 2027-01-01
+
+- Standards that `import yaml` work again: 0.34.0 left the library out of the sandbox
+
+## [0.34.0] - 2027-01-01
+
+- AI standards no longer end in an error when the model leaves the verdict out of its answer: it is asked again
+- AI providers are called by GitGrit's own small client instead of LiteLLM, which is gone along with the 30 or so packages it brought
+- AI runs cost fewer tokens on every provider: the model answers in its last turn instead of an extra one, and file lists and contents are sent more compactly. `list_files` takes an optional directory
+- AI runs on Claude read the conversation so far from the prompt cache, at a tenth of the input price or less, and every run records its cached tokens
+- New AI providers: xAI, DeepSeek, Groq, OpenRouter and any OpenAI-compatible endpoint
+- Google Vertex AI works: it signs in with a service account, whose key stays out of the sandbox
+
+## [0.33.0] - 2027-01-01
+
+- Evidence: every result shows the exact lines and files it rests on, read back and verified by GitGrit at the commit the run read
+- Compliance reports: pick standards by label and projects by stack, see results and gaps with their evidence, as of any past day; save copies, PDF and JSON
+- Marketplace standards record evidence: update the ones you installed to get it
+- A run started without a commit (attaching a standard, **Run**) reads the commit its check names, not wherever the branch is by then
+- Delivery metrics: each new version uploaded to an artifact project's default branch counts as a delivery
+- Privacy Policy and DPA: what evidence GitGrit stores, why, and for how long
+
 ## [0.32.1] - 2027-01-01
 
 - Dashboard: fits phones and tablets (gauges, tables, AI budgets and the stack map), and nothing on it covers the navbar when it scrolls

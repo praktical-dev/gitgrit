@@ -17,12 +17,25 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def _line_of(content, text, after=None):
+      """The number (from 1) of the first line holding ``text``, searching
+      from the first line holding ``after``; None when there is none."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      start = 0
+      if after is not None:
+          start = next((i for i, line in enumerate(lines) if after in line), None)
+          if start is None:
+              return None
+      return next((i + 1 for i in range(start, len(lines)) if text in lines[i]), None)
+
+
+  def evaluate(project, evidence):
       import json
 
       SETTINGS_PATH = ".claude/settings.json"
       files = set(project.list_files())
       if SETTINGS_PATH not in files:
+          evidence.absent(SETTINGS_PATH, claim=f"No {SETTINGS_PATH} is committed, so there are no allow rules to check", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -32,6 +45,7 @@ code: |
 
       content = project.get_file_content(SETTINGS_PATH)
       if content is None:
+          evidence.present(SETTINGS_PATH, claim=f"{SETTINGS_PATH} could not be read, so its rules were not checked", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -42,6 +56,12 @@ code: |
       try:
           settings = json.loads(content)
       except json.JSONDecodeError as exc:
+          claim = f"{SETTINGS_PATH} is not valid JSON: {exc.msg} (line {exc.lineno}, column {exc.colno})"
+          lines = content.replace("\r\n", "\n").split("\n")
+          if exc.lineno <= len(lines) and lines[exc.lineno - 1].strip():
+              evidence.quote(SETTINGS_PATH, exc.lineno, claim=claim, supports="fail")
+          else:
+              evidence.present(SETTINGS_PATH, claim=claim, supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -71,6 +91,13 @@ code: |
       blanket = [rule for rule in allow if isinstance(rule, str) and rule in BLANKET_PATTERNS]
 
       if blanket:
+          for rule in list(dict.fromkeys(blanket))[:20]:
+              claim = f"The allow rule {rule} in {SETTINGS_PATH} skips the permission prompt far too broadly"
+              line = _line_of(content, json.dumps(rule), after='"allow"')
+              if line:
+                  evidence.quote(SETTINGS_PATH, line, claim=claim, supports="fail")
+              else:
+                  evidence.present(SETTINGS_PATH, claim=claim, supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -78,6 +105,12 @@ code: |
               "details": {"blanket_rules": blanket, "blanket_patterns": sorted(BLANKET_PATTERNS)},
           }
 
+      claim = f"The allow list in {SETTINGS_PATH} has {len(allow)} rule(s), none of them a blanket rule such as Bash(*)"
+      line = _line_of(content, '"allow"') if allow else None
+      if line:
+          evidence.quote(SETTINGS_PATH, line, claim=claim, supports="pass")
+      else:
+          evidence.present(SETTINGS_PATH, claim=claim, supports="pass")
       return {
           "passed": True,
           "score": 100,

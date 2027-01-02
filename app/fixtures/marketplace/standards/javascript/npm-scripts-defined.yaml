@@ -16,6 +16,7 @@ criteria:
     - TypeScript
 code: |
   import json
+  import re
 
   EXPECTED_SCRIPTS = {
       "dev": ["dev", "start", "serve"],
@@ -23,9 +24,36 @@ code: |
       "test": ["test", "test:unit", "test:e2e"],
   }
 
-  def evaluate(project):
+  def _key_line(lines, key, start=1):
+      """The number (from 1) of the first line, from ``start`` on, holding the
+      JSON key ``key``; None when there is none."""
+      pattern = re.compile(re.escape(json.dumps(key)) + r"\s*:")
+      return next((n for n in range(start, len(lines) + 1) if pattern.search(lines[n - 1])), None)
+
+  def _object_end(lines, start, key):
+      """The line where the JSON object under ``key`` (on line ``start``)
+      closes, at most 199 lines further on."""
+      depth = 0
+      for n in range(start, min(len(lines), start + 199) + 1):
+          text = lines[n - 1]
+          if n == start:
+              text = text[text.index(json.dumps(key)) + len(json.dumps(key)):]
+          for ch in text:
+              if ch == "{":
+                  depth += 1
+              elif ch == "}":
+                  depth -= 1
+                  if depth <= 0:
+                      return n
+      return start
+
+  def evaluate(project, evidence):
       content = project.get_file_content("package.json")
       if not content:
+          if content is None and "package.json" not in project.list_files():
+              evidence.absent("package.json", claim="No package.json at the project root", supports="fail")
+          else:
+              evidence.present("package.json", claim="package.json is empty or could not be read", supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -35,7 +63,13 @@ code: |
 
       try:
           pkg = json.loads(content)
-      except Exception:
+      except Exception as exc:
+          lines = content.replace("\r\n", "\n").split("\n")
+          lineno = getattr(exc, "lineno", None)
+          if lineno and lineno <= len(lines) and lines[lineno - 1].strip():
+              evidence.quote("package.json", lineno, claim=f"package.json is not valid JSON: {exc.msg} (line {lineno}, column {exc.colno})", supports="fail")
+          else:
+              evidence.present("package.json", claim="package.json is not valid JSON", supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -58,6 +92,22 @@ code: |
 
       score = int(len(found) / len(EXPECTED_SCRIPTS) * 100)
       passed = len(missing) == 0
+
+      lines = content.replace("\r\n", "\n").split("\n")
+      scripts_line = _key_line(lines, "scripts") if isinstance(scripts, dict) else None
+      for category, name in found.items():
+          line = _key_line(lines, name, scripts_line) if scripts_line else None
+          claim = f"package.json defines the {name} script ({category})"
+          if line:
+              evidence.quote("package.json", line, claim=claim, supports="pass")
+          else:
+              evidence.present("package.json", claim=claim, supports="pass")
+      for category in missing:
+          claim = f"package.json scripts have nothing for {category} (looked for {', '.join(EXPECTED_SCRIPTS[category])})"
+          if scripts_line:
+              evidence.quote("package.json", scripts_line, _object_end(lines, scripts_line, "scripts"), claim=claim, supports="fail")
+          else:
+              evidence.present("package.json", claim=claim, supports="fail")
 
       if passed:
           return {

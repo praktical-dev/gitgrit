@@ -1,0 +1,13 @@
+{# The dialog an evidence item's proof opens in; include once per page that lists evidence. #}
+<dialog id="evidence_proof_modal" class="modal" aria-labelledby="evidence-proof-title">
+  <div class="modal-box max-w-5xl">
+    <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" aria-label="Close">✕</button></form>
+    <div id="evidence-proof-body"><p class="text-sm opacity-60">Loading the proof…</p></div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+<script>
+  document.getElementById("evidence_proof_modal").addEventListener("close", () => {
+    document.getElementById("evidence-proof-body").innerHTML = '<p class="text-sm opacity-60">Loading the proof…</p>';
+  });
+</script>

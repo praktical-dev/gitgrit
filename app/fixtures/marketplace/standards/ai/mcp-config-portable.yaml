@@ -14,11 +14,24 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def _line_of(content, text, after=None):
+      """The number (from 1) of the first line holding ``text``, searching
+      from the first line holding ``after``; None when there is none."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      start = 0
+      if after is not None:
+          start = next((i for i, line in enumerate(lines) if after in line), None)
+          if start is None:
+              return None
+      return next((i + 1 for i in range(start, len(lines)) if text in lines[i]), None)
+
+
+  def evaluate(project, evidence):
       import json
 
       files = set(project.list_files())
       if ".mcp.json" not in files:
+          evidence.absent(".mcp.json", claim="No .mcp.json is committed, so there is no MCP config to check", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -28,6 +41,7 @@ code: |
 
       content = project.get_file_content(".mcp.json")
       if content is None:
+          evidence.present(".mcp.json", claim=".mcp.json could not be read, so it was not checked", supports="pass")
           return {
               "passed": True,
               "score": 100,
@@ -38,6 +52,12 @@ code: |
       try:
           config = json.loads(content)
       except json.JSONDecodeError as exc:
+          claim = f".mcp.json is not valid JSON: {exc.msg} (line {exc.lineno}, column {exc.colno})"
+          lines = content.replace("\r\n", "\n").split("\n")
+          if exc.lineno <= len(lines) and lines[exc.lineno - 1].strip():
+              evidence.quote(".mcp.json", exc.lineno, claim=claim, supports="fail")
+          else:
+              evidence.present(".mcp.json", claim=claim, supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -47,6 +67,7 @@ code: |
 
       LOCALHOST_HOSTS = ("localhost", "127.0.0.1", "0.0.0.0", "::1")
       issues = []
+      portable = []
       servers = config.get("mcpServers", {}) if isinstance(config, dict) else {}
       for name, server in servers.items():
           if not isinstance(server, dict):
@@ -54,8 +75,21 @@ code: |
           url = server.get("url", "") or ""
           if any(h in url for h in LOCALHOST_HOSTS):
               issues.append({"server": name, "url": url})
+          elif url:
+              portable.append({"server": name, "url": url})
+
+      def cite(entry, claim, supports):
+          line = None
+          if isinstance(entry["url"], str):
+              line = _line_of(content, json.dumps(entry["url"]), after=json.dumps(entry["server"]))
+          if line:
+              evidence.quote(".mcp.json", line, claim=claim, supports=supports)
+          else:
+              evidence.present(".mcp.json", claim=claim, supports=supports)
 
       if issues:
+          for issue in issues[:20]:
+              cite(issue, f"MCP server {issue['server']} points at {issue['url']}, which only works on the author's machine", "fail")
           return {
               "passed": False,
               "score": 50,
@@ -63,6 +97,14 @@ code: |
               "details": {"issues": issues},
           }
 
+      for entry in portable[:20]:
+          cite(entry, f"MCP server {entry['server']} points at {entry['url']}, which is not localhost", "pass")
+      if not portable:
+          evidence.present(
+              ".mcp.json",
+              claim=f".mcp.json is valid JSON and none of its {len(servers)} MCP server(s) uses a localhost URL",
+              supports="pass",
+          )
       return {
           "passed": True,
           "score": 100,

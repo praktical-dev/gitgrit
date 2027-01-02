@@ -90,7 +90,7 @@ class RecordedPerRunTests(_Job, TestCase):
             self.run_job([run])
         run.refresh_from_db()
         assert seen["config"]["llm_roles"] == ROLES
-        assert (run.uses_llm, run.memory_limit_mb) == (True, 512)
+        assert (run.uses_llm, run.memory_limit_mb) == (True, 256)
 
     def test_a_sandbox_that_reports_no_resources_leaves_them_not_recorded(self):
         run = self.execution()

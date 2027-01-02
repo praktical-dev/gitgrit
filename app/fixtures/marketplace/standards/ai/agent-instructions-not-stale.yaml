@@ -15,7 +15,7 @@ criteria:
     - push
     - manual
 code: |
-  def evaluate(project):
+  def evaluate(project, evidence):
       from datetime import datetime, timezone, timedelta
 
       MAX_AGE_DAYS = 30
@@ -30,6 +30,8 @@ code: |
       found = [c for c in candidates if c in files]
 
       if not found:
+          for path in candidates:
+              evidence.absent(path, claim=f"No {path} is committed", supports="fail")
           return {
               "passed": False,
               "score": 0,
@@ -44,8 +46,10 @@ code: |
       reference_str = meta.get("updated_at") or meta.get("created_at") or ""
       try:
           now = datetime.fromisoformat(reference_str.replace("Z", "+00:00"))
+          reference = f"the repository's last update ({now.date().isoformat()})"
       except ValueError:
           now = datetime.now(timezone.utc)
+          reference = f"today ({now.date().isoformat()})"
 
       threshold = now - timedelta(days=MAX_AGE_DAYS)
       stale = []
@@ -55,17 +59,29 @@ code: |
           if not date_str:
               # Treat unknown commit dates as fresh — better than false-failing.
               fresh.append({"path": path, "last_modified": None})
+              evidence.present(path, claim=f"{path} has no known last-commit date, so it counts as fresh", supports="pass")
               continue
           try:
               last_modified = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
           except ValueError:
               fresh.append({"path": path, "last_modified": date_str})
+              evidence.present(path, claim=f"{path} has an unreadable last-commit date ({date_str}), so it counts as fresh", supports="pass")
               continue
           if last_modified < threshold:
               age_days = (now - last_modified).days
               stale.append({"path": path, "last_modified": date_str, "age_days": age_days})
+              evidence.present(
+                  path,
+                  claim=f"{path} was last changed on {last_modified.date().isoformat()}, {age_days} days before {reference}: older than {MAX_AGE_DAYS} days",
+                  supports="fail",
+              )
           else:
               fresh.append({"path": path, "last_modified": date_str})
+              evidence.present(
+                  path,
+                  claim=f"{path} was last changed on {last_modified.date().isoformat()}, within {MAX_AGE_DAYS} days of {reference}",
+                  supports="pass",
+              )
 
       if not stale:
           return {

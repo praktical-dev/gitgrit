@@ -19,6 +19,7 @@ from __future__ import annotations
 from django.db.models import Q
 
 from app.application.standard_engine import literal_ref
+from app.domain.standard_criteria import bare_ref
 from app.domain.models import Project, ProjectStandard, StandardExecution
 
 Status = StandardExecution.Status
@@ -59,6 +60,34 @@ def current_results(projects, statuses=FINISHED, exclude_execution_ids=(), branc
         .order_by("project_id", "standard_id", "-created_at")
         .distinct("project_id", "standard_id")
     )
+
+
+def results_at(projects, standards, moment) -> dict:
+    """What each (project, standard) pair read at ``moment``: its newest
+    finished run on the pair's home branch by then, as its id, keyed by
+    (project id, standard id). Any pair with a saved run has one, attached
+    today or not; the caller decides what that means."""
+    projects, standards = list(projects), list(standards)
+    homes = {(p.pk, s.pk): home_branch(p, s) for p in projects for s in standards}
+    defaults = {p.pk: p.default_branch for p in projects}
+    runs = (
+        StandardExecution.objects.filter(
+            project__in=projects, standard__in=standards, status__in=FINISHED, created_at__lte=moment
+        )
+        .order_by("project_id", "standard_id", "ref", "-created_at")
+        .distinct("project_id", "standard_id", "ref")
+        .values_list("pk", "project_id", "standard_id", "ref", "created_at")
+    )
+    newest = {}
+    for pk, project_id, standard_id, ref, ran_at in runs:
+        pair = (project_id, standard_id)
+        home = homes[pair]
+        # A run without a ref read the default branch.
+        if (bare_ref(ref) if ref.startswith("refs/heads/") else ref or defaults[project_id]) != home:
+            continue
+        if pair not in newest or ran_at > newest[pair][1]:
+            newest[pair] = (pk, ran_at)
+    return {pair: pk for pair, (pk, _) in newest.items()}
 
 
 def breakdown(results) -> dict:

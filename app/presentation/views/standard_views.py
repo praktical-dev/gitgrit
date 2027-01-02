@@ -1,4 +1,5 @@
 import json
+from functools import cached_property
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -9,7 +10,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from app.presentation.evidence import EvidenceView
 from app.presentation.bulk_edit_answer import BulkEditAnswer
+from app.application.standard_results import current_results
 from app.application.standard_bulk_edit import StandardBulkEdit
 from app.application.standard_service import StandardService, create_standard_version
 from app.domain import standard_references
@@ -23,6 +26,7 @@ from app.domain.models import (
 from app.domain.standard_validator import validate_standard_code
 from app.infrastructure.sandbox.runner import SandboxRunner
 from app.presentation.smart_table import StandardRow
+from app.presentation.standard_example import StandardExample
 
 EVENT_CHOICES = ["push", "pull_request", "tag"]
 LANGUAGE_CHOICES = [
@@ -67,12 +71,24 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
             return redirect("dashboard")
         return super().dispatch(request, *args, **kwargs)
 
+    @cached_property
+    def example(self) -> StandardExample | None:
+        """The example the page opens with (``?example=``), if any."""
+        return StandardExample.named(self.request.GET.get("example", ""))
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        if self.example and self.request.method == "GET":
+            kwargs["instance"] = self.example.as_standard()
+        return kwargs
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["event_choices"] = EVENT_CHOICES
         context["language_choices"] = LANGUAGE_CHOICES
         context["tenant_labels"] = StandardLabel.objects.filter(tenant=self.request.tenant)
-        context["selected_events"] = []
+        context["example"] = self.example
+        context["selected_events"] = self.example.events if self.example else []
         context["selected_languages"] = []
         context["selected_label_ids"] = []
         context["ref_pattern"] = ""
@@ -142,7 +158,15 @@ class StandardExecutionDetailView(LoginRequiredMixin, DetailView):
             return StandardExecution.objects.none()
         return StandardExecution.objects.filter(
             project__tenant=tenant
-        ).select_related("project", "standard")
+        ).select_related("project", "standard").prefetch_related("evidence")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["evidence_items"] = EvidenceView.all_of(self.object)
+        ctx["evidence_summary"] = self.object.evidence_summary
+        # Whether the project's compliance report reads this very run.
+        ctx["in_report"] = any(r.pk == self.object.pk for r in current_results([self.object.project]))
+        return ctx
 
 
 class StandardDetailView(LoginRequiredMixin, DetailView):

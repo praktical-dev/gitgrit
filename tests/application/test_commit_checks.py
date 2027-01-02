@@ -90,6 +90,15 @@ class PinHeadCommitsTests(TestCase):
         self.assertEqual(check.commit_sha, "b" * 40)
         self.assertEqual(check.committed_at.isoformat(), "2026-10-02T09:00:00+00:00")
 
+    def test_the_runs_at_hand_read_the_commit_just_pinned(self):
+        check = self._run()
+        baker.make("app.StandardExecution", project=self.project, standard=self.standard, commit_check=check)
+        executions = self._executions()
+        with mock.patch.object(commit_checks, "resolve_head_commit", return_value={"sha": "b" * 40}):
+            pin_head_commits(self.project, executions)
+
+        self.assertEqual([e.commit_check.commit_sha for e in executions], ["b" * 40] * 2)
+
     def test_a_pinned_check_is_left_alone(self):
         check = self._run(sha="c" * 40)
         with mock.patch.object(commit_checks, "resolve_head_commit") as resolve:

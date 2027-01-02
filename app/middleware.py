@@ -49,6 +49,8 @@ class TenantMiddleware:
 
     def __call__(self, request):
         request.tenant = None
+        # The user's own membership of it; None in the support view.
+        request.membership = None
         request.tenant_is_support_view = False
 
         if not request.user.is_authenticated or request.path.startswith(
@@ -92,6 +94,7 @@ class TenantMiddleware:
 
         if membership:
             request.tenant = membership.tenant
+            request.membership = membership
             request.session[ACTIVE_TENANT_KEY] = str(membership.tenant.id)
             # A real membership is never a support view; a leftover timestamp
             # would only make the next foreign id look pre-authorised.

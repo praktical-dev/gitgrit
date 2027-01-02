@@ -124,6 +124,28 @@ date_str = project.get_file_last_commit_date("CLAUDE.md")
 # "2026-04-15T10:23:00Z" or None
 ```
 
+## Evidence
+
+Every result, passing or failing, should cite why. Name a parameter `evidence` and
+record each location the result rests on; it comes back with the result.
+
+- `evidence.quote(path, start_line, end_line=None, text=None, claim="", supports="fail")`:
+  these lines say this text. Leave `text` out to quote the whole lines; give it to cite
+  just that text, whose exact span on the lines is found for you.
+- `evidence.span(path, (line, column), (line, column), claim="", supports="fail")`: the text
+  between two cursors. Columns count from 1 as an editor shows them; the end cursor sits
+  just after the last character.
+- `evidence.find(path, text, claim="", supports="fail")`: quote the first place `text` appears.
+- `evidence.present(path_or_glob, claim="", supports="pass")`: a file exists.
+- `evidence.absent(path_or_glob, claim="", supports="fail")`: no file matches.
+
+`supports` is `"pass"` or `"fail"`: which way the item points. `claim` is one sentence a
+reviewer reads. Add `repository=True` for a path outside a monorepo project's directory.
+After the run GitGrit re-reads every location itself, at the commit the run read, and marks
+each item verified or a mismatch, so cite only what the files say. LLM standards get their
+model's citations recorded automatically. Evidence can also be returned as an `evidence`
+list of dicts with the same fields (`kind`: `quote`, `file_present` or `file_absent`).
+
 ## Return Format
 
 Your `evaluate(project)` function must return a dict with exactly these keys:
@@ -140,9 +162,10 @@ Your `evaluate(project)` function must return a dict with exactly these keys:
 ## Complete Example
 
 ```python
-def evaluate(project):
+def evaluate(project, evidence):
     content = project.get_file_content(".github/CODEOWNERS")
     if content is None:
+        evidence.absent(".github/CODEOWNERS", claim="No CODEOWNERS file is committed")
         return {
             "passed": False,
             "score": 0,
@@ -151,12 +174,14 @@ def evaluate(project):
         }
     lines = [l.strip() for l in content.splitlines() if l.strip() and not l.startswith("#")]
     if not lines:
+        evidence.present(".github/CODEOWNERS", claim="CODEOWNERS exists but assigns no owners", supports="fail")
         return {
             "passed": False,
             "score": 30,
             "message": "CODEOWNERS file exists but has no ownership rules",
             "details": {"line_count": 0},
         }
+    evidence.find(".github/CODEOWNERS", lines[0], claim="CODEOWNERS assigns owners", supports="pass")
     return {
         "passed": True,
         "score": 100,

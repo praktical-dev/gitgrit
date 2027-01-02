@@ -4,7 +4,7 @@ title: Privacy Policy
 
 # Privacy Policy
 
-*Effective 2026-11-26.*
+*Effective 2027-01-02.*
 
 ## 1. About this notice
 
@@ -22,8 +22,11 @@ The controller is Kfir Zvi, self-employed (autónomo) in Spain, NIF Z5107624L, C
 - **Workspace metadata.** Workspace name, membership roles, invitations, and API tokens you create.
 - **Platform credentials.** Access tokens you provide for GitHub or GitLab connections. These are encrypted at rest with Fernet and used only to fetch repository data needed to evaluate the standards you have enabled.
 - **Repository data.** Depending on which standards you have enabled, this may include repository metadata, file contents, commit history, member lists, and branch-protection settings, retrieved on demand to evaluate those standards. We do not browse repositories beyond what your standards request.
+- **Evidence.** When a standard runs, it points at what its result rests on, and we store that as evidence: the lines it quotes with up to six lines on each side, the file's path and commit, a hash of the file, and, when a file is missing, the names of the files that were searched. We store evidence for one reason: to show the members of your workspace why a standard passed or failed. It covers only what your standards check. Nothing outside the scope of a standard's check is stored as evidence, and we keep no other copy of your repositories' files.
+- **Uploaded builds.** If you upload a build to an artifact project, we store the archive you uploaded so that your standards can check it and you can open the files they point at.
 - **Webhook deliveries.** Push, pull-request, and tag events that your connected repositories deliver to GitGrit. These are consumed to trigger standard runs and are not stored as a separate record beyond what is captured in the resulting standard execution.
-- **Standard execution records.** Inputs, outputs, status, score, and timing of each standard run.
+- **Standard execution records.** Inputs, outputs (including any message, details, and log the standard writes), status, score, and timing of each standard run.
+- **Guided tour activity.** When you take the guided tour in the app: which steps you did, skipped or stopped at, how long each was on your screen, and the rating, reason or comment you choose to give.
 - **Service logs.** IP address, user-agent, request path, and timestamps for security, debugging, and abuse prevention.
 - **Support correspondence.** Messages you send to our support, security, or privacy mailboxes.
 - **Website analytics and session replay (only with your consent).** If you accept analytics on [gitgrit.dev](https://gitgrit.dev), PostHog collects the pages you view, clicks, scroll depth, referrer, campaign (UTM) tags, approximate location (country and region), and browser and device type; stores an anonymous visitor ID in a cookie, so your visits on different days are linked to one another; and records your sessions on the site: mouse movements, clicks, scrolling, the pages you see, and browser console and network timings. Form inputs are masked and never recorded. Your approximate location is looked up from your IP address, and the IP address is then deleted before anything is stored. We never link this data to your name or email address. Until you accept, no analytics runs at all.
@@ -36,8 +39,10 @@ We process personal data for the following purposes and on the following legal b
 | Purpose | Legal basis |
 | --- | --- |
 | Provide the Service (account creation, standard execution, badges, API, CLI). | Performance of a contract with you or your organization. |
+| Store evidence, to show your workspace why each standard passed or failed. We use it for nothing else. | Performance of a contract with you or your organization. |
 | Secure the Service (rate limiting, abuse detection, fraud prevention, audit logging). | Legitimate interests in keeping the Service available and trustworthy. |
 | Operate, maintain, and improve the Service (debugging, performance tuning, aggregate usage analysis). | Legitimate interests in operating and improving the Service. |
+| See how well the guided tour works, and improve it. | Legitimate interests in improving the Service. |
 | Understand how visitors find and use our website (website analytics and session replay). | Consent, which you can withdraw at any time with **Cookie settings** in the site footer. |
 | Arrange and hold a demo you booked. | Steps taken at your request before entering into a contract. |
 | Respond to support, security, or privacy requests. | Performance of a contract; legitimate interests; legal obligation where applicable. |
@@ -55,9 +60,12 @@ The Service is hosted in the European Union (AWS region `eu-north-1`, Stockholm,
 
 - **Account data.** Kept while the account is active. Deleted or anonymized within thirty (30) days of account closure, subject to the backup window in §8.
 - **Encrypted access tokens.** Kept only while the connection exists; deleted when you remove the connection.
-- **Repository data fetched for evaluation.** Cached only as long as needed to complete a standard run; not persisted in raw form.
+- **Repository data fetched for evaluation.** Cached only as long as needed to complete a standard run. We keep only the evidence described in §3, not the files themselves.
+- **Evidence.** Kept with the standard execution record it belongs to, and deleted with it. When someone in your workspace saves a copy of a report, the copy keeps its evidence until your workspace deletes the copy, the report, or itself.
+- **Uploaded builds.** Kept until you delete the project.
 - **Webhook deliveries.** Not retained as a separate record; the resulting standard execution record applies (see below).
 - **Standard execution records.** Twelve (12) months, after which they are aggregated for trend analysis without identifying individuals.
+- **Guided tour activity.** Twelve (12) months, after which we delete who it was, the workspace and the comment, and keep only the numbers. A comment you send also reaches our team as a message, kept like support correspondence.
 - **Service logs.** Thirty (30) days.
 - **Security audit logs.** Twelve (12) months for integrity and incident-investigation purposes.
 - **Support correspondence.** Twenty-four (24) months from the last message in the thread.
