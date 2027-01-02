@@ -81,7 +81,7 @@ class GitHubProvider(BaseProvider):
 
     def get_file_content(self, path: str) -> str | None:
         ref = urllib.parse.quote(self._read_ref(), safe="")
-        return self._get_raw(f"/repos/{self.full_path}/contents/{path}?ref={ref}")
+        return self._get_raw(f"/repos/{self.full_path}/contents/{urllib.parse.quote(path)}?ref={ref}")
 
     def list_files(self) -> list[str]:
         branch = urllib.parse.quote(self._read_ref(), safe="")
