@@ -1,6 +1,6 @@
 ---
-title: "GitGrit vs Port: engineering standards compared"
-description: "Port's scorecards need a data model, blueprints and integrations first. With GitGrit, connect a repo, pick ready-made standards and see your grade in minutes."
+title: "GitGrit vs Port: Scorecards and Standards Compared"
+description: "Port's scorecards grade your software catalog. GitGrit checks the code in every repo, on every push. See how they differ, and how to use them together."
 ---
 
 # GitGrit vs Port
