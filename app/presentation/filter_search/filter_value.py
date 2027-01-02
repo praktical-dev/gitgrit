@@ -7,7 +7,7 @@ from dataclasses import dataclass
 class FilterValue:
     """One value a filter field can take: ``value`` is what the query says
     (lower case, as rows say it), ``label`` how menus and suggestions show it.
-    ``picture``: a static file menus show beside it."""
+    ``picture``: the address of one menus show beside it."""
 
     value: str
     label: str

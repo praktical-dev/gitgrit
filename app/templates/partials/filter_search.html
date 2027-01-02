@@ -3,7 +3,7 @@ for free words and qualifiers (is:attached label:ci,security -importance:minor) 
 and their values as you type, and a menu button per choice field that ticks values into the same
 query. It filters the data-filter-row elements in the nearest data-filter-scope (script:
 app/static/app/filter_search/).{% endcomment %}
-{% load static %}<div class="gg-filter-search" data-filter-search>
+<div class="gg-filter-search" data-filter-search>
   {{ config|json_script }}
   <div class="relative">
     <label class="input input-bordered flex w-full items-center gap-2">
@@ -39,7 +39,7 @@ app/static/app/filter_search/).{% endcomment %}
               <button type="button" class="gg-filter-option" role="menuitemcheckbox" aria-checked="false"
                       data-filter-option data-key="{{ field.key }}" data-value="{{ value.value }}">
                 <svg xmlns="http://www.w3.org/2000/svg" class="gg-filter-check" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4.02Z" clip-rule="evenodd"/></svg>
-                {% if value.picture %}<img src="{% static value.picture %}" alt="" class="gg-label-picture" width="768" height="515" loading="lazy">{% endif %}
+                {% if value.picture %}<img src="{{ value.picture }}" alt="" class="gg-label-picture" width="768" height="515" loading="lazy">{% endif %}
                 <span class="truncate">{{ value.label }}</span>
               </button>
             {% empty %}

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from app.application.marketplace_library import label_catalogue
 from app.presentation.filter_search.filter_field import FilterField
 from app.presentation.filter_search.filter_value import FilterValue
+from app.presentation.label_picture_url import label_picture_url
 
 
 class StandardFilterFields:
@@ -13,12 +13,12 @@ class StandardFilterFields:
         self.standards = list(standards)
 
     def label(self) -> FilterField:
-        pictures = {label.name: label.picture for s in self.standards for label in s.labels.all()}
+        pictures = {label.name: label_picture_url(label) for s in self.standards for label in s.labels.all()}
         return FilterField(
             key="label",
             label="Label",
             values=tuple(
-                FilterValue(name.lower(), name, label_catalogue().picture_path(name, pictures[name]))
+                FilterValue(name.lower(), name, pictures[name])
                 for name in sorted(pictures, key=str.lower)
             ),
             has_menu=True,

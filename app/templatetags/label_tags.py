@@ -2,14 +2,13 @@
 ``label`` is a workspace's own (``StandardLabel``) or a library label's name."""
 from django import template
 
-from app.application.marketplace_library import label_catalogue
+from app.presentation.label_picture_url import label_picture_url
 
 register = template.Library()
 
 
 def _shown(label) -> dict:
-    name = getattr(label, "name", label)
-    return {"name": name, "picture": label_catalogue().picture_path(name, getattr(label, "picture", ""))}
+    return {"name": getattr(label, "name", label), "picture": label_picture_url(label)}
 
 
 @register.inclusion_tag("partials/label_chip.html")

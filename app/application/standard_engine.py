@@ -183,7 +183,7 @@ class StandardEngine:
             target = Path(tempfile.mkdtemp(prefix="commit-", dir=SANDBOX_TMP))
             target.chmod(0o755)  # the sandbox's user must be able to read it
             try:
-                archives.extract(upload_storage.read_archive(commit.archive_key), target)
+                archives.extract(upload_storage.read_file(commit.archive_key), target)
             except Exception:
                 shutil.rmtree(target, ignore_errors=True)
                 raise

@@ -1527,6 +1527,35 @@ class APIToken(models.Model):
         return token, raw
 
 
+class LabelPicture(models.Model):
+    """A picture a workspace uploaded for its labels: the small copy, in the
+    uploads storage, named by the hash of its content."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="label_pictures")
+    sha = models.CharField(max_length=64)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "label_pictures"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "sha"], name="unique_label_picture_per_tenant"),
+        ]
+
+    def __str__(self):
+        return self.sha[:12]
+
+    @property
+    def file_key(self) -> str:
+        from app.infrastructure.upload_storage import label_picture_key
+
+        return label_picture_key(self.tenant_id, self.sha)
+
+
 class StandardLabel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(
@@ -1538,6 +1567,10 @@ class StandardLabel(models.Model):
     # The library label whose picture it wears; blank wears its own, if the
     # library has a label of this name (LabelCatalogue.picture_path).
     picture = models.CharField(max_length=100, blank=True, default="")
+    # One the workspace uploaded, worn instead.
+    uploaded_picture = models.ForeignKey(
+        LabelPicture, on_delete=models.SET_NULL, null=True, blank=True, related_name="labels"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

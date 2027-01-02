@@ -1,12 +1,33 @@
-{% load label_tags static %}{% comment %}One label of the Labels dialog: what it looks like, and the pictures it could wear.{% endcomment %}
-<details class="gg-label-choice" name="label-picture">
+{% load label_tags static %}{% comment %}One label of the Labels dialog: what it looks like, and the pictures it could wear:
+the library's, and the workspace's own (``uploaded``). ``error`` is about an upload for ``open_label``.{% endcomment %}
+{% url 'choose_label_picture' label.pk as choose_url %}
+<details class="gg-label-choice" name="label-picture"{% if open_label == label.pk %} open{% endif %}>
   <summary>{% label_chip label %}<span class="text-sm opacity-70">Change picture</span></summary>
+  {% if error and open_label == label.pk %}<p class="mb-3 text-sm text-error" role="alert">{{ error }}</p>{% endif %}
   <div class="gg-label-choices" hx-target="closest details" hx-swap="outerHTML">
+    <form class="gg-label-upload" hx-post="{% url 'upload_label_picture' label.pk %}" hx-encoding="multipart/form-data" hx-trigger="change" hx-target="#label-pictures" hx-swap="innerHTML">
+      <label>
+        <input type="file" name="file" accept="image/png,image/jpeg,image/webp" class="sr-only">
+        <span class="font-semibold">Upload your own</span>
+        <span class="opacity-70">PNG, JPG or WebP,<br>up to 2 MB</span>
+      </label>
+    </form>
+    {% for picture in uploaded %}
+      <div class="gg-label-uploaded">
+        <button type="button" hx-post="{{ choose_url }}" name="uploaded" value="{{ picture.pk }}" aria-pressed="{% if label.uploaded_picture_id == picture.pk %}true{% else %}false{% endif %}">
+          <img src="{% url 'uploaded_label_picture' picture.pk %}" alt="" width="384" height="256" loading="lazy">Yours
+        </button>
+        <button type="button" class="gg-label-remove" aria-label="Delete this picture" title="Delete this picture"
+                hx-post="{% url 'remove_label_picture' picture.pk %}" hx-target="#label-pictures" hx-swap="innerHTML"
+                hx-confirm="Delete this picture?" data-confirm-body="Every label that uses it goes back to its own picture, or to none."
+                data-confirm-action="Delete" data-confirm-danger>&times;</button>
+      </div>
+    {% endfor %}
     {% for option in pictures %}
-      <button type="button" hx-post="{% url 'choose_label_picture' label.pk %}" name="picture" value="{{ option.name }}" aria-pressed="{% if label.picture == option.name %}true{% else %}false{% endif %}">
+      <button type="button" hx-post="{{ choose_url }}" name="picture" value="{{ option.name }}" aria-pressed="{% if label.picture == option.name %}true{% else %}false{% endif %}">
         <img src="{% static option.picture_path %}" alt="" width="768" height="515" loading="lazy">{{ option.title }}
       </button>
     {% endfor %}
-    {% if label.picture %}<button type="button" hx-post="{% url 'choose_label_picture' label.pk %}" name="picture" value="">Remove picture</button>{% endif %}
+    {% if label.picture or label.uploaded_picture_id %}<button type="button" hx-post="{{ choose_url }}" name="picture" value="">Use none</button>{% endif %}
   </div>
 </details>

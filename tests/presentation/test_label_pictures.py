@@ -1,16 +1,19 @@
 """A workspace chooses pictures for its own labels, and writes guidance for its own standards."""
-from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
-from django.urls import reverse
+from io import BytesIO
 
-from app.domain.models import Membership, Standard, StandardLabel, Tenant
-from tests.presentation.test_smart_tables import NON_MANIFEST_STORAGES
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+from PIL import Image
+
+from app.domain.models import LabelPicture, Membership, Standard, StandardLabel, Tenant
+from app.infrastructure import upload_storage
 
 PYTHON = "app/images/labels/python.webp"
 CODE = 'def evaluate(project):\n    return {"passed": True, "score": 100, "message": "OK", "details": {}}\n'
 
 
-@override_settings(STORAGES=NON_MANIFEST_STORAGES)
 class WorkspaceStandardTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username="ada", email="ada@example.com", password="x")
@@ -43,6 +46,77 @@ class WorkspaceStandardTests(TestCase):
         other = StandardLabel.objects.create(tenant=Tenant.objects.create(name="Other", slug="other"), name="theirs")
         self.assertEqual(self.choose(other, "python").status_code, 404)
         self.assertNotIn("theirs", self.client.get(reverse("label_pictures")).content.decode())
+
+    def upload(self, label, color="teal", data=None):
+        if data is None:
+            out = BytesIO()
+            Image.new("RGB", (300, 200), color).save(out, "PNG")
+            data = out.getvalue()
+        return self.client.post(
+            reverse("upload_label_picture", args=[label.pk]), {"file": SimpleUploadedFile("logo.png", data, "image/png")}
+        )
+
+    def test_an_uploaded_picture_shows_and_other_labels_may_wear_it(self):
+        response = self.upload(self.label)
+        self.assertIn("smart-table:reload", response["HX-Trigger"])
+        picture = LabelPicture.objects.get(tenant=self.tenant)
+        address = reverse("uploaded_label_picture", args=[picture.pk])
+        self.assertIn(address, self.listed())
+        served = self.client.get(address)
+        self.assertEqual((served.status_code, served["Content-Type"]), (200, "image/webp"))
+        self.assertIn("private", served["Cache-Control"])
+
+        other = StandardLabel.objects.create(tenant=self.tenant, name="payments")
+        self.client.post(reverse("choose_label_picture", args=[other.pk]), {"uploaded": picture.pk})
+        other.refresh_from_db()
+        self.assertEqual(other.uploaded_picture, picture)
+        self.upload(other)
+        self.assertEqual(LabelPicture.objects.count(), 1)
+
+        self.choose(self.label, "python")
+        self.assertIn(PYTHON, self.listed())
+        self.assertNotIn(address, self.listed())
+
+    def test_another_workspace_neither_sees_nor_uses_it(self):
+        self.upload(self.label)
+        picture = LabelPicture.objects.get()
+        stranger = get_user_model().objects.create_user(username="eve", email="eve@example.com", password="x")
+        theirs = Tenant.objects.create(name="Other", slug="other")
+        Membership.objects.create(user=stranger, tenant=theirs)
+        label = StandardLabel.objects.create(tenant=theirs, name="theirs")
+        self.client.force_login(stranger)
+        address = reverse("uploaded_label_picture", args=[picture.pk])
+        self.assertEqual(self.client.get(address).status_code, 404)
+        self.assertEqual(self.upload(self.label).status_code, 404)
+        self.assertEqual(
+            self.client.post(reverse("choose_label_picture", args=[label.pk]), {"uploaded": picture.pk}).status_code, 404
+        )
+        self.assertEqual(self.client.post(reverse("remove_label_picture", args=[picture.pk])).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(address).status_code, 302)
+
+    def test_a_refused_picture_says_why_and_changes_nothing(self):
+        self.choose(self.label, "python")
+        self.assertContains(self.upload(self.label, data=b"not a picture"), "PNG, JPG or WebP picture we can read")
+        self.assertContains(self.upload(self.label, data=b"x" * (2 * 1024 * 1024 + 1)), "over 2 MB")
+        self.assertFalse(LabelPicture.objects.exists())
+        self.assertIn(PYTHON, self.listed())
+
+    def test_a_deleted_picture_takes_its_file_with_it(self):
+        for delete in (
+            lambda picture: self.client.post(reverse("remove_label_picture", args=[picture.pk])),
+            lambda picture: self.tenant.delete(),
+        ):
+            self.upload(self.label)
+            picture = LabelPicture.objects.get()
+            self.assertTrue(upload_storage.read_file(picture.file_key))
+            with self.captureOnCommitCallbacks(execute=True):
+                delete(picture)
+            with self.assertRaises(FileNotFoundError):
+                upload_storage.read_file(picture.file_key)
+            if StandardLabel.objects.filter(pk=self.label.pk).exists():
+                self.label.refresh_from_db()
+                self.assertIsNone(self.label.uploaded_picture)
 
     def edit(self, **data):
         return self.client.post(

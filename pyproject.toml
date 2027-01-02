@@ -42,6 +42,9 @@ dependencies = [
     # Time zone data for users' time zones (app/domain/user_time_zone.py),
     # shipped with the app so it doesn't depend on the OS image having it.
     "tzdata>=2025.3",
+    # Checks the pictures people upload for labels, and makes the small copy kept
+    # (app/infrastructure/label_picture_file.py).
+    "pillow>=13.1.0",
 ]
 
 [dependency-groups]

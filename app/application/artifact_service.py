@@ -189,7 +189,7 @@ def upload_commit(
     sha = commit_sha(data)
     branch = branch.strip() or project.default_branch
     key = upload_storage.archive_key(project.tenant_id, project.pk, sha)
-    upload_storage.save_archive(key, data)
+    upload_storage.save_file(key, data)
 
     with transaction.atomic():
         commit, created = ArtifactCommit.objects.get_or_create(
@@ -266,16 +266,16 @@ def get_commit(project: Project, sha: str = "") -> ArtifactCommit | None:
 
 def commit_tree(commit: ArtifactCommit) -> TreeNode:
     """The commit's folders and files, as the sandbox sees them."""
-    data = upload_storage.read_archive(commit.archive_key)
+    data = upload_storage.read_file(commit.archive_key)
     return file_tree(archives.scan(data).sizes)
 
 
 def commit_file(commit: ArtifactCommit, path: str) -> bytes | None:
     """One file of the commit, or None when it has no such file."""
-    return archives.read_file(upload_storage.read_archive(commit.archive_key), path)
+    return archives.read_file(upload_storage.read_file(commit.archive_key), path)
 
 
 def commit_archive(commit: ArtifactCommit) -> tuple[bytes, str]:
     """The commit's archive as uploaded, and a file name for downloading it."""
-    data = upload_storage.read_archive(commit.archive_key)
+    data = upload_storage.read_file(commit.archive_key)
     return data, f"{slugify(commit.project.name) or 'project'}-{commit.sha[:7]}{archives.archive_extension(data)}"

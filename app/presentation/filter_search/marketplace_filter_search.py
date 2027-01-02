@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from app.application.marketplace_library import label_catalogue
 from app.domain import importance
 from app.presentation.filter_search.filter_field import FilterField
 from app.presentation.filter_search.filter_search import FilterSearch
 from app.presentation.filter_search.filter_value import FilterValue
+from app.presentation.label_picture_url import label_picture_url
 
 
 class MarketplaceFilterSearch:
@@ -38,7 +38,7 @@ class MarketplaceFilterSearch:
                 FilterField(
                     key="label", label="Label",
                     values=tuple(
-                        FilterValue(name.lower(), name, label_catalogue().picture_path(name))
+                        FilterValue(name.lower(), name, label_picture_url(name))
                         for name in sorted({str(lbl) for r in rows for lbl in r.standard.suggested_labels or ()}, key=str.lower)
                     ),
                     has_menu=True, searched_by_words=True,
