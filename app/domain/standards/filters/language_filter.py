@@ -18,3 +18,7 @@ class LanguageFilter(StandardFilter):
             return True
         used = {language.lower() for language in subject.languages}
         return any(language.lower() in used for language in self.languages)
+
+    @property
+    def why_not(self) -> str:
+        return f"This project has no {' or '.join(self.languages)} code."

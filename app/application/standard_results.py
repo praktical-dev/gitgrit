@@ -43,8 +43,8 @@ def current_results(projects, statuses=FINISHED, exclude_execution_ids=(), branc
     )
     on_home_branch = Q()
     for pair in pairs:
-        # What it read while the project still used the technology is history.
-        if not pair.project.uses_technologies_of(pair.standard):
+        # What it read while the project still was what it is for is history.
+        if not pair.project.takes(pair.standard):
             continue
         home = branch if branch is not None else home_branch(pair.project, pair.standard)
         refs = Q(ref=home) | Q(ref=f"refs/heads/{home}")

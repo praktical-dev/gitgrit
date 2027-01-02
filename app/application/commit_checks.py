@@ -169,8 +169,8 @@ def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, use
 
 def _left_out(engine: StandardEngine, project, branch: str) -> list:
     """The standards a check of ``branch`` leaves to its job to decide
-    (``StandardEngine.left_out_by_technology``)."""
-    return engine.left_out_by_technology(project, project.standards.all(), ref=branch)
+    (``StandardEngine.left_out_by_project``)."""
+    return engine.left_out_by_project(project, project.standards.all(), ref=branch)
 
 
 # What a check requested through ``check_commit`` (CI's ``gitgrit check``)

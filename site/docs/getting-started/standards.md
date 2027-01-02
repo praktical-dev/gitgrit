@@ -115,7 +115,7 @@ Standards can be filtered to run only on specific events, branches, languages, o
 
 - **Events** — `push`, `pull_request`, `tag` (an upload to an [artifact project](artifact-projects.md) is a `push`)
 - **Branch filter** — regex matched against the branch or tag the event is for: the pushed branch, or a pull request's target branch (e.g., `^main$`; the `refs/heads/` / `refs/tags/` prefix is stripped first)
-- **Languages** — only run if the project uses specific languages
+- **Languages** — only run if the project uses specific languages. GitGrit reads them again on every push to the default branch, from GitHub or GitLab, which may take a while to list a new one
 - **Technologies** — only run if the project uses one of them: Django, Docker, Docker Compose, GitHub Actions, GitLab CI, Kubernetes, OpenAPI or Terraform. GitGrit reads this from the project's files, without AI. The push that adds one starts its standards, and the push that removes it stops them
 
 Leaving the branch, language or technology filter empty means "match all." A standard with no events runs only when someone runs it, or on its [schedule](../features/schedules.md).

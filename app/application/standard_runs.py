@@ -33,7 +33,7 @@ from app.domain.events import DomainEvent, RepositoryPushed, StandardRunsQueued,
 from app.domain import scoring
 from app.domain.identity import resolve_user
 from app.domain.models import CommitCheck, Project, ProjectStandard, Standard, StandardExecution, User
-from app.domain.standards import BranchFilter
+from app.domain.standards import BranchFilter, FilterSubject
 from app.tasks import run_standards
 
 logger = logging.getLogger(__name__)
@@ -170,10 +170,10 @@ def enqueue_run(
     (``scoring.CheckPlan``) says it instead, with the standards the check
     carries from earlier runs rather than running them.
 
-    ``left_out`` are the standards not queued only because the project was not
-    using their technologies when last looked at: the check remembers them,
-    and its job runs the ones the commit turns out to need
-    (``app.application.technologies``).
+    ``left_out`` are the standards not queued only because the project did not
+    have their languages or technologies when last looked at: the check
+    remembers them, and its job runs the ones the commit turns out to need
+    (``app.application.project_contents``).
 
     With ``skip_running`` (manual and coverage-change runs), standards that
     already have an in-flight execution on this project are left alone and
@@ -339,7 +339,7 @@ def enqueue_manual_run(
     runnable = engine.runnable_standards(project, standards)
     if not runnable:
         return None
-    left_out = engine.left_out_by_technology(project, standards)
+    left_out = engine.left_out_by_project(project, standards)
     return enqueue_run(project, runnable, triggered_by=triggered_by, user=user, left_out=left_out)
 
 
@@ -441,22 +441,24 @@ def queue_change(
     committed_at: str = "",
     triggered_by: str = "",
     user_id: str = "",
-    look: bool = True,
+    contents: FilterSubject | None = None,
 ) -> dict | None:
     """Queue what a push or pull request runs on ``project``; the enqueue
     summary, None when nothing runs. Plain values only: a change whose only
-    standards are for technologies the project was not using goes to the
-    background to be looked at (``TechnologyLookout``), unless ``look`` says
-    it just was."""
-    from app.application.technologies import TechnologyLookout
+    standards are for languages or technologies the project did not have goes
+    to the background to be looked at (``ContentsLookout``), unless it just
+    was and ``contents`` is what it holds."""
+    from app.application.project_contents import ContentsLookout
 
     engine = StandardEngine()
-    standards = engine.get_standards_for_project(project, event_type, ref=ref, target_ref=target_ref)
+    standards = engine.get_standards_for_project(
+        project, event_type, ref=ref, target_ref=target_ref, contents=contents
+    )
     scheduled_only = _scheduled_only_ids(project)
     left_out = [
         s
-        for s in engine.left_out_by_technology(
-            project, project.standards.all(), event_type, ref=ref, target_ref=target_ref
+        for s in engine.left_out_by_project(
+            project, project.standards.all(), event_type, ref=ref, target_ref=target_ref, contents=contents
         )
         if str(s.pk) not in scheduled_only
     ]
@@ -469,8 +471,8 @@ def queue_change(
             "No standards matched event_type=%s ref=%s target_ref=%s for project=%s (tenant=%s)",
             event_type, ref, target_ref, project.name, project.tenant.name,
         )
-        if left_out and look:
-            TechnologyLookout(project).ask({
+        if left_out and contents is None:
+            ContentsLookout(project).ask({
                 "event_type": event_type, "ref": ref, "target_ref": target_ref, "commit_sha": commit_sha,
                 "committed_at": committed_at, "triggered_by": triggered_by, "user_id": user_id,
             })

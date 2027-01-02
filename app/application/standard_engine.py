@@ -18,7 +18,7 @@ from app.domain.models import (
     Standard,
     StandardExecution,
 )
-from app.domain.standards import BranchFilter, StandardCode, StandardResult
+from app.domain.standards import BranchFilter, FilterSubject, StandardCode, StandardResult
 from app.infrastructure import archives, upload_storage
 from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 from app.infrastructure.sandbox.runner import SANDBOX_TMP, SandboxRunner
@@ -102,11 +102,13 @@ class StandardEngine:
         event_type: str,
         ref: str | None = None,
         target_ref: str | None = None,
+        contents: FilterSubject | None = None,
     ) -> list[Standard]:
         """Return the project's attached, enabled, non-draft standards whose
         criteria match the event. ``target_ref`` is a pull request's target
-        branch; when given, the Branch/Tag Filter matches it instead of ``ref``."""
-        subject = project.filter_subject(event_type, ref, target_ref)
+        branch; when given, the Branch/Tag Filter matches it instead of ``ref``.
+        ``contents``: see ``Project.filter_subject``."""
+        subject = project.filter_subject(event_type, ref, target_ref, contents)
         return [s for s in project.standards.filter(enabled=True, draft=False) if s.filters.let_through(subject)]
 
     def runnable_standards(
@@ -126,17 +128,17 @@ class StandardEngine:
         subject = project.filter_subject(ref=branch)
         return [s for s in project.standards.filter(enabled=True, draft=False) if s.filters.let_through(subject)]
 
-    def left_out_by_technology(
+    def left_out_by_project(
         self, project: Project, standards, event_type: str | None = None, ref: str | None = None,
-        target_ref: str | None = None,
+        target_ref: str | None = None, contents: FilterSubject | None = None,
     ) -> list[Standard]:
-        """Of ``standards``, the active ones that would run but for the
-        project not using their technologies, when last looked at. The job
-        looks again (``CheckTechnologies``). No ``event_type`` for a run
-        someone asked for."""
-        subject = project.filter_subject(event_type, ref, target_ref)
+        """Of ``standards``, the active ones that would run but for not being
+        for the project, by the languages and technologies it was last seen to
+        have. The job looks again (``CheckContents``). No ``event_type`` for a
+        run someone asked for."""
+        subject = project.filter_subject(event_type, ref, target_ref, contents)
         return [
-            s for s in standards if s.enabled and not s.draft and s.filters.only_miss_the_technology(subject)
+            s for s in standards if s.enabled and not s.draft and s.filters.only_miss_the_project(subject)
         ]
 
     @staticmethod

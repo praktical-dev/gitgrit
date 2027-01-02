@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import uuid
+from dataclasses import replace
 from datetime import timedelta
 
 from django.conf import settings
@@ -979,14 +980,18 @@ class Project(models.Model):
             FilterSubject(languages=self.languages or None, technologies=self.technologies_in_use)
         )
 
-    def filter_subject(self, event: str | None = None, ref: str | None = None, target_ref: str | None = None):
+    def filter_subject(
+        self, event: str | None = None, ref: str | None = None, target_ref: str | None = None,
+        contents: FilterSubject | None = None,
+    ) -> FilterSubject:
         """This project and a change of it, as standards' filters are asked
         about them (``app.domain.standards``, rule 4). No ``event`` for a run
-        someone asked for."""
-        return FilterSubject(
-            languages=self.languages or (), technologies=self.technologies_in_use,
-            event=event, ref=ref, target_ref=target_ref,
+        someone asked for; ``contents`` is what the change itself holds, when
+        it was looked at, instead of what the project was last seen to."""
+        contents = contents or FilterSubject(
+            languages=self.languages or (), technologies=self.technologies_in_use
         )
+        return replace(contents, event=event, ref=ref, target_ref=target_ref)
 
     @property
     def technologies_in_use(self) -> list[str] | None:
@@ -994,9 +999,6 @@ class Project(models.Model):
         until the project's files were looked at."""
         detected = DetectedTechnologies.from_dict(self.detected_technologies)
         return detected.names if detected else None
-
-    def uses_technologies_of(self, standard) -> bool:
-        return standard.filters.technology.lets_through(FilterSubject(technologies=self.technologies_in_use))
 
     @property
     def location(self) -> RootPath:

@@ -26,5 +26,5 @@ class TechnologyFilter(StandardFilter):
                 raise InvalidStandard(f"“{name}” isn't a technology GitGrit knows. Known: {', '.join(Technology)}")
 
     @property
-    def spoken(self) -> str:
-        return " or ".join(self.technologies)
+    def why_not(self) -> str:
+        return f"This project doesn't use {' or '.join(self.technologies)}."

@@ -32,10 +32,16 @@ class StandardFilters:
         change."""
         return self.language.lets_through(subject) and self.technology.lets_through(subject)
 
-    def only_miss_the_technology(self, subject: FilterSubject) -> bool:
-        """It would run, if the project used one of its technologies. Worth
-        another look when the project's files change."""
-        return not self.technology.lets_through(subject) and self.let_through(replace(subject, technologies=None))
+    def why_not_for_project(self, subject: FilterSubject) -> str:
+        """The reason, as its result says it; empty when it is for it."""
+        return next((f.why_not for f in (self.language, self.technology) if not f.lets_through(subject)), "")
+
+    def only_miss_the_project(self, subject: FilterSubject) -> bool:
+        """It would run on this change, if only it were for the project.
+        Worth another look: the change may bring in what is missing."""
+        return not self.are_for_project(subject) and self.let_through(
+            replace(subject, languages=None, technologies=None)
+        )
 
     def check(self) -> None:
         for one in self.all:

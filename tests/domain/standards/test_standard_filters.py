@@ -61,7 +61,6 @@ class TechnologyFilterTests(SimpleTestCase):
         either = TechnologyFilter(("Terraform", "Kubernetes"))
         self.assertTrue(either.lets_through(FilterSubject(technologies=["Kubernetes"])))
         self.assertFalse(either.lets_through(FilterSubject(technologies=["Docker"])))
-        self.assertEqual(either.spoken, "Terraform or Kubernetes")
 
     def test_a_project_not_looked_at_yet_may_use_any(self):
         self.assertTrue(TechnologyFilter(("Kubernetes",)).lets_through(FilterSubject(technologies=None)))
@@ -86,11 +85,18 @@ class StandardFiltersTests(SimpleTestCase):
         self.assertTrue(self.filters.are_for_project(FilterSubject(**self.fits | {"event": "tag", "ref": "dev"})))
         self.assertFalse(self.filters.are_for_project(FilterSubject(**self.fits | {"technologies": []})))
 
-    def test_says_when_only_the_technology_is_missing(self):
-        self.assertTrue(self.filters.only_miss_the_technology(FilterSubject(**self.fits | {"technologies": []})))
-        self.assertFalse(self.filters.only_miss_the_technology(FilterSubject(**self.fits)))
+    def test_says_why_it_is_not_for_a_project(self):
+        why = lambda **more: self.filters.why_not_for_project(FilterSubject(**self.fits | more))  # noqa: E731
+        self.assertEqual(why(), "")
+        self.assertEqual(why(languages=[]), "This project has no Python code.")
+        self.assertEqual(why(technologies=["Docker"]), "This project doesn't use Django.")
+
+    def test_says_when_only_the_project_does_not_fit(self):
+        self.assertTrue(self.filters.only_miss_the_project(FilterSubject(**self.fits | {"languages": ["Go"]})))
+        self.assertTrue(self.filters.only_miss_the_project(FilterSubject(**self.fits | {"technologies": []})))
+        self.assertFalse(self.filters.only_miss_the_project(FilterSubject(**self.fits)))
         self.assertFalse(
-            self.filters.only_miss_the_technology(FilterSubject(**self.fits | {"technologies": [], "ref": "dev"}))
+            self.filters.only_miss_the_project(FilterSubject(**self.fits | {"technologies": [], "ref": "dev"}))
         )
 
     def test_stored_and_read_back_the_same(self):
