@@ -6,7 +6,7 @@
 {% block content %}
 <div class="flex justify-between items-center mb-6">
   <h1 class="text-3xl font-bold">Projects</h1>
-  <a href="{% url 'add_project_select' %}" class="btn btn-primary btn-sm" data-tour="new-project">Add Project</a>
+  {% if can.set_up_projects %}<a href="{% url 'add_project_select' %}" class="btn btn-primary btn-sm" data-tour="new-project">Add Project</a>{% endif %}
 </div>
 
 {% if rows %}
@@ -22,7 +22,7 @@
           <table class="table gg-smart-table">
             <thead>
               <tr data-bulk-header>
-                {% include "partials/bulk_select_cell.html" with noun="project" %}
+                {% if can.set_up_projects %}{% include "partials/bulk_select_cell.html" with noun="project" %}{% else %}<th class="gg-smart-select"></th>{% endif %}
                 <th data-smart-sort="name">Project</th>
                 <th data-smart-sort="score" data-smart-column="score" class="text-center">Score</th>
                 <th data-smart-sort="deployed" data-smart-column="delivery">Delivery</th>
@@ -34,6 +34,7 @@
                 <th data-smart-sort="checked" data-smart-column="checked">Last checked</th>
               </tr>
               {# Replaces the header row while any project is selected (bulk edit). #}
+              {% if can.set_up_projects %}
               <tr class="hidden gg-bulk-bar" data-bulk-bar>
                 {% include "partials/bulk_select_cell.html" with noun="project" %}
                 <th colspan="9">
@@ -68,6 +69,7 @@
                       {% endfor %}
                     </div>
 
+                    {% if can.manage_stacks %}
                     {% include "partials/bulk_menu_button.html" with menu_id="bulk-stack" label="Stack" %}
                     <div popover id="bulk-stack" class="gg-bulk-menu" role="menu" aria-label="Add to or remove from a stack">
                       <p class="gg-filter-menu-title">Add to stack</p>
@@ -88,9 +90,10 @@
                       {% endif %}
                     </div>
 
+                    {% endif %}
                     {% include "partials/bulk_menu_button.html" with menu_id="bulk-standard" label="Standard" %}
-                    <div popover id="bulk-standard" class="gg-bulk-menu" aria-label="Attach or detach a standard">
-                      <p class="gg-filter-menu-title">Attach or detach a standard</p>
+                    <div popover id="bulk-standard" class="gg-bulk-menu" aria-label="Attach{% if can.manage_attachments %} or detach{% endif %} a standard">
+                      <p class="gg-filter-menu-title">Attach{% if can.manage_attachments %} or detach{% endif %} a standard</p>
                       <form class="flex flex-col gap-2 p-2" onsubmit="return false">
                         <select name="value" class="select select-bordered select-sm w-full" aria-label="Standard" required>
                           {% for standard in standards %}<option value="{{ standard.pk }}">{{ standard.name }}</option>{% endfor %}
@@ -103,8 +106,8 @@
                           {# Each button posts the form's fields with its own action. #}
                           <button type="button" class="btn btn-primary btn-sm grow" hx-post="{{ bulk_url }}" hx-swap="none"
                                   hx-include="closest form" hx-vals='{"action": "attach_standard"}'>Attach</button>
-                          <button type="button" class="btn btn-sm grow" hx-post="{{ bulk_url }}" hx-swap="none"
-                                  hx-include="closest form" hx-vals='{"action": "detach_standard"}'>Detach</button>
+                          {% if can.manage_attachments %}<button type="button" class="btn btn-sm grow" hx-post="{{ bulk_url }}" hx-swap="none"
+                                  hx-include="closest form" hx-vals='{"action": "detach_standard"}'>Detach</button>{% endif %}
                         </div>
                       </form>
                     </div>
@@ -113,6 +116,7 @@
                   </div>
                 </th>
               </tr>
+              {% endif %}
             </thead>
             <tbody data-smart-table-body>
               {% for row in rows %}
@@ -146,7 +150,7 @@
                     data-group-health="{{ row.health_value }}"
                     data-group-lifecycle="{{ project.lifecycle }}"
                     data-group-platform="{{ project.platform }}">
-                  <td class="gg-smart-select"><input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ project.pk }}" aria-label="Select {{ project.name }}"></td>
+                  <td class="gg-smart-select">{% if can.set_up_projects %}<input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ project.pk }}" aria-label="Select {{ project.name }}">{% endif %}</td>
                   <td class="max-w-sm">
                     <a href="{% url 'project_detail' project.pk %}" class="link link-hover font-medium break-words" data-tour="project-link">{{ project.name }}</a>
                     <p class="text-xs opacity-60 truncate font-mono max-w-64" title="{{ project.repository_label }}">{{ project.repository_label }}</p>
@@ -238,8 +242,12 @@
   <div class="card bg-base-100 shadow-xl">
     <div class="card-body items-center text-center py-12">
       <h2 class="card-title">No projects yet</h2>
+      {% if can.set_up_projects %}
       <p class="opacity-70 mb-4">Connect a repository to start tracking compliance.</p>
       <a href="{% url 'add_project_select' %}" class="btn btn-primary">Add Project</a>
+      {% else %}
+      <p class="opacity-70">Projects show here once someone adds them.</p>
+      {% endif %}
     </div>
   </div>
 {% endif %}

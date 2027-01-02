@@ -32,7 +32,7 @@ class Team:
     """Everyone in the workspace."""
 
     def user_ids(self, notification: Notification) -> set[str]:
-        return _members(notification, roles=("owner", "admin", "member"))
+        return _members(notification)
 
 
 class Triggerer:

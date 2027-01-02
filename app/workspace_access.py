@@ -14,6 +14,8 @@ import uuid
 from django.utils import timezone
 
 from app.domain.models import Membership, Tenant
+from app.domain.workspace_permissions import Permission
+from app.domain.workspace_roles import Actor
 
 logger = logging.getLogger("app.support_view")
 
@@ -23,8 +25,6 @@ logger = logging.getLogger("app.support_view")
 # that id. A bare foreign id without the marker is never honoured.
 ACTIVE_TENANT_KEY = "active_tenant_id"
 SUPPORT_VIEW_STARTED_KEY = "support_view_started_at"
-
-ADMIN_ROLES = (Membership.Role.OWNER, Membership.Role.ADMIN)
 
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -39,33 +39,42 @@ def parse_tenant_id(value):
         return None
 
 
-def is_workspace_admin(request) -> bool:
-    """True when the request user may manage the active workspace.
-
-    Owners and admins qualify through their membership; a superuser qualifies
-    in every workspace, which is what makes the support view useful.
-    """
+def actor_of(request) -> Actor | None:
+    """Who is acting in the active workspace, and as what: None when nobody
+    is signed in or no workspace is active. A superuser acts as an owner in
+    every workspace, which is what makes the support view useful."""
     tenant = getattr(request, "tenant", None)
     user = getattr(request, "user", None)
     if tenant is None or user is None or not user.is_authenticated:
-        return False
-    if user.is_superuser:
-        return True
-    return Membership.objects.filter(
-        user=user, tenant=tenant, role__in=ADMIN_ROLES
-    ).exists()
+        return None
+    membership = getattr(request, "membership", None)
+    if membership is None or membership.tenant_id != tenant.pk:
+        membership = Membership.objects.filter(user=user, tenant=tenant).first()
+    return Actor(
+        user_id=str(user.pk),
+        role=membership.role if membership else None,
+        is_superuser=user.is_superuser,
+    )
+
+
+def can(request, permission: Permission) -> bool:
+    """True when the request user may do ``permission`` in the active
+    workspace (``app.domain.workspace_permissions``)."""
+    actor = actor_of(request)
+    return actor is not None and actor.can(permission)
 
 
 def has_admin_membership(request) -> bool:
-    """True only for a real OWNER/ADMIN membership; superuser status does not
-    count. Used where the support view must stay out, e.g. revealing a stored
+    """True only for a real owner's or admin's membership; superuser status
+    does not count. Used where the support view must stay out, e.g. revealing a stored
     access token."""
     tenant = getattr(request, "tenant", None)
     if tenant is None:
         return False
-    return Membership.objects.filter(
-        user=request.user, tenant=tenant, role__in=ADMIN_ROLES
-    ).exists()
+    membership = Membership.objects.filter(user=request.user, tenant=tenant).first()
+    return membership is not None and Actor(
+        user_id=str(request.user.pk), role=membership.role
+    ).can(Permission.MANAGE_CONNECTIONS)
 
 
 def enter_support_view(request, tenant: Tenant) -> None:

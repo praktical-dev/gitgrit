@@ -60,15 +60,20 @@ seconds.{% endcomment %}
             {% if settings.refreshing %}<span class="loading loading-spinner loading-xs"></span> {% if project.is_artifact %}Counting uploads…{% else %}Syncing from {{ project.get_platform_display }}…{% endif %}
             {% elif settings.refreshed_at %}{% if project.is_artifact %}<span data-synced>Counted {{ settings.refreshed_at|ago }} · on every upload</span>{% else %}<span data-synced>Synced {{ settings.refreshed_at|ago }} · {{ freshness.slot_text }}</span>{% if freshness.stale %}<span class="badge badge-warning badge-xs" title="Older than twice the sync interval ({{ freshness.interval_minutes }} min): a sync was missed.">possibly stale</span>{% endif %}{% endif %}{% endif %}
           </span>
+          {% if can.run_checks %}
           <form hx-post="{% url 'project_delivery_refresh' project.pk %}" hx-target="#project-delivery" hx-swap="outerHTML">
             <button type="submit" class="btn btn-xs btn-ghost border border-base-content/20 font-normal"
                     {% if settings.refreshing or next_refresh %}disabled{% endif %}
                     {% if next_refresh %}title="Synced moments ago; Refresh works again in {{ next_refresh|timeuntil }}"{% endif %}>Refresh</button>
           </form>
+          {% endif %}
+        {% if can.set_up_projects %}
         <button type="button" class="btn btn-xs btn-ghost border border-base-content/20 font-normal" aria-expanded="{% if open_settings %}true{% else %}false{% endif %}"
                 aria-controls="delivery-settings-{{ project.pk }}" data-delivery-settings-toggle>Settings</button>
+        {% endif %}
         </div>
       </div>
+      {% if can.set_up_projects %}
       <div id="delivery-settings-{{ project.pk }}" class="border-t border-base-content/10 pt-3 max-w-xl" {% if not open_settings %}hidden{% endif %} data-delivery-settings-panel>
               <form hx-post="{% url 'project_delivery_settings' project.pk %}" hx-target="#project-delivery" hx-swap="outerHTML"
                     class="flex flex-col gap-3" data-delivery-settings>
@@ -86,6 +91,7 @@ seconds.{% endcomment %}
                 </div>
               </form>
       </div>
+      {% endif %}
           {% if settings.refresh_error and not settings.refreshing %}
             <div role="alert" class="alert alert-warning alert-soft text-xs py-2 items-start">
               <ul class="list-none">{% for line in settings.refresh_error.splitlines %}<li>{{ line }}</li>{% endfor %}</ul>

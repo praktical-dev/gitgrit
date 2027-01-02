@@ -261,7 +261,10 @@ class WorkspaceSerializer(serializers.Serializer):
     name = serializers.CharField()
     role = serializers.CharField(
         allow_null=True,
-        help_text="owner, admin or member; null for a workspace token, which has no user.",
+        help_text=(
+            "owner, admin, maintainer, member or viewer: what the token may do there. "
+            "A workspace token has a role of its own, never above maintainer."
+        ),
     )
 
 

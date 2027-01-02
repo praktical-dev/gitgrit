@@ -101,23 +101,25 @@
       </span>
     </div>
     <div class="flex items-center gap-3 shrink-0">
+      {% if can.set_up_projects %}
       <div class="dropdown dropdown-end">
         <button type="button" tabindex="0" class="btn btn-sm btn-primary gap-1">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="w-4 h-4 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
           New
         </button>
         <ul tabindex="0" class="dropdown-content menu z-50 w-52 rounded-box border border-base-content/10 bg-base-100 p-1 shadow-lg">
-          {% if is_admin and not has_connections %}<li><a href="{% url 'tenant_settings' %}#section-connections">Connect git platform</a></li>{% endif %}
-          <li><a href="{% url 'add_project_select' %}">Project</a></li>
-          <li><a href="{% url 'create_stack' %}">Stack</a></li>
-          <li><a href="{% url 'create_standard' %}">Standard</a></li>
-          <li><a href="{% url 'marketplace_browse' %}">From marketplace</a></li>
+          {% if can.manage_connections and not has_connections %}<li><a href="{% url 'tenant_settings' %}#section-connections">Connect git platform</a></li>{% endif %}
+          {% if can.set_up_projects %}<li><a href="{% url 'add_project_select' %}">Project</a></li>{% endif %}
+          {% if can.manage_stacks %}<li><a href="{% url 'create_stack' %}">Stack</a></li>{% endif %}
+          {% if can.manage_standards %}<li><a href="{% url 'create_standard' %}">Standard</a></li>
+          <li><a href="{% url 'marketplace_browse' %}">From marketplace</a></li>{% endif %}
         </ul>
       </div>
+      {% endif %}
     </div>
   </div>
 
-  {% if is_admin and not has_connections %}
+  {% if can.manage_connections and not has_connections %}
   <div class="alert alert-info">
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current shrink-0 w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
     <span>No git platforms configured yet. <a href="{% url 'tenant_settings' %}#section-connections" class="link link-primary font-semibold">Add a connection</a> in workspace settings so members can start adding projects.</span>
@@ -229,7 +231,7 @@
         <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 border-t" style="border-color: rgba(255,255,255,0.4)" aria-hidden="true"></span>Depends on</span>
       </div>
     {% else %}
-      <p class="text-sm" style="color: var(--gg-text-dim)">No stacks yet. Stacks group related projects into systems. <a href="{% url 'create_stack' %}" class="link link-primary">Create a stack</a></p>
+      <p class="text-sm" style="color: var(--gg-text-dim)">No stacks yet. Stacks group related projects into systems.{% if can.manage_stacks %} <a href="{% url 'create_stack' %}" class="link link-primary">Create a stack</a>{% endif %}</p>
     {% endif %}
   </section>
     </div>
@@ -324,9 +326,9 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
         {% include "partials/preflight_mark.html" with done=has_connections number=2 %}
         <div class="flex-1 min-w-0">
           <p class="font-semibold">Connect a git platform</p>
-          <p class="text-sm" style="color: var(--gg-text-dim)">{% if has_connections %}Connected.{% elif is_admin %}Projects come from GitHub or GitLab. Open <a href="{% url 'tenant_settings' %}#section-connections" class="link link-primary">workspace settings</a> to connect one.{% else %}A workspace admin connects GitHub or GitLab.{% endif %}</p>
+          <p class="text-sm" style="color: var(--gg-text-dim)">{% if has_connections %}Connected.{% elif can.manage_connections %}Projects come from GitHub or GitLab. Open <a href="{% url 'tenant_settings' %}#section-connections" class="link link-primary">workspace settings</a> to connect one.{% else %}A workspace admin connects GitHub or GitLab.{% endif %}</p>
         </div>
-        {% if is_admin and not has_connections %}<a href="{% url 'tenant_settings' %}#section-connections" class="btn btn-sm {% if standard_count %}btn-primary{% else %}btn-ghost{% endif %} shrink-0 max-sm:w-full">Connect git platform</a>{% endif %}
+        {% if can.manage_connections and not has_connections %}<a href="{% url 'tenant_settings' %}#section-connections" class="btn btn-sm {% if standard_count %}btn-primary{% else %}btn-ghost{% endif %} shrink-0 max-sm:w-full">Connect git platform</a>{% endif %}
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="project">
         {% include "partials/preflight_mark.html" with done=False number=3 %}
@@ -334,7 +336,7 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
           <p class="font-semibold">Add your first project</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">GitGrit checks every push against your standards.</p>
         </div>
-        <a href="{% url 'add_project_select' %}" class="btn btn-sm {% if not standard_count or is_admin and not has_connections %}btn-ghost{% else %}btn-primary{% endif %} shrink-0 max-sm:w-full">Add project</a>
+        {% if can.set_up_projects %}<a href="{% url 'add_project_select' %}" class="btn btn-sm {% if not standard_count or can.manage_connections and not has_connections %}btn-ghost{% else %}btn-primary{% endif %} shrink-0 max-sm:w-full">Add project</a>{% endif %}
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3 border-b border-base-300" data-step="ai-budget" data-done="{{ fuel.has_budget|yesno:'true,false' }}">
         {% include "partials/preflight_mark.html" with done=fuel.has_budget number=4 %}
@@ -342,7 +344,7 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
           <p class="font-semibold">Give your AI models a budget <span class="font-normal text-sm" style="color: var(--gg-text-dim)">(for LLM standards and the dependency map)</span></p>
           <p class="text-sm" style="color: var(--gg-text-dim)">{% if fuel.has_budget %}{{ fuel.summary.total }} budget{{ fuel.summary.total|pluralize }} set.{% else %}Only models with a budget can run, so nothing spends before you decide it may.{% endif %}</p>
         </div>
-        {% if is_admin %}<a href="{% url 'tenant_settings' %}#section-llm" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">{% if fuel.has_budget %}Budgets{% else %}Set budgets{% endif %}</a>{% endif %}
+        {% if can.manage_ai %}<a href="{% url 'tenant_settings' %}#section-llm" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">{% if fuel.has_budget %}Budgets{% else %}Set budgets{% endif %}</a>{% endif %}
       </li>
       <li class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3 py-3" data-step="stack">
         {% include "partials/preflight_mark.html" with done=False number=5 %}
@@ -350,7 +352,7 @@ lamp is dark, and a pre-flight checklist leads to the first checked project.{% e
           <p class="font-semibold">Group projects into a stack</p>
           <p class="text-sm" style="color: var(--gg-text-dim)">A stack is a system: its projects, their health and a map of how they connect.</p>
         </div>
-        <a href="{% url 'create_stack' %}" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">Create stack</a>
+        {% if can.manage_stacks %}<a href="{% url 'create_stack' %}" class="btn btn-sm btn-ghost shrink-0 max-sm:w-full">Create stack</a>{% endif %}
       </li>
     </ol>
   </section>

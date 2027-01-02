@@ -149,7 +149,7 @@ class TestWorkspaceScoping(PublicAPITestCase):
         assert me == {
             "token_type": "workspace_token",
             "user": None,
-            "workspaces": [{"id": str(self.tenant.id), "name": "Acme", "role": None}],
+            "workspaces": [{"id": str(self.tenant.id), "name": "Acme", "role": "member"}],
         }
 
     def test_workspace_token_survives_its_creator_leaving(self):
@@ -159,8 +159,17 @@ class TestWorkspaceScoping(PublicAPITestCase):
         self.user.delete()
         assert self.get(f"{self.ws}/projects/").status_code == 200
 
+    def test_workspace_token_does_what_its_role_allows(self):
+        for role, status in (("viewer", 403), ("member", 403), ("maintainer", 201)):
+            with self.subTest(role=role):
+                _, raw = APIToken.issue(name=role, created_by=self.user, tenant=self.tenant, role=role)
+                self.use_token(raw)
+                assert self.get(f"{self.ws}/projects/").status_code == 200
+                r = self.send("post", f"{self.ws}/standards/", {"name": role, "code": GOOD_CODE})
+                assert r.status_code == status, r.content
+
     def test_workspace_token_can_write_with_no_user(self):
-        _, raw = APIToken.issue(name="ci", created_by=self.user, tenant=self.tenant)
+        _, raw = APIToken.issue(name="ci", created_by=self.user, tenant=self.tenant, role="maintainer")
         self.use_token(raw)
         r = self.send("post", f"{self.ws}/standards/", {"name": "From CI", "code": GOOD_CODE})
         assert r.status_code == 201, r.content

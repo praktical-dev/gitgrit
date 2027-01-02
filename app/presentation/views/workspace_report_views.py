@@ -11,7 +11,9 @@ from django.views.decorators.http import require_POST
 from app.application.compliance import ReportCoverage, ReportService, WorkspaceReportBuilder
 from app.domain.compliance import ReportMoment, ReportSelection
 from app.domain.models import Report, ReportCopy
+from app.domain.workspace_permissions import Permission
 from app.presentation.compliance import ReportPicks, WorkspaceReportPage
+from app.presentation.permission_guard import needs
 from app.presentation.report_form import ReportForm
 
 
@@ -63,6 +65,7 @@ def _form_page(request, form, report=None):
 
 
 @login_required
+@needs(Permission.MANAGE_REPORTS)
 def create_report(request):
     if not request.tenant:
         return redirect("dashboard")
@@ -74,6 +77,7 @@ def create_report(request):
 
 
 @login_required
+@needs(Permission.MANAGE_REPORTS)
 def edit_report(request, pk):
     report = _report(request, pk)
     form = ReportForm(request.tenant, request.POST or None, report=report)
@@ -85,6 +89,7 @@ def edit_report(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_REPORTS)
 def report_coverage(request):
     """What the form's picks cover right now, shown beside them (HTMX)."""
     if not request.tenant:
@@ -95,6 +100,7 @@ def report_coverage(request):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_REPORTS)
 def delete_report(request, pk):
     report = _report(request, pk)
     name = report.name
@@ -129,6 +135,7 @@ def report_detail(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_REPORTS)
 def save_report_copy(request, pk):
     report = _report(request, pk)
     copy = ReportService.save_copy(report, _generate(request, report, request.POST))
@@ -147,6 +154,7 @@ def report_copy(request, pk, copy_pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_REPORTS)
 def delete_report_copy(request, pk, copy_pk):
     _copy(request, pk, copy_pk).delete()
     messages.success(request, "Copy deleted.")

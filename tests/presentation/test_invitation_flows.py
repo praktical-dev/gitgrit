@@ -203,8 +203,7 @@ class TestInviteForm(TestCase):
 
         html = self.client.get(reverse("tenant_settings")).content.decode()
 
-        assert '<option value="member" selected>' in html
-        assert '<option value="owner" selected>' not in html
+        assert '<input type="hidden" name="role" value="member">' in html
 
 
 @pytest.mark.django_db

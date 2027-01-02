@@ -10,7 +10,7 @@
     <h1 class="text-3xl font-bold break-words">{{ project.name }}</h1>
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    {% if project.is_artifact %}
+    {% if project.is_artifact and can.run_checks %}
     <button type="button" class="btn btn-sm btn-primary gap-2" onclick="document.getElementById('upload_modal').showModal()" data-upload-commit>
       <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"/></svg>
       Upload commit
@@ -29,7 +29,8 @@
       Open in {{ project.get_platform_display }} &nearr;
     </a>
     {% endif %}
-    <a href="{% url 'edit_project' project.pk %}" class="btn btn-ghost btn-sm">Edit</a>
+    {% if can.set_up_projects %}<a href="{% url 'edit_project' project.pk %}" class="btn btn-ghost btn-sm">Edit</a>{% endif %}
+    {% if can.delete_projects %}
     <form method="post" action="{% url 'delete_project' project.pk %}">
       {% csrf_token %}
       <button type="submit" class="btn btn-ghost btn-sm text-error"
@@ -37,10 +38,12 @@
         Remove
       </button>
     </form>
+    {% endif %}
   </div>
 </div>
 
 {% if project.is_artifact %}
+{% if can.run_checks %}
 <dialog id="upload_modal" class="modal">
   <div class="modal-box max-w-xl">
     <h3 class="font-bold text-lg mb-1">Upload a commit to {{ project.name }}</h3>
@@ -49,6 +52,7 @@
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
+{% endif %}
 
 {# A commit's files: the Results tab opens this from a commit's SHA. #}
 <dialog id="commit_files_modal" class="modal">
@@ -127,11 +131,11 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-bold">Standards</h2>
-            <p class="text-sm opacity-60">{{ active_standards_count }} of {{ attached_standards|length }} attached standard{{ attached_standards|length|pluralize }} active. Pick the ones that apply to this project.</p>
+            <p class="text-sm opacity-60">{{ active_standards_count }} of {{ attached_standards|length }} attached standard{{ attached_standards|length|pluralize }} active.{% if can.attach_standards %} Pick the ones that apply to this project.{% if not can.manage_attachments %} A maintainer changes what is attached already.{% endif %}{% endif %}</p>
           </div>
           <div class="flex gap-2">
             <a href="{% url 'marketplace_browse' %}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Marketplace</a>
-            <a href="{% url 'create_standard' %}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">New standard</a>
+            {% if can.manage_standards %}<a href="{% url 'create_standard' %}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">New standard</a>{% endif %}
           </div>
         </div>
         <div id="project-standards" hx-get="{% url 'project_standards' project.pk %}?embed=tab" hx-trigger="tab-open once" hx-swap="innerHTML" data-tab-load data-no-loader>

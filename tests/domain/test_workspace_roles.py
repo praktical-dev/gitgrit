@@ -6,15 +6,17 @@ from unittest import TestCase
 from app.domain.events import MemberJoined, MemberRemoved, MemberRoleChanged
 from app.domain.workspace_roles import (
     ADMIN,
-    MEMBER,
-    OWNER,
     AlreadyMember,
     LastOwner,
+    MAINTAINER,
+    MEMBER,
     MembershipRuleError,
     NotAllowed,
+    OWNER,
     Roster,
     Seat,
     UnknownRole,
+    VIEWER,
     found,
 )
 
@@ -170,15 +172,15 @@ class WhatEachPersonMayDoTests(TestCase):
 
     def test_an_owner_may_give_any_role_except_to_the_last_owner(self):
         olga = self.r.actor("olga")
-        self.assertEqual(self.r.assignable_roles(olga, "mia"), (OWNER, ADMIN, MEMBER))
+        self.assertEqual(self.r.assignable_roles(olga, "mia"), (OWNER, ADMIN, MAINTAINER, MEMBER, VIEWER))
         self.assertEqual(self.r.assignable_roles(olga, "olga"), ())
-        self.assertEqual(self.r.assignable_roles(olga), (OWNER, ADMIN, MEMBER))
+        self.assertEqual(self.r.assignable_roles(olga), (OWNER, ADMIN, MAINTAINER, MEMBER, VIEWER))
 
-    def test_an_admin_may_give_admin_or_member_and_leaves_owners_alone(self):
+    def test_an_admin_may_give_any_role_below_owner_and_leaves_owners_alone(self):
         adam = self.r.actor("adam")
-        self.assertEqual(self.r.assignable_roles(adam, "mia"), (ADMIN, MEMBER))
+        self.assertEqual(self.r.assignable_roles(adam, "mia"), (ADMIN, MAINTAINER, MEMBER, VIEWER))
         self.assertEqual(self.r.assignable_roles(adam, "olga"), ())
-        self.assertEqual(self.r.assignable_roles(adam), (ADMIN, MEMBER))
+        self.assertEqual(self.r.assignable_roles(adam), (ADMIN, MAINTAINER, MEMBER, VIEWER))
 
     def test_a_member_may_give_nothing(self):
         self.assertEqual(self.r.assignable_roles(self.r.actor("mia"), "adam"), ())

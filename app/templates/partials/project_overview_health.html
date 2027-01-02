@@ -55,12 +55,12 @@ Uploaded-build projects re-render it after an upload (artifact_views.project_ove
         </div>
       </div>
       {% if project.is_artifact and not project.artifact_commits.exists %}
-        <div><button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('upload_modal').showModal()">Upload a commit</button></div>
+        {% if can.run_checks %}<div><button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('upload_modal').showModal()">Upload a commit</button></div>{% endif %}
       {% elif attached_standards %}
         {% include "partials/no_score_alert.html" with head=branch_head run_url="" %}
-        {% if branch_head.outcome != "no_score" %}<div><a href="#results" class="btn btn-primary btn-sm" data-open-tab="results">Run the standards</a></div>{% endif %}
+        {% if branch_head.outcome != "no_score" and can.run_checks %}<div><a href="#results" class="btn btn-primary btn-sm" data-open-tab="results">Run the standards</a></div>{% endif %}
       {% else %}
-        <div><a href="#standards" class="btn btn-primary btn-sm" data-open-tab="standards">Attach standards</a></div>
+        {% if can.attach_standards %}<div><a href="#standards" class="btn btn-primary btn-sm" data-open-tab="standards">Attach standards</a></div>{% endif %}
       {% endif %}
     {% endif %}
   </div>

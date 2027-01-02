@@ -67,11 +67,13 @@ Expects `project`, `row` (commit_checks.CommitRow), `branch`, `page`.{% endcomme
       </div>
     {% endfor %}
   {% endif %}
+  {% if can.run_checks %}
   <div class="flex justify-end pt-2">
     <button type="button" class="btn btn-ghost btn-xs"
             hx-post="{{ run_url }}" hx-vals='{"branch": "{{ branch|escapejs }}", "sha": "{{ row.sha }}", "committed_at": "{{ row.date|date:'c' }}", "page": "{{ page }}"}'
             hx-target="#project-history" hx-swap="outerHTML" data-no-loader
             title="Run the current standards on {{ row.short_sha }}">Run current standards on {{ row.short_sha }}</button>
   </div>
+  {% endif %}
 </div>
 {% endwith %}

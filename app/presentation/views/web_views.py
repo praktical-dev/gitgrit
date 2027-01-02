@@ -26,7 +26,6 @@ from app.presentation.health_dial import HealthDial
 from app.presentation.health_note import HealthNote
 from app.presentation.stack_map import StackMap
 from app.presentation.trend_chart import TrendChart
-from app.workspace_access import is_workspace_admin
 
 
 class HomeView(TemplateView):
@@ -46,7 +45,6 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         tenant = self.request.tenant
 
         if tenant:
-            context["is_admin"] = is_workspace_admin(self.request)
             context["has_connections"] = PlatformConnection.objects.filter(
                 tenant=tenant
             ).exists()
@@ -137,7 +135,6 @@ def ai_usage_context(request, period: BudgetPeriod) -> dict:
     return {
         "ai": AIUsageSection(report),
         "ai_periods": list(BudgetPeriod),
-        "is_admin": is_workspace_admin(request),
     }
 
 

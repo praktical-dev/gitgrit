@@ -4,6 +4,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from oauth2_provider.contrib.rest_framework import OAuth2Authentication
 from rest_framework import exceptions, status
 from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -14,8 +15,9 @@ from app.application.project_management import AlreadyAdded, PlatformError
 from app.application.project_service import ProjectService, SandboxService
 from app.application.project_status_service import ProjectStatusService
 from app.application.standard_service import StandardService
-from app.domain.models import APIToken, Membership
-from app.workspace_access import ADMIN_ROLES
+from app.domain.models import APIToken, Membership, Tenant
+from app.domain.workspace_permissions import Permission, refusal
+from app.domain.workspace_roles import Actor
 from app.presentation.api import serializers as s
 from app.presentation.api.authentication import APITokenAuthentication, HasToken, ReadWriteScope
 
@@ -94,16 +96,34 @@ class WorkspaceAPIView(PublicAPIView):
     """
 
     tenant = None
+    # What each method takes (app.domain.workspace_permissions): the person's role
+    # decides, or the workspace token's. Reading is open to every role unless it
+    # is listed; a method that changes something and isn't listed is refused to
+    # everyone.
+    permissions: dict[str, Permission] = {}
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        self.tenant = self._workspace(kwargs["workspace_id"])
+        self.tenant, role = self._workspace(kwargs["workspace_id"])
+        self._check_permission(
+            request.method, Actor(user_id=str(self.actor.pk) if self.actor else None, role=role)
+        )
 
-    def _workspace(self, workspace_id):
+    def _check_permission(self, method: str, actor: Actor) -> None:
+        permission = self.permissions.get(method)
+        if permission is None:
+            if method in SAFE_METHODS or method not in self.allowed_methods:
+                return
+            raise exceptions.PermissionDenied(f"{type(self).__name__} doesn't say who may {method}.")
+        if not actor.can(permission):
+            raise exceptions.PermissionDenied(refusal(permission))
+
+    def _workspace(self, workspace_id) -> tuple[Tenant, str]:
+        """The workspace, and the role the caller has in it."""
         token = self.workspace_token
         if token is not None:
             if token.tenant_id == workspace_id:
-                return token.tenant
+                return token.tenant, token.role
         else:
             membership = (
                 Membership.objects.filter(user=self.request.user, tenant_id=workspace_id)
@@ -111,17 +131,8 @@ class WorkspaceAPIView(PublicAPIView):
                 .first()
             )
             if membership:
-                return membership.tenant
+                return membership.tenant, membership.role
         raise exceptions.NotFound("Workspace not found.")
-
-    def require_admin(self):
-        """Only a workspace owner or admin — never a workspace token, which
-        has no person behind it."""
-        user = self.actor
-        if user is None or not Membership.objects.filter(
-            user=user, tenant=self.tenant, role__in=ADMIN_ROLES
-        ).exists():
-            raise exceptions.PermissionDenied("Only workspace owners and admins can do this.")
 
     def handle_exception(self, exc):
         if isinstance(exc, NotFoundError):
@@ -143,7 +154,7 @@ class MeView(PublicAPIView):
         description=(
             "What the token acts as and the workspaces it can reach: every workspace "
             "the user belongs to for an OAuth or personal token; just its own, with "
-            "no user, for a workspace token."
+            "no user, for a workspace token. `role` is what it may do there."
         ),
         responses=s.MeSerializer,
     )
@@ -160,7 +171,7 @@ class MeView(PublicAPIView):
                     "token_type": token_type,
                     "user": None,
                     "workspaces": [
-                        {"id": str(token.tenant.id), "name": token.tenant.name, "role": None}
+                        {"id": str(token.tenant.id), "name": token.tenant.name, "role": token.role}
                     ],
                 }
             )
@@ -247,6 +258,8 @@ class ProjectStandardsView(WorkspaceAPIView):
 
 
 class StandardListView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STANDARDS}
+
     @extend_schema(
         operation_id="list_standards",
         tags=["standards"],
@@ -274,6 +287,8 @@ class StandardListView(WorkspaceAPIView):
 
 
 class StandardDetailView(WorkspaceAPIView):
+    permissions = {"PATCH": Permission.MANAGE_STANDARDS, "DELETE": Permission.MANAGE_STANDARDS}
+
     @extend_schema(
         operation_id="get_standard",
         tags=["standards"],
@@ -315,6 +330,8 @@ class StandardDetailView(WorkspaceAPIView):
 
 
 class StandardTestView(WorkspaceAPIView):
+    permissions = {"POST": Permission.MANAGE_STANDARDS}
+
     @extend_schema(
         operation_id="test_standard",
         tags=["standards"],
@@ -373,6 +390,8 @@ class ProjectHealthView(WorkspaceAPIView):
 
 
 class ProjectCommitsView(WorkspaceAPIView):
+    permissions = {"POST": Permission.RUN_CHECKS}
+
     # GET takes no body; POST uploads a commit of an artifact project.
     parser_classes = [MultiPartParser]
 
@@ -462,6 +481,8 @@ class ProjectCommitView(WorkspaceAPIView):
 
 
 class ProjectCheckView(WorkspaceAPIView):
+    permissions = {"POST": Permission.RUN_CHECKS}
+
     @extend_schema(
         operation_id="run_project_check",
         tags=["health"],

@@ -1,5 +1,5 @@
 ---
-description: "Workspaces hold your team's connections, projects and standards. Invite people by email and manage owner, admin and member roles."
+description: "Workspaces hold your team's connections, projects and standards. Invite people by email and choose what each person can do with five roles."
 ---
 
 # Workspaces & Members
@@ -22,13 +22,21 @@ A [schedule](../features/schedules.md) has its own time zone, which starts as yo
 
 ## Roles
 
-| | Owner | Admin | Member |
-|---|:-:|:-:|:-:|
-| Use projects, stacks and standards | ✓ | ✓ | ✓ |
-| Manage connections, AI providers and API tokens | ✓ | ✓ | |
-| Invite and remove members and admins | ✓ | ✓ | |
-| Make someone an owner, change or remove an owner | ✓ | | |
-| Delete the workspace | ✓ | | |
+| | Owner | Admin | Maintainer | Member | Viewer |
+|---|:-:|:-:|:-:|:-:|:-:|
+| See projects, results and reports | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Run checks, add and edit projects, attach standards | ✓ | ✓ | ✓ | ✓ | |
+| Write, change and disable standards | ✓ | ✓ | ✓ | | |
+| Detach standards, change their importance or schedule | ✓ | ✓ | ✓ | | |
+| Remove projects, manage stacks and reports | ✓ | ✓ | ✓ | | |
+| Manage connections, AI providers and API tokens | ✓ | ✓ | | | |
+| Invite, change and remove people, except owners | ✓ | ✓ | | | |
+| Make someone an owner, change or remove an owner | ✓ | | | | |
+| Delete the workspace | ✓ | | | | |
+
+A team can bring in its own projects as members, while maintainers decide what is enforced. A role covers the whole workspace: everyone in it sees every project.
+
+People who were members before these roles existed are maintainers now, so they can do what they could before. Change that in their row.
 
 A workspace always has at least one owner. Its last owner can't step down, be removed or leave; make someone else an owner first.
 
@@ -39,7 +47,7 @@ Everything is under **Workspace Settings → Members & Permissions**:
 ![Members & Permissions, with pending invitations](../images/app/settings-members.jpg){ .gg-shot loading=lazy }
 
 - **Invite** anyone by email, with a role. We email them a link; they join once they accept it. Nobody is added to a workspace without accepting. Someone new to GitGrit creates their account from the link, and the invitation lets them straight in, with no access request. Someone who already has an account also sees the invitation in the app. Invitations last two weeks; pending ones are listed under the members, where you can resend or withdraw them.
-- **Change a role** from the dropdown in their row. GitGrit asks you to confirm and explains what the new role can do.
+- **Change a role** from the dropdown in their row. Each role in the list says what it can do, and GitGrit asks you to confirm with what the person gains or loses. **What each role can do** compares them all.
 - **Remove** someone, or **Leave** the workspace yourself.
 
 Each row shows who gave the person their current role, and when.

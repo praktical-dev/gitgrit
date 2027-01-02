@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from app.domain import importance as importance_domain
 from app.domain import evidence as evidence_domain
-from app.domain import dependency_map, schedules
+from app.domain import dependency_map, schedules, workspace_permissions
 from app.domain.delivery import (
     DeploymentEvent,
     LeadTimeStart,
@@ -121,9 +121,12 @@ class Tenant(models.Model):
 
 class Membership(models.Model):
     class Role(models.TextChoices):
-        OWNER = "owner", "Owner"
-        ADMIN = "admin", "Admin"
-        MEMBER = "member", "Member"
+        # What each may do: app.domain.workspace_permissions.
+        OWNER = workspace_permissions.OWNER, "Owner"
+        ADMIN = workspace_permissions.ADMIN, "Admin"
+        MAINTAINER = workspace_permissions.MAINTAINER, "Maintainer"
+        MEMBER = workspace_permissions.MEMBER, "Member"
+        VIEWER = workspace_permissions.VIEWER, "Viewer"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
@@ -1549,8 +1552,8 @@ class APIToken(models.Model):
     * **personal** — belongs to a user (profile page) and acts as that user:
       every workspace they are a member of, with their permissions.
     * **workspace** — belongs to a workspace (workspace settings, admins only)
-      and reaches only that workspace, with no user behind it. Meant for CI/CD,
-      so automation doesn't break when a person leaves.
+      and reaches only that workspace, with a ``role`` but no user behind it.
+      Meant for CI/CD, so automation doesn't break when a person leaves.
 
     Only the SHA-256 of the token is stored.
     """
@@ -1585,6 +1588,16 @@ class APIToken(models.Model):
         related_name="+",
     )
     name = models.CharField(max_length=100)
+    # What a workspace token may do (a personal one does what its user may, and
+    # ignores this). The database default is what tokens could do before they
+    # had roles: it covers the ones from then, and those an older version
+    # still running creates.
+    role = models.CharField(
+        max_length=10,
+        choices=[(r, workspace_permissions.ROLE_LABELS[r]) for r in workspace_permissions.TOKEN_ROLES],
+        default=workspace_permissions.MEMBER,
+        db_default=workspace_permissions.MAINTAINER,
+    )
     token_hash = models.CharField(max_length=64, unique=True)
     prefix = models.CharField(max_length=16)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1607,10 +1620,16 @@ class APIToken(models.Model):
         return f"{self.prefix}... ({self.name})"
 
     @classmethod
-    def issue(cls, *, name: str, created_by, user=None, tenant=None) -> tuple["APIToken", str]:
-        """Create a personal token (``user``) or a workspace token (``tenant``);
-        return it with the raw token, which is shown once and never stored."""
+    def issue(
+        cls, *, name: str, created_by, user=None, tenant=None, role: str = workspace_permissions.MEMBER
+    ) -> tuple["APIToken", str]:
+        """Create a personal token (``user``) or a workspace token (``tenant``,
+        acting as ``role``); return it with the raw token, which is shown once
+        and never stored."""
         import hashlib
+
+        if role not in workspace_permissions.TOKEN_ROLES:
+            raise ValueError("A workspace token can be a maintainer, a member or a viewer.")
 
         kind = cls.Kind.PERSONAL if user is not None else cls.Kind.WORKSPACE
         raw = cls.PREFIXES[kind] + secrets.token_urlsafe(32)
@@ -1620,6 +1639,7 @@ class APIToken(models.Model):
             tenant=tenant,
             created_by=created_by,
             name=name,
+            role=role,
             token_hash=hashlib.sha256(raw.encode()).hexdigest(),
             prefix=raw[:16],
         )

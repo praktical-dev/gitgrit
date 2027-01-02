@@ -22,10 +22,10 @@
     {% if suggestions %}
       <div class="flex items-center justify-between gap-2 mb-2">
         <h4 class="text-xs uppercase tracking-wide opacity-60">Suggested projects</h4>
-        <button type="button" class="btn btn-xs btn-primary"
+        {% if can.set_up_projects %}<button type="button" class="btn btn-xs btn-primary"
                 hx-post="{% url 'add_suggested_projects' project.pk %}"
                 hx-target="#repository" hx-swap="outerHTML"
-                data-add-all-suggestions>Add all ({{ suggestions|length }})</button>
+                data-add-all-suggestions>Add all ({{ suggestions|length }})</button>{% endif %}
       </div>
       <ul class="space-y-2" data-suggested-projects>
         {% for suggestion in suggestions %}
@@ -37,10 +37,10 @@
               </div>
               {% if suggestion.description %}<p class="text-xs opacity-70 mt-0.5 line-clamp-2">{{ suggestion.description }}</p>{% endif %}
             </div>
-            <button type="button" class="btn btn-xs btn-ghost border border-base-content/20 shrink-0"
+            {% if can.set_up_projects %}<button type="button" class="btn btn-xs btn-ghost border border-base-content/20 shrink-0"
                     hx-post="{% url 'add_suggested_projects' project.pk %}"
                     hx-vals='{"path": "{{ suggestion.path|escapejs }}"}'
-                    hx-target="#repository" hx-swap="outerHTML">Add</button>
+                    hx-target="#repository" hx-swap="outerHTML">Add</button>{% endif %}
           </li>
         {% endfor %}
       </ul>

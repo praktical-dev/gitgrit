@@ -7,6 +7,7 @@ from app.application.bulk_edit_result import BulkEditResult
 from app.application.errors import NotFoundError
 from app.domain import importance
 from app.domain.models import Project, Stack, Standard
+from app.domain.workspace_permissions import Permission
 
 
 class ProjectBulkEdit:
@@ -15,13 +16,22 @@ class ProjectBulkEdit:
     Attaching a standard queues it to run on each project, as attaching it
     to one does."""
 
-    ACTIONS = (
-        "set_owner", "set_lifecycle", "add_to_stack", "remove_from_stack", "attach_standard", "detach_standard",
-    )
+    # Each action, and what it takes to do it.
+    ACTIONS = {
+        "set_owner": Permission.SET_UP_PROJECTS,
+        "set_lifecycle": Permission.SET_UP_PROJECTS,
+        "add_to_stack": Permission.MANAGE_STACKS,
+        "remove_from_stack": Permission.MANAGE_STACKS,
+        "attach_standard": Permission.ATTACH_STANDARDS,
+        "detach_standard": Permission.MANAGE_ATTACHMENTS,
+    }
 
-    def __init__(self, tenant, user):
+    def __init__(self, tenant, user, *, change_attached: bool = True):
+        """``change_attached``: attaching with an importance also sets it where
+        the standard is attached already."""
         self.tenant = tenant
         self.user = user
+        self.change_attached = change_attached
 
     def projects(self, ids) -> list[Project]:
         try:
@@ -89,7 +99,7 @@ class ProjectBulkEdit:
         result = self._result(f'Attached "{standard.name}" to')
         for project in projects:
             current = set(project.standards.values_list("pk", flat=True))
-            if standard.pk in current and chosen is None:
+            if standard.pk in current and (chosen is None or not self.change_attached):
                 result.unchanged += 1
                 continue
             importances = {str(standard.pk): chosen.value} if chosen else None

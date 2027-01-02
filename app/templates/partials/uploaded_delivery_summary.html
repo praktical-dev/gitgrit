@@ -21,7 +21,7 @@ version and how often one is uploaded, or an empty state before the first.{% end
 <div class="flex flex-col items-center text-center gap-2 py-4" data-overview-delivery-empty>
   <p class="font-semibold">No versions in the last 13 weeks</p>
   <p class="text-sm opacity-70">Each version uploaded to {{ project.default_branch }} counts as a delivery.</p>
-  <button type="button" class="btn btn-primary btn-sm mt-1" onclick="document.getElementById('upload_modal').showModal()">Upload commit</button>
+  {% if can.run_checks %}<button type="button" class="btn btn-primary btn-sm mt-1" onclick="document.getElementById('upload_modal').showModal()">Upload commit</button>{% endif %}
 </div>
 {% endif %}
 {% endwith %}

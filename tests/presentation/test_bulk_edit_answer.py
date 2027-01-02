@@ -12,7 +12,7 @@ class BulkEditViewTests(TestCase):
     def setUp(self):
         user = baker.make("app.User")
         self.tenant = baker.make("app.Tenant")
-        baker.make("app.Membership", user=user, tenant=self.tenant, role="member")
+        baker.make("app.Membership", user=user, tenant=self.tenant, role="maintainer")
         self.client.force_login(user)
         session = self.client.session
         session["active_tenant_id"] = str(self.tenant.id)

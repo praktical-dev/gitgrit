@@ -1,0 +1,30 @@
+{# What every role can do, side by side. Any [data-compare-roles] button opens it. #}
+<dialog id="roles-dialog" class="modal" aria-labelledby="roles-dialog-title">
+  <div class="modal-box max-w-3xl">
+    <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3" aria-label="Close">✕</button></form>
+    <h3 id="roles-dialog-title" class="font-bold text-lg">What each role can do</h3>
+    <p class="text-sm opacity-70 mt-1 mb-3">A role covers the whole workspace and everything in it.</p>
+    <div class="overflow-x-auto">
+      <table class="table table-sm gg-role-table">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Ability</span></th>
+            {% for guide in guides %}<th scope="col" class="text-center">{{ guide.label }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for ability, given in rows %}
+            <tr>
+              <th scope="row" class="font-normal">{{ ability }}</th>
+              {% for yes in given %}
+                <td class="text-center">{% if yes %}<svg class="gg-role-check inline" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg><span class="sr-only">Yes</span>{% else %}<span class="opacity-40" aria-hidden="true">–</span><span class="sr-only">No</span>{% endif %}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{{ data|json_script:"role-guide" }}

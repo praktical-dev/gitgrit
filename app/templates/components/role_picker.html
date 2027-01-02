@@ -1,0 +1,20 @@
+{# A role field: the button shows the picked role, the menu says what each can do. #}
+{# Behaviour: app/static/app/role_picker.js. Comparing needs the page's role_comparison tag. #}
+<div class="gg-role-picker" data-role-picker data-label="{{ label }}">
+  <input type="hidden" name="role" value="{{ selected.role }}">
+  <button type="button" class="select select-bordered {{ button_class }}" popovertarget="{{ menu_id }}"
+          aria-haspopup="menu" aria-label="{{ label }}: {{ selected.label }}" data-role-button>{{ selected.label }}</button>
+  <div popover id="{{ menu_id }}" class="gg-role-menu" role="menu" aria-label="{{ label }}">
+    {% for guide in guides %}
+      <button type="button" class="gg-role-option" role="menuitemradio" data-role-option="{{ guide.role }}"
+              data-role-label="{{ guide.label }}" aria-checked="{% if guide.role == selected.role %}true{% else %}false{% endif %}">
+        <svg class="gg-role-check" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
+        <span>
+          <span class="font-medium">{{ guide.label }}</span>
+          <span class="block text-xs opacity-80">{{ guide.summary }}</span>
+        </span>
+      </button>
+    {% endfor %}
+    <button type="button" class="gg-role-compare link link-hover" role="menuitem" data-compare-roles>Compare all roles</button>
+  </div>
+</div>
