@@ -1,0 +1,29 @@
+/* Clark, GitGrit's badger, as the face of the feedback chat (components/feedback_modal.html). */
+.clark-button {
+  width: 3.75rem; height: 3.75rem; display: grid; place-items: center; cursor: pointer;
+  border-radius: 50%; border: 2px solid var(--color-primary);
+  background: radial-gradient(circle at 50% 35%, var(--gg-bg-300), var(--gg-bg-base));
+  box-shadow: var(--gg-shadow-card); transition: box-shadow .2s ease;
+}
+.clark-button img { width: 2.9rem; height: auto; margin-top: 0.1rem; }
+.clark-button:hover { box-shadow: var(--gg-shadow-card), 0 0 0 4px var(--gg-primary-glow); }
+.clark-button:focus-visible { outline: 2px solid var(--gg-text); outline-offset: 3px; }
+/* The question mark that says what the button is for. */
+.clark-button svg { position: absolute; top: -0.5rem; right: -0.45rem; width: 1.7rem; height: 1.7rem; color: var(--color-primary); }
+.clark-button .clark-question { fill: none; stroke: var(--color-primary-content); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The chat window, with Clark leaning on its top edge. */
+.clark-window { position: relative; grid-row-start: 1; grid-column-start: 1; width: 100%; --clark: 12rem; }
+.clark-window .modal-box { width: 100%; max-width: none; height: min(34rem, calc(100dvh - var(--clark) * 0.8 - 1.5rem)); max-height: none; /* DaisyUI only shows a box right inside the modal */ opacity: 1; scale: 1; translate: 0; }
+.clark-leaning {
+  position: absolute; z-index: 1; bottom: calc(100% - 0.35rem); left: 50%; translate: -50%;
+  width: var(--clark); height: auto; pointer-events: none;
+}
+@media (min-width: 640px) {
+  .clark-window { width: 91.666%; max-width: 32rem; --clark: 15rem; translate: 0 calc(var(--clark) * 0.35); }
+}
+/* No room over a low window, such as a phone on its side. */
+@media (max-height: 480px) {
+  .clark-leaning { display: none; }
+  .clark-window { translate: none; --clark: 0rem; }
+}

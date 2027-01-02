@@ -12,6 +12,7 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - New Standard: **Start from an example** fills in a small standard that works and records evidence
 - Pre-flight checklist: standards first, then the connection and the project
 - Admin, **Guided tour**: every tour taken, step by step, with its time, rating and comment, then the totals. The tour ends by asking how useful it was, and ending it early asks why; both can be skipped. People, workspaces and comments are cleared after 12 months (`TOUR_RUN_RETENTION_DAYS`). Nothing leaves your own instance's database, except comments, which reach your superusers by email like feedback does
+- Clark, GitGrit's badger, answers the feedback button
 - Privacy Policy: what the guided tour records, why, and for how long
 
 ## [0.34.1] - 2027-01-01
