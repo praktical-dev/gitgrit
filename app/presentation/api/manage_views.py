@@ -14,7 +14,7 @@ from app.application import artifact_service, marketplace_service
 from app.application import project_management as pm
 from app.application.errors import NotFoundError
 from app.application.standard_service import StandardService
-from app.domain.models import AuthMethod, MarketplacePack, MarketplaceStandard, Project
+from app.domain.models import AuthMethod, MarketplaceStandard, Project
 from app.domain.workspace_permissions import Permission
 from app.presentation.api import serializers as s
 from app.presentation.api import views
@@ -86,20 +86,11 @@ def _marketplace_standard(mp: MarketplaceStandard, installed: dict) -> dict:
         "description": mp.description,
         "version": mp.version,
         "labels": list(mp.suggested_labels or []),
+        "recommended_importance": mp.recommended_importance,
+        "remediation": mp.remediation,
+        "references": mp.references,
         "installed_standard_id": str(copy.id) if copy else None,
         "update_available": marketplace_service.update_available(copy, mp),
-    }
-
-
-def _pack(pack: MarketplacePack, installed: dict) -> dict:
-    return {
-        "slug": pack.slug,
-        "name": pack.name,
-        "description": pack.description,
-        "icon": pack.icon,
-        "standards": [
-            _marketplace_standard(mp, installed) for mp in sorted(pack.standards.all(), key=lambda m: m.name)
-        ],
     }
 
 
@@ -391,56 +382,17 @@ class MarketplaceView(WorkspaceAPIView):
         operation_id="get_marketplace",
         tags=["marketplace"],
         summary="Browse the marketplace",
-        description="Every pack and standard, with this workspace's install state.",
+        description="Every ready-made standard, with its labels and this workspace's install state.",
         responses=s.MarketplaceSerializer,
     )
     def get(self, request, **_):
         installed = marketplace_service.installed_by_slug(self.tenant)
         return Response(
             {
-                "packs": [
-                    _pack(p, installed)
-                    for p in MarketplacePack.objects.prefetch_related("standards").order_by("name")
-                ],
                 "standards": [
                     _marketplace_standard(mp, installed)
                     for mp in MarketplaceStandard.objects.order_by("name")
                 ],
-            }
-        )
-
-
-class MarketplacePackView(WorkspaceAPIView):
-    @extend_schema(
-        operation_id="get_marketplace_pack",
-        tags=["marketplace"],
-        summary="A pack and its standards",
-        description="Each standard carries this workspace's install state.",
-        responses=s.MarketplacePackSerializer,
-    )
-    def get(self, request, slug, **_):
-        pack = marketplace_service.get_pack(slug)
-        return Response(_pack(pack, marketplace_service.installed_by_slug(self.tenant)))
-
-
-class MarketplacePackInstallView(WorkspaceAPIView):
-    permissions = {"POST": Permission.MANAGE_STANDARDS}
-
-    @extend_schema(
-        operation_id="install_marketplace_pack",
-        tags=["marketplace"],
-        summary="Install every standard in a pack",
-        description="Standards the workspace already has are skipped. Installed standards are enabled but attached to no project.",
-        request=None,
-        responses=s.PackInstallSerializer,
-    )
-    def post(self, request, slug, **_):
-        result = marketplace_service.install_pack(self.tenant, self.actor, slug)
-        return Response(
-            {
-                "pack": result["pack"].slug,
-                "installed": [_installed(x, True) for x in result["installed"]],
-                "skipped": [_installed(x, False) for x in result["skipped"]],
             }
         )
 

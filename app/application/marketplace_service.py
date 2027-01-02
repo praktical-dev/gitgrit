@@ -1,6 +1,6 @@
 """The Standard Marketplace: global, ready-made standards a workspace copies in.
 
-Marketplace standards and packs are shared by every workspace (seeded from
+Marketplace standards are shared by every workspace (seeded from
 ``app/fixtures/marketplace``). Installing one copies it into the workspace as
 an ordinary, editable ``Standard`` that remembers where it came from and at
 which version, so a newer marketplace version can be offered as an update.
@@ -9,7 +9,6 @@ The web views and the public API both go through here.
 from app.application.errors import NotFoundError
 from app.application.standard_service import create_standard_version
 from app.domain.models import (
-    MarketplacePack,
     MarketplaceStandard,
     Standard,
     StandardLabel,
@@ -23,13 +22,6 @@ def get_marketplace_standard(slug: str) -> MarketplaceStandard:
         return MarketplaceStandard.objects.get(slug=slug)
     except MarketplaceStandard.DoesNotExist:
         raise NotFoundError(f"No marketplace standard {slug!r}.")
-
-
-def get_pack(slug: str) -> MarketplacePack:
-    try:
-        return MarketplacePack.objects.prefetch_related("standards").get(slug=slug)
-    except MarketplacePack.DoesNotExist:
-        raise NotFoundError(f"No marketplace pack {slug!r}.")
 
 
 def installed_by_slug(tenant: Tenant | None, standards=None) -> dict[str, Standard]:
@@ -60,20 +52,6 @@ def install_standard(tenant: Tenant, user: User | None, slug: str) -> tuple[Stan
     one the workspace already has is a no-op that returns the existing copy.
     """
     return _install(tenant, user, get_marketplace_standard(slug))
-
-
-def install_pack(tenant: Tenant, user: User | None, slug: str) -> dict:
-    """Install every standard in a pack the workspace doesn't have yet.
-
-    Returns ``{"pack", "installed", "skipped"}``, the last two being lists of
-    workspace standards: newly created, and already there.
-    """
-    pack = get_pack(slug)
-    installed, skipped = [], []
-    for mp in pack.standards.all():
-        standard, created = _install(tenant, user, mp)
-        (installed if created else skipped).append(standard)
-    return {"pack": pack, "installed": installed, "skipped": skipped}
 
 
 def update_standard(tenant: Tenant, user: User | None, slug: str) -> tuple[Standard, dict | None]:

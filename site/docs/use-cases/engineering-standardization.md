@@ -25,7 +25,7 @@ The risk isn't that your teams are bad. It's **losing the speed and consistency 
 
 ### Write down how you build, once
 
-Turn the practices your senior engineers carry around into standards: **short, readable code in one place**. Start from [ready-made packs](../features/marketplace.md) and add the rules that are specific to you.
+Turn the practices your senior engineers carry around into standards: **short, readable code in one place**. Start from [ready-made standards](../features/marketplace.md) and add the rules that are specific to you.
 
 ### Every repository, every team, the same bar
 
@@ -33,7 +33,7 @@ Standards run on every push, pull request and tag, in **every repository you con
 
 ### Every new repository starts on the golden path
 
-Ready-made packs cover what a new repository should have from day one:
+Ready-made standards cover what a new repository should have from day one:
 
 - A **README**, a contributing guide and a changelog
 - A **CODEOWNERS** file, so reviews go to the right people

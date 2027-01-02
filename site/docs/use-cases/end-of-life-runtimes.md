@@ -29,7 +29,7 @@ Two ready-made standards check the version each repository declares:
 | Node.js Version Not EOL | `.nvmrc`, `.node-version`, the `engines` field in `package.json`, `.tool-versions` |
 | Python Version Not EOL | `.python-version`, `requires-python` in `pyproject.toml`, `runtime.txt`, `.tool-versions` |
 
-They come with the **Node.js Standards** and **Python Standards** packs, next to checks that dependencies are locked and, for Python, that a version is pinned at all.
+Both are in the Marketplace, next to checks that dependencies are locked and, for Python, that a version is pinned at all.
 
 ### Every repository, one view
 
@@ -62,7 +62,7 @@ Sources: [Node.js release schedule](https://github.com/nodejs/release#release-sc
 No. It checks which runtime version each repository declares, so you can keep your stack current. It doesn't scan for vulnerabilities.
 
 ### What if a repository doesn't declare a version?
-Both end-of-life standards fail with "No version specified", so the gap shows up too. The Python Standards pack also has a separate standard that checks a version is specified.
+Both end-of-life standards fail with "No version specified", so the gap shows up too. For Python, a separate standard checks that a version is specified.
 
 ### Can I check other runtimes?
 Yes. Every standard is a short piece of Python, so you can write the same check for Go, Java or anything else your repositories declare.

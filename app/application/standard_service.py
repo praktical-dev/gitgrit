@@ -12,7 +12,7 @@ from app.domain.models import (
     Tenant,
     User,
 )
-from app.domain.standards import LocalRules, StandardCode, StandardFilters
+from app.domain.standards import LocalRules, StandardCode, StandardFilters, StandardReferences
 
 _DEFAULT_CODE = 'def evaluate(project):\n    return {"passed": True, "score": 100, "message": "OK", "details": {}}\n'
 
@@ -115,6 +115,8 @@ class StandardService:
             "id": str(p.id),
             "name": p.name,
             "description": p.description,
+            "remediation": p.remediation,
+            "references": p.references,
             "code": p.code,
             "enabled": p.enabled,
             "draft": p.draft,
@@ -141,12 +143,15 @@ class StandardService:
             data.get("events"), data.get("ref_pattern"), data.get("languages"), data.get("technologies")
         )
         filters.check()
+        references = StandardReferences.of(data.get("references", []))
         label_names = data.get("labels", [])
         standard = Standard.objects.create(
             tenant=tenant,
             name=data["name"],
             code=data.get("code", _DEFAULT_CODE),
             description=data.get("description", ""),
+            remediation=data.get("remediation", ""),
+            references=references.to_list(),
             draft=data.get("draft", False),
             # Drafts never run, so a draft can only be disabled.
             enabled=not data.get("draft", False),
@@ -183,6 +188,12 @@ class StandardService:
         if "description" in data:
             standard.description = data["description"]
             update_fields.append("description")
+        if "remediation" in data:
+            standard.remediation = data["remediation"]
+            update_fields.append("remediation")
+        if "references" in data:
+            standard.references = StandardReferences.of(data["references"]).to_list()
+            update_fields.append("references")
         if "enabled" in data:
             standard.enabled = data["enabled"]
             update_fields.append("enabled")

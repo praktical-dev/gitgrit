@@ -13,8 +13,8 @@ from app.domain.standards import StandardFilters
 
 
 class MarketplaceLibrary:
-    """Reads the library's files: ``packs.yaml`` and
-    ``standards/<subject>/<slug>.yaml`` (the folder only keeps them findable).
+    """Reads the library's files, ``standards/<subject>/<slug>.yaml`` (the
+    folder only keeps them findable).
 
     Standards are written short, and filled out here: ``helpers`` names the
     helper files whose functions the code uses, ``languages``,
@@ -30,12 +30,6 @@ class MarketplaceLibrary:
     @cached_property
     def standards(self) -> list[LibraryStandard]:
         return [self._standard(path) for path in sorted((self._root / "standards").glob("*/*.yaml"))]
-
-    @cached_property
-    def packs(self) -> list[dict]:
-        """The bundles the API and the command line install by name; the
-        Marketplace's pages go by label."""
-        return yaml.safe_load((self._root / "packs.yaml").read_text())
 
     def _standard(self, path: Path) -> LibraryStandard:
         data = yaml.safe_load(path.read_text())

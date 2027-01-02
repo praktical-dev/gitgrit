@@ -1,5 +1,5 @@
 ---
-description: "Go from sign-in to your first engineering standards score in about 10 minutes: connect GitHub or GitLab, install a standards pack, add your repos."
+description: "Go from sign-in to your first engineering standards score in about 10 minutes: connect GitHub or GitLab, install ready-made standards, add your repos."
 ---
 
 # Quick Start
@@ -57,13 +57,13 @@ GitHub asks where to install GitGrit:
 
 ## 3. Install standards
 
-A standard is a check that runs on every commit, like "has a README" or "has CI configured". Start from a ready-made pack: open **Marketplace**.
+A standard is a check that runs on every commit, like "has a README" or "has CI configured". Start from ready-made ones: open **Marketplace**.
 
 ![The Standard Marketplace](../images/quickstart/06-marketplace.jpg){ .gg-shot loading=lazy }
 
-**Repository Hygiene** is a good first pack: it works on any repo, whatever the language. Open it and click **Install All**.
+**Documentation** and **Git** are good first labels: they fit any repo, whatever the language. Open one, select the standards you want and click **Install**.
 
-![Install a pack](../images/quickstart/07-install-pack.jpg){ .gg-shot loading=lazy }
+![Install standards](../images/quickstart/07-install-pack.jpg){ .gg-shot loading=lazy }
 
 ## 4. Add your repositories
 

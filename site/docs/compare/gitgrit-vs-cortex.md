@@ -42,7 +42,7 @@ Levels group rules into ordered tiers. An entity reaches a level only after pass
 
 Each standard is a Python `evaluate` function that reads the repository and returns whether it passed, a score from 0 to 100, and a message. A standard that needs judgment can take an `llm` argument. Standards run in an isolated sandbox on the events you select: push, pull request, and tag. You attach them per project and mark each one Required, Major, or Minor.
 
-The grade shown for a repository is the newest check of its default branch. A Required failure is an F. A low average with no Required failure is a D. There is no catalog to model before the first grade: connect a repository and attach standards, including a ready-made pack.
+The grade shown for a repository is the newest check of its default branch. A Required failure is an F. A low average with no Required failure is a D. There is no catalog to model before the first grade: connect a repository and attach standards, including ready-made ones.
 
 ## Using them together
 

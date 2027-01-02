@@ -59,7 +59,7 @@ worker = { cmd = "python manage.py procrastinate worker --queues=graph,standards
 test = { cmd = "python manage.py test", help = "Run tests" }
 migrate = { cmd = "python manage.py migrate --noinput", help = "Apply database migrations" }
 makemigrations = { cmd = "python manage.py makemigrations", help = "Create new migrations" }
-seed = { cmd = "python manage.py seed_marketplace", help = "Seed marketplace standards and packs" }
+seed = { cmd = "python manage.py seed_marketplace", help = "Seed the marketplace's standards" }
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "gitgrit.settings_test"

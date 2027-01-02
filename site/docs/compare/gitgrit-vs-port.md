@@ -54,7 +54,7 @@ No. You connect repositories from GitHub or GitLab and start checking right away
 Yes. A GitGrit standard is code that reads the repository, so it can check anything you can express in code, such as file contents, configuration, dependencies or repository settings.
 
 ### How long does it take to get a first grade?
-Minutes. Connect a repository, install a ready-made pack of standards, and GitGrit grades it on the next run.
+Minutes. Connect a repository, install ready-made standards, and GitGrit grades it on the next run.
 
 ## Talk to us
 

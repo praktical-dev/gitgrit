@@ -6,7 +6,6 @@ from app.domain.models import (
     FeedbackReport,
     LLMProvider,
     LLMRole,
-    MarketplacePack,
     MarketplaceStandard,
     Membership,
     StandardVersion,
@@ -119,26 +118,12 @@ class StandardAdmin(admin.ModelAdmin):
         return Standard.all_objects.all()
 
 
-class MarketplaceStandardInline(admin.TabularInline):
-    model = MarketplacePack.standards.through
-    extra = 1
-
-
 @admin.register(MarketplaceStandard)
 class MarketplaceStandardAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "recommended_importance", "version", "author", "updated_at")
     list_filter = ("recommended_importance",)
     search_fields = ("name", "slug", "description")
     prepopulated_fields = {"slug": ("name",)}
-
-
-@admin.register(MarketplacePack)
-class MarketplacePackAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "icon", "updated_at")
-    search_fields = ("name", "slug")
-    prepopulated_fields = {"slug": ("name",)}
-    inlines = [MarketplaceStandardInline]
-    exclude = ("standards",)
 
 
 @admin.register(StandardVersion)

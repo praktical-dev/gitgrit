@@ -18,6 +18,9 @@ TECHNOLOGY_CHOICES = [t.value for t in Technology]
 
 # --- Requests -------------------------------------------------------------
 
+IMPORTANCE_CHOICES = importance.choices()
+
+
 class StandardCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255)
     code = serializers.CharField(
@@ -25,6 +28,12 @@ class StandardCreateSerializer(serializers.Serializer):
         help_text="Python source defining evaluate(project).",
     )
     description = serializers.CharField(required=False, allow_blank=True, default="")
+    remediation = serializers.CharField(
+        required=False, allow_blank=True, default="", help_text="How to fix it, shown with a failed result."
+    )
+    references = serializers.ListField(
+        child=serializers.CharField(), required=False, default=list, help_text="Where to read more: web addresses."
+    )
     events = serializers.ListField(
         child=serializers.ChoiceField(choices=EVENT_CHOICES), required=False, default=list
     )
@@ -51,6 +60,8 @@ class StandardUpdateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255, required=False)
     code = serializers.CharField(trim_whitespace=False, required=False)
     description = serializers.CharField(required=False, allow_blank=True)
+    remediation = serializers.CharField(required=False, allow_blank=True, help_text="How to fix it, shown with a failed result.")
+    references = serializers.ListField(child=serializers.CharField(), required=False, help_text="Where to read more: web addresses.")
     events = serializers.ListField(
         child=serializers.ChoiceField(choices=EVENT_CHOICES), required=False
     )
@@ -228,6 +239,8 @@ class StandardDetailSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
     description = serializers.CharField()
+    remediation = serializers.CharField(help_text="How to fix it, shown with a failed result.")
+    references = serializers.ListField(child=serializers.CharField(), help_text="Where to read more: web addresses.")
     code = serializers.CharField()
     enabled = serializers.BooleanField()
     draft = serializers.BooleanField()
@@ -579,22 +592,16 @@ class MarketplaceStandardSerializer(serializers.Serializer):
     description = serializers.CharField()
     version = serializers.IntegerField()
     labels = serializers.ListField(child=serializers.CharField())
+    recommended_importance = serializers.ChoiceField(choices=IMPORTANCE_CHOICES)
+    remediation = serializers.CharField(help_text="How to fix it, shown with a failed result.")
+    references = serializers.ListField(child=serializers.CharField(), help_text="Where to read more: web addresses.")
     installed_standard_id = serializers.UUIDField(
         allow_null=True, help_text="This workspace's copy, when installed."
     )
     update_available = serializers.BooleanField()
 
 
-class MarketplacePackSerializer(serializers.Serializer):
-    slug = serializers.CharField()
-    name = serializers.CharField()
-    description = serializers.CharField()
-    icon = serializers.CharField(allow_blank=True)
-    standards = MarketplaceStandardSerializer(many=True)
-
-
 class MarketplaceSerializer(serializers.Serializer):
-    packs = MarketplacePackSerializer(many=True)
     standards = MarketplaceStandardSerializer(many=True)
 
 
@@ -602,12 +609,6 @@ class InstalledStandardSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
     created = serializers.BooleanField(help_text="False when the workspace already had it.")
-
-
-class PackInstallSerializer(serializers.Serializer):
-    pack = serializers.CharField()
-    installed = InstalledStandardSerializer(many=True)
-    skipped = InstalledStandardSerializer(many=True, help_text="Already in the workspace.")
 
 
 class MarketplaceUpdateSerializer(serializers.Serializer):

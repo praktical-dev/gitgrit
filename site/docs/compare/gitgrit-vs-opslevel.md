@@ -49,7 +49,7 @@ In GitGrit, every standard is code, so you aren't limited to a menu of check typ
 Yes. GitGrit records results per commit and per branch, and you decide which branches and events each standard applies to.
 
 ### How do I get started?
-Connect a repository from GitHub or GitLab, install a ready-made pack of standards, and you'll see a grade within minutes.
+Connect a repository from GitHub or GitLab, install ready-made standards, and you'll see a grade within minutes.
 
 ## Talk to us
 

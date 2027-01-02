@@ -22,7 +22,7 @@ Scorecard is the better fit when the question is how a public project looks to t
 | | OpenSSF Scorecard | GitGrit |
 |---|---|---|
 | What it is | An automated tool that scores security heuristics of open-source projects, so maintainers can improve them and consumers can judge dependencies. The project says it is not a one-size-fits-all requirement. [What is Scorecard?](https://github.com/ossf/scorecard#what-is-scorecard) | Engineering standards platform |
-| What it checks | Scorecard's own checks, including branch protection, code review, pinned dependencies, SAST, and known vulnerabilities. OpenSSF maintains the list, and it changes. A team does not get a private ruleset. [Checks](https://github.com/ossf/scorecard#scorecard-checks) | Standards your team writes, or a ready-made pack you edit. Security can be one of them. |
+| What it checks | Scorecard's own checks, including branch protection, code review, pinned dependencies, SAST, and known vulnerabilities. OpenSSF maintains the list, and it changes. A team does not get a private ruleset. [Checks](https://github.com/ossf/scorecard#scorecard-checks) | Standards your team writes, or ready-made ones you edit. Security can be one of them. |
 | Score | Each check scores 0 to 10. The aggregate is a risk-weighted average: Critical 10, High 7.5, Medium 5, Low 2.5. [Aggregate score](https://github.com/ossf/scorecard#aggregate-score) | A letter from A+ to F for the repository. F means a Required standard failed the newest check of the default branch. |
 | Platforms | GitHub and GitLab, including self-hosted GitLab. On GitLab, support is per check. The GitHub Action does not support GitHub Enterprise repositories or forks. [GitLab](https://github.com/ossf/scorecard#using-a-gitlab-repository) [Action](https://github.com/ossf/scorecard-action#scorecards-github-action) | GitHub and GitLab |
 | Private repositories | The GitHub Action is free for all public repositories. Private GitHub repositories are supported by the Action when they have GitHub Advanced Security; otherwise the command line can run the scan. Private GitLab projects need an access token. [Action](https://github.com/ossf/scorecard-action#scorecards-github-action) [GitLab](https://github.com/ossf/scorecard#using-a-gitlab-repository) | The repositories you connect. A GitHub App installation, or a GitHub or GitLab token, includes private repositories those credentials can read. |
@@ -42,7 +42,7 @@ The GitHub Action runs on repository changes and can publish results, including 
 
 Each standard is a Python `evaluate` function. It reads the repository and returns whether it passed, a score from 0 to 100, and a message. A standard that needs judgment can take an `llm` argument and call a model the workspace has configured. Standards run in an isolated sandbox. You choose which standards attach to which projects, on which events and branches, and whether each one is Required, Major, or Minor.
 
-The repository's grade is the newest check of its default branch, shown as a letter. A Required failure is an F. A low average with no Required failure is a D, not an F. The standard's own message says why a check failed. You can start from a pack, including Security Essentials, and edit the copy in your workspace.
+The repository's grade is the newest check of its default branch, shown as a letter. A Required failure is an F. A low average with no Required failure is a D, not an F. The standard's own message says why a check failed. You can start from ready-made standards, including security ones, and edit the copies in your workspace.
 
 ## Using them together
 
@@ -60,7 +60,7 @@ Yes, with limits that depend on how you run it. The GitHub Action is free for al
 
 ### Can I define my own Scorecard checks?
 
-Not as a private ruleset. Scorecard runs its own checks. Adding a check means contributing one to the Scorecard project. In GitGrit, a standard is code in your workspace, or a pack you install and then edit.
+Not as a private ruleset. Scorecard runs its own checks. Adding a check means contributing one to the Scorecard project. In GitGrit, a standard is code in your workspace, or a ready-made one you install and then edit.
 
 ### Which platforms does each one support?
 
@@ -68,7 +68,7 @@ Scorecard documents GitHub and GitLab, including self-hosted GitLab. On GitLab, 
 
 ### Does GitGrit only check security?
 
-No. Security can be one of the standards. A ready-made Security Essentials pack checks for secrets in the tree. The rest of a grade is whatever else you attach, such as a README, CI, or a lockfile.
+No. Security can be one of the standards. Ready-made security standards check, for example, for secrets in the tree. The rest of a grade is whatever else you attach, such as a README, CI, or a lockfile.
 
 ## Talk to us
 

@@ -37,7 +37,7 @@ Suggestions appear under the box as you type a field or a value: pick one with t
 | **Stacks** | `has` (stacks with a project of that health: `has:failed`), `owner`, `project`, `name`, `description` |
 | **Standards** | `is` (`enabled`, `disabled`, `draft`), `label`, `event` (`push`, `pull_request`, `tag`), `source` (`marketplace`, `custom`), `name`, `description` |
 | **A project's Standards tab** | `is` (`attached`), `importance` (`required`, `major`, `minor`), `runs` (`changes`, `schedule`, `both`: [what runs it](schedules.md)), `label`, `name`, `description` |
-| **Marketplace** | `is` (`available`, `installed`, `update`), `pack`, `label`, `author`, `event`, `name`, `description` |
+| **Marketplace** | `is` (`available`, `installed`, `update`), `label`, `importance`, `framework`, `author`, `event`, `name`, `description` |
 
 For example, on Standards, `label:ai` lists the AI-powered ones:
 
@@ -54,7 +54,7 @@ For example, on Standards, `label:ai` lists the AI-powered ones:
 | Projects | owner, stack, lifecycle, platform, health, deploy tier |
 | Stacks | owner |
 | Standards | label, event, status, source |
-| Marketplace | pack, label, author, status |
+| Marketplace | label, importance, framework, author, status |
 
 On Projects, sort also reaches [delivery](delivery.md): **Last deployed**, **Deploys a week**, **Lead time** and **Open pull requests**.
 

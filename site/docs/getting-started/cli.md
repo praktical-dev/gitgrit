@@ -133,8 +133,8 @@ Project commands act on the repository you're in (in a monorepo, the project who
 | `gitgrit project detach <standard>…` | Detach standards |
 | `gitgrit project remove --yes` | Remove the project and its results |
 | **Standards** | |
-| `gitgrit marketplace list` / `view <pack>` | Browse packs and standards |
-| `gitgrit marketplace install <pack>` / `--standard <slug>` | Install a pack, or one standard |
+| `gitgrit marketplace list` / `list --label <label>` | Browse ready-made standards |
+| `gitgrit marketplace install <standard>...` | Install standards |
 | `gitgrit marketplace update <slug>` | Update an installed standard to the latest version |
 | `gitgrit standard list` / `view <id>` | Standards in the workspace |
 | `gitgrit standard create` / `edit` / `delete` | Write your own ([Writing Standards](standards.md)) |

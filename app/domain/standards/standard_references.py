@@ -19,10 +19,15 @@ class StandardReferences:
 
     @classmethod
     def parse(cls, text: str) -> StandardReferences:
-        """The addresses in ``text``, one per line, each once, in order. They
-        become links, so only http and https are let in."""
+        """The addresses in ``text``, one per line."""
+        return cls.of(text.splitlines())
+
+    @classmethod
+    def of(cls, lines) -> StandardReferences:
+        """Each address once, in order. They become links, so only http and
+        https are let in."""
         addresses = []
-        for line in (line.strip() for line in text.splitlines()):
+        for line in (line.strip() for line in lines):
             if not line or line in addresses:
                 continue
             try:

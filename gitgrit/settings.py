@@ -588,6 +588,7 @@ SPECTACULAR_SETTINGS = {
     # A score's colour band (display.tone) and a project's health level are
     # the same set: one schema enum for both.
     "ENUM_NAME_OVERRIDES": {
+        "ImportanceEnum": "app.presentation.api.serializers.IMPORTANCE_CHOICES",
         "LevelEnum": "app.presentation.api.serializers.LEVEL_CHOICES",
         "OutcomeEnum": "app.presentation.api.serializers.OUTCOME_CHOICES",
         "BudgetPeriodEnum": "app.presentation.api.cockpit_serializers.PERIOD_CHOICES",

@@ -85,7 +85,14 @@ func standardView() *cobra.Command {
 				return nil
 			}
 			return emit(w, resp.Body, func() {
-				fmt.Fprintf(w, "%s\n%s\n\n%s\n", s.Name, s.Description, s.Code)
+				fmt.Fprintf(w, "%s\n%s\n", s.Name, s.Description)
+				if s.Remediation != "" {
+					fmt.Fprintf(w, "\nHow to fix it:\n%s\n", s.Remediation)
+				}
+				if len(s.References) > 0 {
+					fmt.Fprintf(w, "\nRead more:\n%s\n", strings.Join(s.References, "\n"))
+				}
+				fmt.Fprintf(w, "\n%s\n", s.Code)
 			})
 		},
 	}

@@ -134,13 +134,6 @@ class LibraryStandardTests(SimpleTestCase):
                 self.assertTrue(found, label.picture_path)
         self.assertEqual({p.name for p in Path(found).parent.iterdir()}, {label.picture for label in pictured})
 
-    def test_every_pack_lists_standards_of_the_library(self):
-        slugs = {s.slug for s in self.library.standards}
-        for pack in self.library.packs:
-            with self.subTest(pack=pack["slug"]):
-                self.assertTrue(pack["standards"])
-                self.assertLessEqual(set(pack["standards"]), slugs)
-
     def test_a_standard_carries_only_the_helpers_it_uses(self):
         for standard in self.library.standards:
             with self.subTest(standard=standard.slug):
