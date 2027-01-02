@@ -23,7 +23,9 @@ from app.domain.models import (
     StandardVersion,
 )
 from app.domain.standard_validator import validate_standard_code
+from app.domain.workspace_permissions import Permission
 from app.infrastructure.sandbox.runner import SandboxRunner
+from app.presentation.permission_guard import NeedsPermission, needs
 from app.presentation.smart_table import StandardRow
 from app.presentation.standard_example import StandardExample
 
@@ -59,7 +61,8 @@ class StandardListView(LoginRequiredMixin, ListView):
         return context
 
 
-class CreateStandardView(LoginRequiredMixin, CreateView):
+class CreateStandardView(LoginRequiredMixin, NeedsPermission, CreateView):
+    permission = Permission.MANAGE_STANDARDS
     template_name = "pages/standard_form.html"
     model = Standard
     fields = ["name", "description", "code", "enabled", "draft"]
@@ -183,7 +186,8 @@ class StandardDetailView(LoginRequiredMixin, DetailView):
         return ctx
 
 
-class EditStandardView(LoginRequiredMixin, UpdateView):
+class EditStandardView(LoginRequiredMixin, NeedsPermission, UpdateView):
+    permission = Permission.MANAGE_STANDARDS
     template_name = "pages/standard_form.html"
     model = Standard
     fields = ["name", "description", "code", "enabled", "draft"]
@@ -275,6 +279,7 @@ class StandardVersionDetailView(LoginRequiredMixin, DetailView):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def revert_standard_version(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -310,6 +315,7 @@ def revert_standard_version(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def delete_standard(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -325,6 +331,7 @@ def delete_standard(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def toggle_standard(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -371,6 +378,7 @@ def toggle_standard(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS, as_json=True)
 def run_standard_test(request):
     """Run standard code against a test case input. Returns JSON result."""
     try:
@@ -411,6 +419,7 @@ def run_standard_test(request):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def bulk_edit_standards(request):
     """The Standards page's bulk bar: enable, disable, label, unlabel or
     delete the selected standards (``StandardBulkEdit``)."""

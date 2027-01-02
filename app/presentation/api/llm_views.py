@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from app.application.llm_providers import LLMProviderError, LLMProviderService
 from app.domain.models import LLMBudget, LLMProvider, LLMRole
+from app.domain.workspace_permissions import Permission
 from app.presentation.api import llm_serializers as ls
 from app.presentation.api.views import WorkspaceAPIView
 
@@ -44,6 +45,8 @@ class LLMAPIView(WorkspaceAPIView):
 
 
 class LLMProvidersView(LLMAPIView):
+    permissions = {"POST": Permission.MANAGE_AI}
+
     @extend_schema(
         operation_id="list_llm_providers",
         tags=["llm"],
@@ -71,7 +74,6 @@ class LLMProvidersView(LLMAPIView):
         responses={201: ls.LLMProviderSerializer},
     )
     def post(self, request, workspace_id):
-        self.require_admin()
         data = ls.LLMProviderCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         provider = LLMProviderService.add(self.tenant, **data.validated_data)
@@ -79,6 +81,8 @@ class LLMProvidersView(LLMAPIView):
 
 
 class LLMProviderView(LLMAPIView):
+    permissions = {"PATCH": Permission.MANAGE_AI, "DELETE": Permission.MANAGE_AI}
+
     @extend_schema(
         operation_id="get_llm_provider",
         tags=["llm"],
@@ -96,7 +100,6 @@ class LLMProviderView(LLMAPIView):
         responses={200: ls.LLMProviderSerializer},
     )
     def patch(self, request, workspace_id, provider_id):
-        self.require_admin()
         provider = self._get(provider_id)
         data = ls.LLMProviderUpdateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -110,12 +113,13 @@ class LLMProviderView(LLMAPIView):
         responses={204: None},
     )
     def delete(self, request, workspace_id, provider_id):
-        self.require_admin()
         LLMProviderService.remove(self._get(provider_id))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LLMProviderTestView(LLMAPIView):
+    permissions = {"POST": Permission.RUN_CHECKS}
+
     @extend_schema(
         operation_id="test_llm_provider",
         tags=["llm"],
@@ -128,6 +132,8 @@ class LLMProviderTestView(LLMAPIView):
 
 
 class LLMModelsRefreshView(LLMAPIView):
+    permissions = {"POST": Permission.MANAGE_AI}
+
     @extend_schema(
         operation_id="refresh_llm_models",
         tags=["llm"],
@@ -142,7 +148,6 @@ class LLMModelsRefreshView(LLMAPIView):
     def post(self, request, workspace_id, provider_id):
         from django.urls import reverse
 
-        self.require_admin()
         provider = self._get(provider_id)
         LLMProviderService.refresh_models(provider)
         url = reverse("api_llm_provider", kwargs={"workspace_id": workspace_id, "provider_id": provider.pk})
@@ -177,6 +182,8 @@ class LLMRolesView(LLMAPIView):
 
 
 class LLMRoleView(LLMAPIView):
+    permissions = {"PUT": Permission.MANAGE_AI, "DELETE": Permission.MANAGE_AI}
+
     @extend_schema(
         operation_id="set_llm_role",
         tags=["llm"],
@@ -186,7 +193,6 @@ class LLMRoleView(LLMAPIView):
         responses={200: ls.LLMRoleSerializer},
     )
     def put(self, request, workspace_id, role):
-        self.require_admin()
         data = ls.LLMRoleSetSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         LLMProviderService.set_role(self.tenant, role, **data.validated_data)
@@ -200,6 +206,5 @@ class LLMRoleView(LLMAPIView):
         responses={204: None},
     )
     def delete(self, request, workspace_id, role):
-        self.require_admin()
         LLMProviderService.set_role(self.tenant, role)
         return Response(status=status.HTTP_204_NO_CONTENT)

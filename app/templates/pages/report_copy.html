@@ -14,7 +14,7 @@
     <p class="text-sm mt-1"><span class="badge badge-outline badge-sm align-middle">Saved copy</span> <span class="opacity-70">Results as of {% if page.as_of_day %}{{ page.as_of_day|date:"j M Y" }}{% else %}{% local_time page.as_of "j M Y, H:i" %}{% endif %}. It never changes.</span></p>
   </div>
   <div class="flex flex-wrap shrink-0 gap-2 no-print">
-    <button type="button" class="btn btn-sm btn-ghost text-error" onclick="document.getElementById('delete_copy_modal').showModal()">Delete</button>
+    {% if can.manage_reports %}<button type="button" class="btn btn-sm btn-ghost text-error" onclick="document.getElementById('delete_copy_modal').showModal()">Delete</button>{% endif %}
     <button type="button" class="btn btn-sm btn-outline" data-download-report data-filename="{{ page.name|slugify|default:"report" }}-{{ page.as_of|date:'Y-m-d' }}.json">Download JSON</button>
     <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print / save PDF</button>
   </div>
@@ -22,6 +22,7 @@
 
 {% include "partials/workspace_report.html" %}
 
+{% if can.manage_reports %}
 <dialog id="delete_copy_modal" class="modal">
   <div class="modal-box">
     <h3 class="font-bold text-lg">Delete this copy?</h3>
@@ -32,6 +33,7 @@
     </div>
   </div>
 </dialog>
+{% endif %}
 {% include "partials/evidence_proof_dialog.html" %}
 <script src="{% static 'app/report.js' %}"></script>
 {% endblock %}

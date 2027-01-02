@@ -38,10 +38,10 @@
           <span class="inline-flex items-center gap-2 min-w-0"><span class="badge badge-success badge-sm">Active</span><span class="text-xs opacity-60 truncate">ID: {{ project.webhook_id }}</span></span>
         {% else %}
           <span class="inline-flex items-center gap-2 text-warning"><span class="h-2 w-2 rounded-full bg-warning"></span>Not registered</span>
-          <form method="post" action="{% url 'retry_webhook' project.pk %}" class="inline">
+          {% if can.set_up_projects %}<form method="post" action="{% url 'retry_webhook' project.pk %}" class="inline">
             {% csrf_token %}
             <button type="submit" class="btn btn-xs btn-ghost border border-base-content/20 font-normal text-base-content/80">Register now</button>
-          </form>
+          </form>{% endif %}
         {% endif %}
       </dd>
       {% endif %}

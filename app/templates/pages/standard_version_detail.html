@@ -8,7 +8,7 @@
   <a href="{% url 'standard_detail' standard.pk %}" class="text-sm opacity-70 hover:opacity-100">&larr; {{ standard.name }}</a>
   <div class="flex justify-between items-center mt-1">
     <h1 class="text-3xl font-bold">{{ standard.name }} <span class="opacity-50">v{{ version.version }}</span></h1>
-    {% if not is_current %}
+    {% if not is_current and can.manage_standards %}
       <form method="post" action="{% url 'revert_standard_version' version.pk %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-warning btn-sm"
@@ -16,7 +16,7 @@
           Revert to this version
         </button>
       </form>
-    {% else %}
+    {% elif is_current %}
       <span class="badge badge-success">Current version</span>
     {% endif %}
   </div>

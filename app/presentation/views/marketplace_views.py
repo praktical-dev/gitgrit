@@ -11,6 +11,8 @@ from app.application.marketplace_bulk_install import MarketplaceBulkInstall
 from app.application import marketplace_service
 from app.application.errors import NotFoundError
 from app.domain.models import MarketplacePack, MarketplaceStandard
+from app.domain.workspace_permissions import Permission
+from app.presentation.permission_guard import needs
 from app.presentation.smart_table import MarketplaceRow
 
 
@@ -63,6 +65,7 @@ class MarketplaceStandardPreviewView(LoginRequiredMixin, DetailView):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def install_marketplace_standard(request, slug):
     tenant = request.tenant
     if not tenant:
@@ -81,6 +84,7 @@ def install_marketplace_standard(request, slug):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def update_marketplace_standard(request, slug):
     tenant = request.tenant
     if not tenant:
@@ -100,6 +104,7 @@ def update_marketplace_standard(request, slug):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def install_marketplace_pack(request, slug):
     tenant = request.tenant
     if not tenant:
@@ -121,6 +126,7 @@ def install_marketplace_pack(request, slug):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STANDARDS)
 def bulk_install_marketplace(request):
     """The Marketplace's bulk bar: install the selected standards, or update
     the installed ones (``MarketplaceBulkInstall``)."""

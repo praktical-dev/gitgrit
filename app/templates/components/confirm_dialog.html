@@ -25,9 +25,11 @@
     var ROLE = {
       owner: { label: "Owner", does: "Owners can do everything: manage owners, admins and members, and delete the workspace." },
       admin: { label: "Admin", does: "Admins manage members, connections, AI providers and API tokens. They can't touch owners or delete the workspace." },
-      member: { label: "Member", does: "Members use the workspace but can't change its settings or its people." }
+      maintainer: { label: "Maintainer", does: "Maintainers decide what is enforced: they write, change and detach standards, delete projects, and manage stacks and reports." },
+      member: { label: "Member", does: "Members add projects, attach standards to them and run checks. They can't change standards or detach them." },
+      viewer: { label: "Viewer", does: "Viewers see everything and change nothing." }
     };
-    var RANK = { owner: 3, admin: 2, member: 1 };
+    var RANK = { owner: 5, admin: 4, maintainer: 3, member: 2, viewer: 1 };
 
     function ask(opts) {
       dialog.querySelector("[data-dialog-title]").textContent = opts.title;

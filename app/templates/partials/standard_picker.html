@@ -6,6 +6,7 @@
 {# schedule editor (partials/schedule_editor.html; needs trigger_options). #}
 {# Bulk edit as on GitHub: select rows (the left column), and the table's header turns into an action bar #}
 {# (Attach, Detach, Importance) for them. The Attached toggle is the form's "standards" field. #}
+{# A row whoever is looking can't change (standard.locked) only shows its values, and is never selected. #}
 {% load filter_search_tags %}
 <div class="standard-picker" data-filter-scope>
   <div class="mb-3">
@@ -104,11 +105,12 @@
               data-name="{{ standard.name|lower }}"
               data-first-label="{% for label in standard.labels.all %}{% if forloop.first %}{{ label.name|lower }}{% endif %}{% endfor %}"
               data-draft="{% if standard.draft %}1{% endif %}"
+              {% if standard.locked %}data-locked{% endif %}
               {% if project %}data-filter-runs="{{ standard.schedule_chip.trigger }}"{% endif %}
               data-disabled="{% if not standard.enabled %}1{% endif %}">
             <td>
               <input type="checkbox" class="checkbox checkbox-sm" data-row-select
-                     aria-label="Select {{ standard.name }}"
+                     aria-label="Select {{ standard.name }}" {% if standard.locked %}disabled{% endif %}
                      onchange="updateStandardPickerSelection(this.closest('.standard-picker'))">
             </td>
             <td>
@@ -125,12 +127,12 @@
                      class="toggle toggle-sm toggle-primary"
                      aria-label="Attach {{ standard.name }} to this project"
                      onchange="updateStandardPickerCounts(this.closest('.standard-picker'))"
-                     {% if standard.pk in attached_standard_ids %}checked{% endif %}>
+                     {% if standard.pk in attached_standard_ids %}checked{% endif %}{% if standard.locked %} disabled{% endif %}>
             </td>
             <td>
               {# The chip shows the checked importance (importance.css); the menu holds the radios. #}
               <div class="gg-importance" data-importance>
-                <button type="button" class="gg-importance-chip"
+                <button type="button" class="gg-importance-chip" {% if standard.locked %}disabled{% endif %}
                         popovertarget="importance-menu-{{ standard.pk }}"
                         aria-label="Importance of {{ standard.name }}">
                   {% for option in importance_options %}
@@ -162,7 +164,7 @@
                   <input type="hidden" name="trigger-{{ standard.pk }}" value="{{ chip.trigger }}" data-trigger-field>
                   <input type="hidden" name="schedule-{{ standard.pk }}" value="{{ chip.schedule }}" data-schedule-field>
                   <input type="hidden" name="schedule_tz-{{ standard.pk }}" value="{{ chip.time_zone }}" data-schedule-tz-field>
-                  <button type="button" class="gg-importance-chip gg-schedule-chip" data-schedule data-trigger="{{ chip.trigger }}"
+                  <button type="button" class="gg-importance-chip gg-schedule-chip" data-schedule data-trigger="{{ chip.trigger }}" {% if standard.locked %}disabled{% endif %}
                           onclick="openScheduleEditor(this)"
                           title="{% if chip.schedule %}{{ chip.schedule }} ({{ chip.time_zone }}){% else %}Runs on each matching push and pull request{% endif %}"
                           aria-label="What runs {{ standard.name }}">
@@ -263,7 +265,7 @@ if (!window.updateStandardPickerCounts) {
 
   function shownRows(picker) {
     return Array.prototype.filter.call(picker.querySelectorAll('.standard-picker-row'), function (row) {
-      return !row.classList.contains('hidden');
+      return !row.classList.contains('hidden') && !('locked' in row.dataset);
     });
   }
 

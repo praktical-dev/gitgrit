@@ -9,13 +9,13 @@ class TestSearchProjectsAPI(APITestCase):
         response = self.client.get(self.url)
         assert response.status_code == 302
 
-    def test_authenticated_no_tenant_returns_empty_results(self):
+    def test_someone_in_no_workspace_is_refused(self):
         user = baker.make("app.User")
         self.client.force_login(user)
         # No membership → TenantMiddleware sets request.tenant = None
         response = self.client.get(self.url, {"q": "test"})
-        assert response.status_code == 200
-        assert response.json()["results"] == []
+        assert response.status_code == 403
+        assert response.json() == {"error": "No active workspace."}
 
     def test_authenticated_missing_connection_id_returns_empty_results(self):
         user = baker.make("app.User")

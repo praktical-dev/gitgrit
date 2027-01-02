@@ -9,10 +9,10 @@
     <h1 class="text-3xl font-bold">
       {% if pack.icon %}{{ pack.icon }} {% endif %}{{ pack.name }}
     </h1>
-    <form method="post" action="{% url 'install_marketplace_pack' pack.slug %}">
+    {% if can.manage_standards %}<form method="post" action="{% url 'install_marketplace_pack' pack.slug %}">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary btn-sm whitespace-nowrap" data-tour="install-pack">Install All</button>
-    </form>
+    </form>{% endif %}
   </div>
   {% if pack.description %}
     <p class="mt-2 opacity-70">{{ pack.description }}</p>
@@ -51,10 +51,10 @@
                 {% if mp.slug in installed_map %}
                   <span class="badge badge-success badge-sm">Installed</span>
                 {% else %}
-                  <form method="post" action="{% url 'install_marketplace_standard' mp.slug %}">
+                  {% if can.manage_standards %}<form method="post" action="{% url 'install_marketplace_standard' mp.slug %}">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-primary btn-xs">Install</button>
-                  </form>
+                  </form>{% endif %}
                 {% endif %}
               </td>
             </tr>

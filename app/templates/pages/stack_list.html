@@ -6,7 +6,7 @@
 {% block content %}
 <div class="flex justify-between items-center mb-6">
   <h1 class="text-3xl font-bold">Stacks</h1>
-  <a href="{% url 'create_stack' %}" class="btn btn-primary btn-sm">New Stack</a>
+  {% if can.manage_stacks %}<a href="{% url 'create_stack' %}" class="btn btn-primary btn-sm">New Stack</a>{% endif %}
 </div>
 
 {% if rows %}
@@ -87,7 +87,7 @@
     <div class="card-body items-center text-center py-12">
       <h2 class="card-title">No stacks yet</h2>
       <p class="opacity-70 mb-4">Create stacks to group the projects of one application — its services, apps, libraries and infrastructure.</p>
-      <a href="{% url 'create_stack' %}" class="btn btn-primary">New Stack</a>
+      {% if can.manage_stacks %}<a href="{% url 'create_stack' %}" class="btn btn-primary">New Stack</a>{% endif %}
     </div>
   </div>
 {% endif %}

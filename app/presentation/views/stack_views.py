@@ -13,10 +13,12 @@ from app.application.stack_health import StackHealth
 from app.domain.dependency_map import MapGuessingOff
 from app.application.dependency_map import DependencyMapGuessing
 from app.domain.models import Project, Stack
+from app.domain.workspace_permissions import Permission
 from app.presentation.map_freshness import MapFreshness
 from app.presentation.smart_table import StackRow
 from app.presentation.architecture import stack_graph
 from app.presentation.health_note import HealthNote
+from app.presentation.permission_guard import NeedsPermission, needs
 
 
 class StackListView(LoginRequiredMixin, ListView):
@@ -40,7 +42,8 @@ class StackListView(LoginRequiredMixin, ListView):
         return context
 
 
-class CreateStackView(LoginRequiredMixin, CreateView):
+class CreateStackView(LoginRequiredMixin, NeedsPermission, CreateView):
+    permission = Permission.MANAGE_STACKS
     template_name = "pages/create_stack.html"
     model = Stack
     fields = ["name", "description"]
@@ -121,6 +124,7 @@ def refresh_stack(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STACKS)
 def delete_stack(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -136,6 +140,7 @@ def delete_stack(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STACKS)
 def edit_stack(request, pk):
     tenant = request.tenant
     if not tenant:
@@ -158,6 +163,7 @@ def edit_stack(request, pk):
 
 
 @login_required
+@needs(Permission.MANAGE_STACKS)
 def stack_projects(request, pk):
     """Manage which workspace projects belong to a stack.
 
@@ -202,6 +208,7 @@ def stack_projects(request, pk):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_STACKS)
 def remove_project_from_stack(request, stack_pk, project_pk):
     tenant = request.tenant
     if not tenant:

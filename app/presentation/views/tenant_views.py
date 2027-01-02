@@ -29,7 +29,7 @@ from app.application.workspace_service import (
 )
 from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import BillingMonth
-from app.domain.workspace_roles import ROLE_LABELS, LastOwner, MembershipRuleError
+from app.domain.workspace_roles import LastOwner, MembershipRuleError
 from app.domain.models import (
     LLMBudget,
     APIToken,
@@ -42,15 +42,17 @@ from app.domain.models import (
     Tenant,
     WorkspaceInvitation,
 )
+from app.domain.workspace_permissions import ROLE_LABELS, TOKEN_ROLES, Permission
 from app.infrastructure.platform_client import get_platform_client
 from app.presentation.htmx import toast
 from app.presentation.dependency_map_section import DependencyMapSection
+from app.presentation.permission_guard import needs
 from app.presentation.usage_section import UsageSection
 from app.presentation.views.ai_budget_views import ai_budgets_context
 from app.workspace_access import (
+    can,
     enter_support_view,
     has_admin_membership,
-    is_workspace_admin,
     leave_support_view,
     parse_tenant_id,
 )
@@ -322,13 +324,13 @@ class TenantSettingsView(LoginRequiredMixin, TemplateView):
                 str(p.id): list(p.available_models or []) for p in llm_providers
             }
 
-            context["is_admin"] = is_workspace_admin(self.request)
-            context.update(ai_budgets_context(tenant, context["is_admin"]))
+            context.update(ai_budgets_context(tenant))
             context["tenant"] = self.request.tenant
             context["score_displays"] = list(ScoreDisplay)
-            context["map_section"] = DependencyMapSection.of(tenant, context["is_admin"])
+            context["map_section"] = DependencyMapSection.of(tenant, can(self.request, Permission.MANAGE_SETTINGS))
             context["usage"] = UsageSection(UsageReport.for_workspace(tenant), tenant.plan_limits)
-            if context["is_admin"]:
+            if can(self.request, Permission.MANAGE_TOKENS):
+                context["token_roles"] = [(r, ROLE_LABELS[r]) for r in TOKEN_ROLES]
                 context["workspace_tokens"] = APIToken.objects.filter(
                     kind=APIToken.Kind.WORKSPACE, tenant=tenant
                 ).select_related("created_by")
@@ -448,14 +450,11 @@ def _member_action_done(request, tenant, text, level="success", **form_state):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_CONNECTIONS)
 def add_connection(request):
     tenant = request.tenant
     if not tenant:
         messages.error(request, "No active workspace.")
-        return redirect("tenant_settings")
-
-    if not is_workspace_admin(request):
-        messages.error(request, "You don't have permission to manage connections.")
         return redirect("tenant_settings")
 
     try:
@@ -478,14 +477,11 @@ def add_connection(request):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_CONNECTIONS)
 def edit_connection_token(request, connection_id):
     tenant = request.tenant
     if not tenant:
         messages.error(request, "No active workspace.")
-        return _back(request)
-
-    if not is_workspace_admin(request):
-        messages.error(request, "You don't have permission to manage connections.")
         return _back(request)
 
     connection = get_object_or_404(PlatformConnection, id=connection_id, tenant=tenant)
@@ -503,6 +499,7 @@ def edit_connection_token(request, connection_id):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_CONNECTIONS, as_json=True)
 def reveal_connection_token(request, connection_id):
     """Return the decrypted access token for a real admin/owner member.
 
@@ -517,8 +514,8 @@ def reveal_connection_token(request, connection_id):
     if not tenant:
         return JsonResponse({"error": "No active workspace."}, status=400)
 
-    # Deliberately not is_workspace_admin(): a superuser in the support view
-    # never needs the partner's raw token, so the gate is a real membership.
+    # On top of the guard, which lets a superuser in the support view through:
+    # they never need the partner's raw token, so this takes a real membership.
     if not has_admin_membership(request):
         if getattr(request, "tenant_is_support_view", False):
             return JsonResponse(
@@ -535,14 +532,11 @@ def reveal_connection_token(request, connection_id):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_CONNECTIONS)
 def remove_connection(request, connection_id):
     tenant = request.tenant
     if not tenant:
         messages.error(request, "No active workspace.")
-        return _back(request)
-
-    if not is_workspace_admin(request):
-        messages.error(request, "You don't have permission to manage connections.")
         return _back(request)
 
     connection = get_object_or_404(PlatformConnection, id=connection_id, tenant=tenant)
@@ -560,6 +554,7 @@ def remove_connection(request, connection_id):
 
 @login_required
 @require_POST
+@needs(Permission.RUN_CHECKS)
 def test_connection(request, connection_id):
     from django.http import HttpResponse
 
@@ -585,27 +580,11 @@ def test_connection(request, connection_id):
 # --- LLM providers & roles -------------------------------------------------
 
 
-def _require_workspace_admin(request):
-    """Return (tenant, None) when the user may manage workspace settings, else
-    (tenant, redirect) bouncing them back to settings with a message."""
-    tenant = request.tenant
-    if not tenant:
-        messages.error(request, "No active workspace.")
-        return None, redirect("tenant_settings")
-    if not is_workspace_admin(request):
-        messages.error(
-            request, "You don't have permission to manage workspace settings."
-        )
-        return tenant, redirect("tenant_settings")
-    return tenant, None
-
-
 @login_required
 @require_POST
+@needs(Permission.MANAGE_AI)
 def add_llm_provider(request):
-    tenant, deny = _require_workspace_admin(request)
-    if deny:
-        return deny
+    tenant = request.tenant
     try:
         provider = LLMProviderService.add(
             tenant,
@@ -628,10 +607,9 @@ def add_llm_provider(request):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_AI)
 def edit_llm_provider(request, provider_id):
-    tenant, deny = _require_workspace_admin(request)
-    if deny:
-        return deny
+    tenant = request.tenant
 
     provider = get_object_or_404(LLMProvider, id=provider_id, tenant=tenant)
     try:
@@ -651,10 +629,9 @@ def edit_llm_provider(request, provider_id):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_AI)
 def remove_llm_provider(request, provider_id):
-    tenant, deny = _require_workspace_admin(request)
-    if deny:
-        return deny
+    tenant = request.tenant
 
     provider = get_object_or_404(LLMProvider, id=provider_id, tenant=tenant)
     name = provider.display_name
@@ -665,6 +642,7 @@ def remove_llm_provider(request, provider_id):
 
 @login_required
 @require_POST
+@needs(Permission.RUN_CHECKS)
 def test_llm_provider(request, provider_id):
     from django.http import HttpResponse
 
@@ -680,18 +658,17 @@ def test_llm_provider(request, provider_id):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_AI)
 def fetch_llm_models(request, provider_id):
     from django.http import HttpResponse
 
     tenant = request.tenant
     if not tenant:
         return HttpResponse('<span class="badge badge-error">No workspace</span>')
-    if not is_workspace_admin(request):
-        return HttpResponse('<span class="badge badge-error">Forbidden</span>')
 
     provider = get_object_or_404(LLMProvider, id=provider_id, tenant=tenant)
     LLMProviderService.refresh_models(provider)
-    return render(request, "partials/llm_models_cell.html", {"provider": provider, "is_admin": True})
+    return render(request, "partials/llm_models_cell.html", {"provider": provider})
 
 
 @login_required
@@ -704,25 +681,23 @@ def llm_models_status(request, provider_id):
     if not tenant:
         return HttpResponse('<span class="badge badge-error">No workspace</span>')
     provider = get_object_or_404(LLMProvider, id=provider_id, tenant=tenant)
-    return render(request, "partials/llm_models_cell.html",
-                  {"provider": provider, "is_admin": is_workspace_admin(request)})
+    return render(request, "partials/llm_models_cell.html", {"provider": provider})
 
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_SETTINGS)
 def set_score_display(request):
     """Set how the workspace shows commit scores (``ScoreDisplay``): letters
     or numbers. Admins only; answers in place with the setting and a toast."""
-    tenant, deny = _require_workspace_admin(request)
-    if deny:
-        return deny
+    tenant = request.tenant
     choice = request.POST.get("score_display", "")
     if choice not in set(ScoreDisplay):
-        response = render(request, "partials/score_display_setting.html", _score_display_context(tenant, True))
+        response = render(request, "partials/score_display_setting.html", _score_display_context(tenant))
         return toast(response, "Pick letters or numbers.", "error")
     tenant.score_display = choice
     tenant.save(update_fields=["score_display", "updated_at"])
-    response = render(request, "partials/score_display_setting.html", _score_display_context(tenant, True))
+    response = render(request, "partials/score_display_setting.html", _score_display_context(tenant))
     return toast(response, f"Scores now show as {ScoreDisplay(choice).label.split(' (')[0].lower()}.")
 
 
@@ -739,8 +714,8 @@ def workspace_usage(request):
     )
 
 
-def _score_display_context(tenant, is_admin) -> dict:
-    return {"tenant": tenant, "score_displays": list(ScoreDisplay), "is_admin": is_admin}
+def _score_display_context(tenant) -> dict:
+    return {"tenant": tenant, "score_displays": list(ScoreDisplay)}
 
 
 def _messages_only(request):
@@ -781,10 +756,9 @@ def _llm_role_answer(request, tenant, role_name, *, provider_id="", model=""):
 
 @login_required
 @require_POST
+@needs(Permission.MANAGE_AI)
 def set_llm_role(request, role_name):
-    tenant, deny = _require_workspace_admin(request)
-    if deny:
-        return _messages_only(request) if request.htmx else deny
+    tenant = request.tenant
     provider_id = request.POST.get("provider_id", "").strip()
     try:
         role = LLMProviderService.set_role(

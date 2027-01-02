@@ -41,7 +41,7 @@
           <table class="table gg-smart-table">
             <thead>
               <tr data-bulk-header>
-                {% include "partials/bulk_select_cell.html" with noun="standard" %}
+                {% if can.manage_standards %}{% include "partials/bulk_select_cell.html" with noun="standard" %}{% else %}<th class="gg-smart-select"></th>{% endif %}
                 <th data-smart-sort="name">Name</th>
                 <th>Packs</th>
                 <th>Labels</th>
@@ -50,6 +50,7 @@
                 <th data-smart-sort="status" class="text-right">Installed</th>
               </tr>
               {# Replaces the header row while any standard is selected (bulk install). #}
+              {% if can.manage_standards %}
               <tr class="hidden gg-bulk-bar" data-bulk-bar>
                 {% include "partials/bulk_select_cell.html" with noun="standard" %}
                 <th colspan="6">
@@ -63,6 +64,7 @@
                   </div>
                 </th>
               </tr>
+              {% endif %}
             </thead>
             <tbody data-smart-table-body>
               {% for row in rows %}
@@ -85,7 +87,7 @@
                     data-group-label="{{ row.label_names }}"
                     data-group-author="{{ row.author }}"
                     data-group-status="{{ row.status }}">
-                  <td class="gg-smart-select"><input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ mp.pk }}" aria-label="Select {{ mp.name }}"></td>
+                  <td class="gg-smart-select">{% if can.manage_standards %}<input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ mp.pk }}" aria-label="Select {{ mp.name }}">{% endif %}</td>
                   <td class="max-w-xs">
                     <a href="{% url 'marketplace_standard_preview' mp.slug %}" class="link link-hover font-medium">{{ mp.name }}</a>
                     {% if mp.description %}
@@ -119,17 +121,17 @@
                   <td><span class="badge badge-ghost badge-sm">v{{ mp.version }}</span></td>
                   <td class="text-right whitespace-nowrap">
                     {% if row.status == "update" %}
-                      <form method="post" action="{% url 'update_marketplace_standard' mp.slug %}" class="inline">
+                      {% if can.manage_standards %}<form method="post" action="{% url 'update_marketplace_standard' mp.slug %}" class="inline">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-warning btn-xs" title="Installed v{{ row.installed.source_version }}">Update to v{{ mp.version }}</button>
-                      </form>
+                      </form>{% endif %}
                     {% elif row.status == "installed" %}
                       <a href="{% url 'standard_detail' row.installed.pk %}" class="badge badge-success badge-sm link-hover">Installed</a>
                     {% else %}
-                      <form method="post" action="{% url 'install_marketplace_standard' mp.slug %}" class="inline">
+                      {% if can.manage_standards %}<form method="post" action="{% url 'install_marketplace_standard' mp.slug %}" class="inline">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-primary btn-xs">Install</button>
-                      </form>
+                      </form>{% endif %}
                     {% endif %}
                   </td>
                 </tr>

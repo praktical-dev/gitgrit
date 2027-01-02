@@ -42,6 +42,7 @@
       {% if map_freshness %}{% include "partials/map_freshness.html" %}{% endif %}
     </div>
   </div>
+  {% if can.manage_stacks %}
   <div class="dropdown dropdown-end shrink-0" data-stack-actions>
     <button type="button" tabindex="0" class="btn btn-ghost btn-sm btn-square" aria-label="Stack actions" title="Stack actions">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm7.5 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM19 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z"/></svg>
@@ -57,8 +58,10 @@
       </li>
     </ul>
   </div>
+  {% endif %}
 </header>
 
+{% if can.manage_stacks %}
 <dialog id="edit_stack_modal" class="modal">
   <div class="modal-box">
     <h3 class="font-bold text-lg mb-4">Edit stack</h3>
@@ -83,6 +86,7 @@
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
+{% endif %}
 
 {% comment %}Details after the overview: the projects, worst first, for lookup; then the
 map, for tracing how they connect.{% endcomment %}
@@ -93,13 +97,13 @@ map, for tracing how they connect.{% endcomment %}
         <h2 class="section-label">
           Projects{% if stack_projects %} <span class="font-normal opacity-60">({{ stack_projects|length }})</span>{% endif %}
         </h2>
-        <button type="button" class="btn btn-ghost btn-xs"
+        {% if can.manage_stacks %}<button type="button" class="btn btn-ghost btn-xs"
                 hx-get="{% url 'stack_projects' stack.pk %}"
                 hx-target="#projects-modal-body"
                 hx-swap="innerHTML"
                 onclick="document.getElementById('projects-modal-body').innerHTML = '&lt;p class=&quot;text-sm opacity-70&quot;&gt;Loading projects...&lt;/p&gt;'; document.getElementById('projects_modal').showModal()">
           Manage
-        </button>
+        </button>{% endif %}
       </div>
 
       {% if stack_projects %}
