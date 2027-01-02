@@ -25,4 +25,4 @@ code: |
 test_cases:
   - {name: Sentry, files: {requirements.txt: "sentry-sdk[django]==2.1\n"}, passes: true}
   - {name: None, files: {requirements.txt: "django==5.2\n"}, passes: false}
-  - {name: Not an app, files: {README.md: ""}, passes: true}
+  - {name: Not an app, files: {README.md: ""}, applies: false}

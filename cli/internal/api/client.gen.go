@@ -368,6 +368,42 @@ func (e ProjectGuessStatusEnum) Valid() bool {
 	}
 }
 
+// Defines values for TechnologiesEnum.
+const (
+	Django        TechnologiesEnum = "Django"
+	Docker        TechnologiesEnum = "Docker"
+	DockerCompose TechnologiesEnum = "Docker Compose"
+	GitHubActions TechnologiesEnum = "GitHub Actions"
+	GitLabCI      TechnologiesEnum = "GitLab CI"
+	Kubernetes    TechnologiesEnum = "Kubernetes"
+	OpenAPI       TechnologiesEnum = "OpenAPI"
+	Terraform     TechnologiesEnum = "Terraform"
+)
+
+// Valid indicates whether the value is a known member of the TechnologiesEnum enum.
+func (e TechnologiesEnum) Valid() bool {
+	switch e {
+	case Django:
+		return true
+	case Docker:
+		return true
+	case DockerCompose:
+		return true
+	case GitHubActions:
+		return true
+	case GitLabCI:
+		return true
+	case Kubernetes:
+		return true
+	case OpenAPI:
+		return true
+	case Terraform:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TokenTypeEnum.
 const (
 	Oauth          TokenTypeEnum = "oauth"
@@ -630,7 +666,8 @@ type ActiveStandard struct {
 	Name          string         `json:"name"`
 
 	// Rules Extracted enforcement rules: watched files, forbidden patterns, flags.
-	Rules map[string]interface{} `json:"rules"`
+	Rules        map[string]interface{} `json:"rules"`
+	Technologies []string               `json:"technologies"`
 }
 
 // AttachedStandard defines model for AttachedStandard.
@@ -796,7 +833,7 @@ type CheckResult struct {
 	Message     string             `json:"message"`
 	RanAt       time.Time          `json:"ran_at"`
 
-	// Score Null while running.
+	// Score Null while running, and when the standard does not apply (skipped).
 	Score        *int                `json:"score"`
 	StandardId   *openapi_types.UUID `json:"standard_id"`
 	StandardName string              `json:"standard_name"`
@@ -1337,6 +1374,9 @@ type PatchedStandardUpdateRequest struct {
 	Languages     *[]string     `json:"languages,omitempty"`
 	Name          *string       `json:"name,omitempty"`
 	RefPattern    *string       `json:"ref_pattern,omitempty"`
+
+	// Technologies Only projects that use one of these (read from the project's files). Empty matches all.
+	Technologies *[]TechnologiesEnum `json:"technologies,omitempty"`
 }
 
 // PlatformEnum * `github` - github
@@ -1841,6 +1881,9 @@ type StandardCreateRequest struct {
 
 	// RefPattern Regex matched against the branch or tag. Empty matches all.
 	RefPattern *string `json:"ref_pattern,omitempty"`
+
+	// Technologies Only projects that use one of these (read from the project's files). Empty matches all.
+	Technologies *[]TechnologiesEnum `json:"technologies,omitempty"`
 }
 
 // StandardDetail defines model for StandardDetail.
@@ -1891,17 +1934,18 @@ type StandardRef struct {
 
 // StandardSummary defines model for StandardSummary.
 type StandardSummary struct {
-	CreatedAt   time.Time          `json:"created_at"`
-	Description string             `json:"description"`
-	Draft       bool               `json:"draft"`
-	Enabled     bool               `json:"enabled"`
-	Events      []string           `json:"events"`
-	Id          openapi_types.UUID `json:"id"`
-	Labels      []string           `json:"labels"`
-	Languages   []string           `json:"languages"`
-	Name        string             `json:"name"`
-	RefPattern  string             `json:"ref_pattern"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	CreatedAt    time.Time          `json:"created_at"`
+	Description  string             `json:"description"`
+	Draft        bool               `json:"draft"`
+	Enabled      bool               `json:"enabled"`
+	Events       []string           `json:"events"`
+	Id           openapi_types.UUID `json:"id"`
+	Labels       []string           `json:"labels"`
+	Languages    []string           `json:"languages"`
+	Name         string             `json:"name"`
+	RefPattern   string             `json:"ref_pattern"`
+	Technologies []string           `json:"technologies"`
+	UpdatedAt    time.Time          `json:"updated_at"`
 }
 
 // StandardTestRequest defines model for StandardTestRequest.
@@ -1914,10 +1958,12 @@ type StandardTestRequest struct {
 
 // StandardTestResult defines model for StandardTestResult.
 type StandardTestResult struct {
-	Details map[string]interface{} `json:"details"`
-	Message string                 `json:"message"`
-	Passed  bool                   `json:"passed"`
-	Score   int                    `json:"score"`
+	// Applicable False when the standard found nothing to check: it then has no passed or score.
+	Applicable *bool                   `json:"applicable,omitempty"`
+	Details    *map[string]interface{} `json:"details,omitempty"`
+	Message    string                  `json:"message"`
+	Passed     *bool                   `json:"passed,omitempty"`
+	Score      *int                    `json:"score,omitempty"`
 }
 
 // StandardUsage defines model for StandardUsage.
@@ -1943,6 +1989,16 @@ type StandardsProgress struct {
 	// Finished Of those, how many have a finished result.
 	Finished int `json:"finished"`
 }
+
+// TechnologiesEnum * `Django` - Django
+// * `Docker` - Docker
+// * `Docker Compose` - Docker Compose
+// * `GitHub Actions` - GitHub Actions
+// * `GitLab CI` - GitLab CI
+// * `Kubernetes` - Kubernetes
+// * `OpenAPI` - OpenAPI
+// * `Terraform` - Terraform
+type TechnologiesEnum string
 
 // TokenTypeEnum * `oauth` - oauth
 // * `personal_token` - personal_token

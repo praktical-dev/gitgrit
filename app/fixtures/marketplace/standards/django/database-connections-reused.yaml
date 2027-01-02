@@ -25,4 +25,4 @@ code: |
 test_cases:
   - {name: Kept, files: {manage.py: "", app/settings.py: "DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql', 'CONN_MAX_AGE': 60}}\n"}, passes: true}
   - {name: Default, files: {manage.py: "", app/settings.py: "DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql'}}\n"}, passes: false}
-  - {name: SQLite, files: {manage.py: "", app/settings.py: "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3'}}\n"}, passes: true}
+  - {name: SQLite, files: {manage.py: "", app/settings.py: "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3'}}\n"}, applies: false}

@@ -24,4 +24,4 @@ test_cases:
   - {name: From the environment, files: {manage.py: "", app/settings.py: "DEBUG = env.bool('DEBUG', default=False)\n"}, passes: true}
   - {name: Written, files: {manage.py: "", app/settings.py: "DEBUG = True\n"}, passes: false}
   - {name: Only in development, files: {manage.py: "", app/settings/base.py: "DEBUG = False\n", app/settings/dev.py: "DEBUG = True\n"}, passes: true}
-  - {name: Not Django, files: {main.py: ""}, passes: true}
+  - {name: Not Django, files: {main.py: ""}, applies: false}

@@ -128,16 +128,26 @@ func standardTest() *cobra.Command {
 				return err
 			}
 			r := resp.JSON200
+			// Nothing to check is neither a pass nor a failure.
+			applies := r.Applicable == nil || *r.Applicable
+			passed := r.Passed != nil && *r.Passed
 			if err := emit(cmd.OutOrStdout(), resp.Body, func() {
-				mark := "✓ passed"
-				if !r.Passed {
-					mark = "✗ failed"
+				if !applies {
+					fmt.Fprintf(cmd.OutOrStdout(), "- does not apply\n%s\n", r.Message)
+					return
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "%s · score %d\n%s\n", mark, r.Score, r.Message)
+				mark, score := "✗ failed", 0
+				if passed {
+					mark = "✓ passed"
+				}
+				if r.Score != nil {
+					score = *r.Score
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "%s · score %d\n%s\n", mark, score, r.Message)
 			}); err != nil {
 				return err
 			}
-			if !r.Passed {
+			if applies && !passed {
 				return &ExitError{Code: 1}
 			}
 			return nil

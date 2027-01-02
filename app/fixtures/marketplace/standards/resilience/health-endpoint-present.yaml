@@ -30,5 +30,5 @@ code: |
 test_cases:
   - {name: FastAPI, files: {Dockerfile: "FROM a:1", pyproject.toml: "[project]\nname='a'\ndependencies=['fastapi']", app/main.py: "@app.get('/healthz')\n"}, passes: true}
   - {name: Express without, files: {Dockerfile: "FROM a:1", package.json: '{"dependencies":{"express":"^5"}}', index.js: "app.get('/users', list)\n"}, passes: false}
-  - {name: A library, files: {package.json: '{"dependencies":{"lodash":"^4"}}'}, passes: true}
-  - {name: A library tested with a web framework, files: {package.json: '{"devDependencies":{"express":"5"}}', index.js: ""}, passes: true}
+  - {name: A library, files: {package.json: '{"dependencies":{"lodash":"^4"}}'}, applies: false}
+  - {name: A library tested with a web framework, files: {package.json: '{"devDependencies":{"express":"5"}}', index.js: ""}, applies: false}

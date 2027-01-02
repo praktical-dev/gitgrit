@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.domain.llm_standard import asks_for_llm
+from app.domain.standards import StandardCode
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ class SandboxInput:
 
     @classmethod
     def for_standard(cls, input_config: dict, code: str) -> "SandboxInput":
-        uses_llm = asks_for_llm(code)
+        uses_llm = StandardCode(code).uses_llm
         config = dict(input_config)
         if not uses_llm:
             config.pop("llm_roles", None)

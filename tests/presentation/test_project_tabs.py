@@ -70,7 +70,7 @@ class ProjectTabsTests(TestCase):
         self.assertEqual(response.context["compliance_score"], 50)
         self.assertEqual(
             response.context["health_breakdown"],
-            {"required_failed": 0, "passed": 1, "failed": 1, "errored": 0, "failures": 1, "total": 2},
+            {"required_failed": 0, "passed": 1, "failed": 1, "errored": 0, "failures": 1, "total": 2, "not_applying": 0},
         )
         body = response.content.decode()
         self.assertIn('data-score-value>D<', body)
@@ -169,7 +169,7 @@ class OverviewRequiredFailuresTests(TestCase):
 
         self.assertEqual(
             response.context["health_breakdown"],
-            {"required_failed": 2, "passed": 1, "failed": 1, "errored": 0, "failures": 3, "total": 4},
+            {"required_failed": 2, "passed": 1, "failed": 1, "errored": 0, "failures": 3, "total": 4, "not_applying": 0},
         )
         body = response.content.decode()
         self.assertIn('data-required-failed="2"', body)

@@ -29,4 +29,4 @@ test_cases:
   - {name: Own user, files: {Dockerfile: "FROM python:3.13-slim\nUSER 10001\nCMD [\"app\"]\n"}, passes: true}
   - {name: Root, files: {Dockerfile: "FROM python:3.13-slim\nCMD [\"app\"]\n"}, passes: false}
   - {name: User only in the build stage, files: {Dockerfile: "FROM node:24 AS build\nUSER node\nFROM nginx:1.29\nCMD [\"nginx\"]\n"}, passes: false}
-  - {name: No Dockerfile, files: {README.md: ""}, passes: true}
+  - {name: No Dockerfile, files: {README.md: ""}, applies: false}

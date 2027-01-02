@@ -12,10 +12,7 @@ from app.domain.models import (
     Tenant,
     User,
 )
-from app.domain.standard_criteria import language_matches
-from app.domain.technologies import Technology
-from app.domain.standard_extractor import extract_rules, to_dict
-from app.domain.standard_validator import validate_standard_code
+from app.domain.standards import LocalRules, StandardCode, StandardFilters
 
 _DEFAULT_CODE = 'def evaluate(project):\n    return {"passed": True, "score": 100, "message": "OK", "details": {}}\n'
 
@@ -139,7 +136,11 @@ class StandardService:
         }
 
     def create_standard(self, tenant: Tenant, user: User, data: dict) -> dict:
-        validate_standard_code(data.get("code", _DEFAULT_CODE))
+        StandardCode(data.get("code", _DEFAULT_CODE)).check()
+        filters = StandardFilters.of(
+            data.get("events"), data.get("ref_pattern"), data.get("languages"), data.get("technologies")
+        )
+        filters.check()
         label_names = data.get("labels", [])
         standard = Standard.objects.create(
             tenant=tenant,
@@ -149,12 +150,7 @@ class StandardService:
             draft=data.get("draft", False),
             # Drafts never run, so a draft can only be disabled.
             enabled=not data.get("draft", False),
-            criteria={
-                "events": data.get("events", []),
-                "ref": data.get("ref_pattern", ""),
-                "languages": data.get("languages", []),
-                "technologies": Technology.known(data.get("technologies")),
-            },
+            criteria=filters.to_criteria(),
         )
         labels = []
         for name in label_names:
@@ -181,7 +177,7 @@ class StandardService:
             standard.name = data["name"]
             update_fields.append("name")
         if "code" in data:
-            validate_standard_code(data["code"])
+            StandardCode(data["code"]).check()
             standard.code = data["code"]
             update_fields.append("code")
         if "description" in data:
@@ -211,9 +207,10 @@ class StandardService:
             criteria["languages"] = data["languages"]
             criteria_changed = True
         if "technologies" in data:
-            criteria["technologies"] = Technology.known(data["technologies"])
+            criteria["technologies"] = data["technologies"]
             criteria_changed = True
         if criteria_changed:
+            StandardFilters.from_criteria(criteria).check()
             standard.criteria = criteria
             update_fields.append("criteria")
 
@@ -267,7 +264,7 @@ class StandardService:
         standard that is not attached does not apply, no matter its criteria.
 
         Shape is tailored for client-side enforcement: each standard carries a
-        ``rules`` block produced by :func:`app.domain.standard_extractor.extract_rules`
+        ``rules`` block produced by :class:`app.domain.standards.LocalRules`
         (watched files, kind-tagged forbidden patterns, a local-enforceability
         flag, and per-dimension completeness flags). Raw source is not shipped.
 
@@ -288,11 +285,10 @@ class StandardService:
         )
 
         result = []
+        subject = project.filter_subject()
         for standard in standards:
             criteria = standard.criteria or {}
-            if not language_matches(
-                criteria.get("languages", []), project.languages or []
-            ) or not project.uses_technologies_of(standard):
+            if not standard.filters.are_for_project(subject):
                 continue
 
             # Latest *finished* run: a queued/in-flight row scores 0 and would
@@ -310,7 +306,7 @@ class StandardService:
                     "name": standard.name,
                     "description": standard.description,
                     "importance": importances[standard.id],
-                    "rules": to_dict(extract_rules(standard.code)),
+                    "rules": LocalRules.of(standard.code).to_dict(),
                     "enabled": standard.enabled,
                     "draft": standard.draft,
                     "labels": [lbl.name for lbl in standard.labels.all()],

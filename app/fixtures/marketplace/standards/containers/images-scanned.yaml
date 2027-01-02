@@ -20,5 +20,5 @@ code: |
 test_cases:
   - {name: Trivy, files: {Dockerfile: "FROM a:1", .github/workflows/ci.yml: "steps:\n  - uses: aquasecurity/trivy-action@v1\n    with:\n      image-ref: app\n"}, passes: true}
   - {name: None, files: {Dockerfile: "FROM a:1", .github/workflows/ci.yml: "steps:\n  - run: docker build .\n"}, passes: false}
-  - {name: No images, files: {app.py: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: No images, files: {app.py: "", .github/workflows/ci.yml: "on: push"}, applies: false}
   - {name: Another kind of inspector, files: {Dockerfile: "FROM a:1", .github/workflows/graphql.yml: "name: GraphQL Inspector\non: push\n"}, passes: false}

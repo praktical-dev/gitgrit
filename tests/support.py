@@ -90,10 +90,17 @@ def queued_standards_run_inline():
         stub.defer.side_effect = _run_now
         return stub
 
+    def _look_now(**_options):
+        stub = mock.Mock()
+        stub.defer.side_effect = tasks.look_for_technologies.func
+        return stub
+
     with mock.patch(
         "app.application.standard_runs.run_standards.configure",
         side_effect=_configure,
-    ) as configure, head_commit_patch():
+    ) as configure, mock.patch(
+        "app.tasks.look_for_technologies.configure", side_effect=_look_now,
+    ), head_commit_patch():
         yield configure
 
 

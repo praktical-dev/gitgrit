@@ -23,4 +23,4 @@ test_cases:
   - {name: npm test, files: {app/main.py: "", .gitlab-ci.yml: "test:\n  script: npm test\n"}, passes: true}
   - {name: Build only, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: docker build .\n"}, passes: false}
   - {name: Commented out, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  # - run: pytest\n  - run: echo ok\n"}, passes: false}
-  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

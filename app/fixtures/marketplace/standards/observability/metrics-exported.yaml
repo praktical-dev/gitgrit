@@ -27,4 +27,4 @@ code: |
 test_cases:
   - {name: Prometheus in Go, files: {Dockerfile: "FROM a:1", go.mod: "require github.com/prometheus/client_golang v1.20.0\n"}, passes: true}
   - {name: None, files: {Dockerfile: "FROM a:1", pyproject.toml: "[project]\nname='a'\ndependencies=['flask']"}, passes: false}
-  - {name: A library, files: {package.json: '{"dependencies":{"qs":"6"}}', index.js: ""}, passes: true}
+  - {name: A library, files: {package.json: '{"dependencies":{"qs":"6"}}', index.js: ""}, applies: false}

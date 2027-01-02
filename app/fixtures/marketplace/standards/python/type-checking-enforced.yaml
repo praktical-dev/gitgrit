@@ -18,4 +18,4 @@ code: |
 test_cases:
   - {name: mypy in CI, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: uv run mypy app\n"}, passes: true}
   - {name: None, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}
-  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, applies: false}

@@ -29,4 +29,4 @@ test_cases:
   - {name: OpenTelemetry, files: {Dockerfile: "FROM a:1", package.json: '{"dependencies":{"@opentelemetry/sdk-node":"^0.200"}}'}, passes: true}
   - {name: Agent in the image, files: {package.json: '{"dependencies":{"express":"^5"}}', Dockerfile: "FROM node:24\nENV OTEL_SERVICE_NAME=api"}, passes: true}
   - {name: None, files: {Dockerfile: "FROM a:1", package.json: '{"dependencies":{"express":"^5"}}'}, passes: false}
-  - {name: A library, files: {package.json: '{"dependencies":{"qs":"6"}}', index.js: ""}, passes: true}
+  - {name: A library, files: {package.json: '{"dependencies":{"qs":"6"}}', index.js: ""}, applies: false}

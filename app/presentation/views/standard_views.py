@@ -15,7 +15,6 @@ from app.presentation.bulk_edit_answer import BulkEditAnswer
 from app.application.standard_results import current_results
 from app.application.standard_bulk_edit import StandardBulkEdit
 from app.application.standard_service import StandardService, create_standard_version
-from app.domain import standard_references
 from app.domain.models import (
     DraftCannotBeEnabled,
     Standard,
@@ -23,7 +22,8 @@ from app.domain.models import (
     StandardLabel,
     StandardVersion,
 )
-from app.domain.standard_validator import validate_standard_code
+from app.domain.standards import StandardCode, StandardFilters, StandardReferences, InvalidReference
+from app.domain.technologies import Technology
 from app.infrastructure.sandbox.runner import SandboxRunner
 from app.presentation.smart_table import StandardRow
 from app.presentation.standard_example import StandardExample
@@ -33,6 +33,14 @@ LANGUAGE_CHOICES = [
     "python", "javascript", "typescript", "go", "java", "ruby",
     "rust", "c", "c++", "c#", "php", "swift", "kotlin", "scala",
 ]
+
+
+def posted_filters(posted) -> StandardFilters:
+    """The filters chosen on the standard's form."""
+    return StandardFilters.of(
+        posted.getlist("events"), posted.get("ref_pattern", ""), posted.getlist("languages"),
+        Technology.known(posted.getlist("technologies")),
+    )
 
 
 class StandardListView(LoginRequiredMixin, ListView):
@@ -100,26 +108,17 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         try:
-            validate_standard_code(form.cleaned_data.get("code", ""))
+            StandardCode(form.cleaned_data.get("code", "")).check()
         except ValueError as e:
             form.add_error("code", str(e))
             return self.form_invalid(form)
         try:
-            form.instance.references = standard_references.parse(self.request.POST.get("references", ""))
-        except standard_references.InvalidReference as e:
+            form.instance.references = StandardReferences.parse(self.request.POST.get("references", "")).to_list()
+        except InvalidReference as e:
             form.add_error(None, str(e))
             return self.form_invalid(form)
         form.instance.tenant = self.request.tenant
-        events = self.request.POST.getlist("events")
-        languages = self.request.POST.getlist("languages")
-        technologies = Technology.known(self.request.POST.getlist("technologies"))
-        ref_pattern = self.request.POST.get("ref_pattern", "").strip()
-        form.instance.criteria = {
-            "events": events,
-            "ref": ref_pattern,
-            "languages": languages,
-            "technologies": technologies,
-        }
+        form.instance.criteria = posted_filters(self.request.POST).to_criteria()
         # Drafts never run, so a draft can only be disabled.
         if form.instance.draft:
             form.instance.enabled = False
@@ -225,25 +224,16 @@ class EditStandardView(LoginRequiredMixin, UpdateView):
 
     def form_valid(self, form):
         try:
-            validate_standard_code(form.cleaned_data.get("code", ""))
+            StandardCode(form.cleaned_data.get("code", "")).check()
         except ValueError as e:
             form.add_error("code", str(e))
             return self.form_invalid(form)
         try:
-            form.instance.references = standard_references.parse(self.request.POST.get("references", ""))
-        except standard_references.InvalidReference as e:
+            form.instance.references = StandardReferences.parse(self.request.POST.get("references", "")).to_list()
+        except InvalidReference as e:
             form.add_error(None, str(e))
             return self.form_invalid(form)
-        events = self.request.POST.getlist("events")
-        languages = self.request.POST.getlist("languages")
-        technologies = Technology.known(self.request.POST.getlist("technologies"))
-        ref_pattern = self.request.POST.get("ref_pattern", "").strip()
-        form.instance.criteria = {
-            "events": events,
-            "ref": ref_pattern,
-            "languages": languages,
-            "technologies": technologies,
-        }
+        form.instance.criteria = posted_filters(self.request.POST).to_criteria()
         # Drafts never run, so a draft can only be disabled.
         if form.instance.draft:
             form.instance.enabled = False

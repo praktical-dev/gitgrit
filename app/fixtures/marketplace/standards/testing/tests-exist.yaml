@@ -28,5 +28,5 @@ test_cases:
   - {name: pytest, files: {app/main.py: "", tests/test_main.py: ""}, passes: true}
   - {name: Next to the code, files: {src/a.ts: "", src/a.test.ts: ""}, passes: true}
   - {name: None, files: {app/main.py: ""}, passes: false}
-  - {name: Only documents, files: {README.md: ""}, passes: true}
+  - {name: Only documents, files: {README.md: ""}, applies: false}
   - {name: Rust tests beside the code, files: {src/lib.rs: "fn a() {}\n#[cfg(test)]\nmod tests {}\n"}, passes: true}

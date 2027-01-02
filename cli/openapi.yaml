@@ -2255,6 +2255,10 @@ components:
           type: array
           items:
             type: string
+        technologies:
+          type: array
+          items:
+            type: string
         last_execution:
           allOf:
           - $ref: '#/components/schemas/LastExecution'
@@ -2270,6 +2274,7 @@ components:
       - last_execution
       - name
       - rules
+      - technologies
     AttachedStandard:
       type: object
       properties:
@@ -2561,7 +2566,7 @@ components:
         score:
           type: integer
           nullable: true
-          description: Null while running.
+          description: Null while running, and when the standard does not apply (skipped).
         message:
           type: string
         branch:
@@ -3502,6 +3507,12 @@ components:
           items:
             type: string
             minLength: 1
+        technologies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TechnologiesEnum'
+          description: Only projects that use one of these (read from the project's
+            files). Empty matches all.
         labels:
           type: array
           items:
@@ -4501,6 +4512,12 @@ components:
           items:
             type: string
             minLength: 1
+        technologies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TechnologiesEnum'
+          description: Only projects that use one of these (read from the project's
+            files). Empty matches all.
         labels:
           type: array
           items:
@@ -4644,6 +4661,10 @@ components:
           type: array
           items:
             type: string
+        technologies:
+          type: array
+          items:
+            type: string
         created_at:
           type: string
           format: date-time
@@ -4661,6 +4682,7 @@ components:
       - languages
       - name
       - ref_pattern
+      - technologies
       - updated_at
     StandardTestRequest:
       type: object
@@ -4687,11 +4709,12 @@ components:
         details:
           type: object
           additionalProperties: {}
+        applicable:
+          type: boolean
+          description: 'False when the standard found nothing to check: it then has
+            no passed or score.'
       required:
-      - details
       - message
-      - passed
-      - score
     StandardUsage:
       type: object
       properties:
@@ -4738,6 +4761,26 @@ components:
       required:
       - expected
       - finished
+    TechnologiesEnum:
+      enum:
+      - Django
+      - Docker
+      - Docker Compose
+      - GitHub Actions
+      - GitLab CI
+      - Kubernetes
+      - OpenAPI
+      - Terraform
+      type: string
+      description: |-
+        * `Django` - Django
+        * `Docker` - Docker
+        * `Docker Compose` - Docker Compose
+        * `GitHub Actions` - GitHub Actions
+        * `GitLab CI` - GitLab CI
+        * `Kubernetes` - Kubernetes
+        * `OpenAPI` - OpenAPI
+        * `Terraform` - Terraform
     TokenTypeEnum:
       enum:
       - oauth

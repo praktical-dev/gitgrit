@@ -52,4 +52,4 @@ code: |
 test_cases:
   - {name: Pinned, files: {.gitlab-ci.yml: "include:\n  - project: acme/ci\n    ref: v1.2.0\n    file: /build.yml\n"}, passes: true}
   - {name: No ref, files: {.gitlab-ci.yml: "include:\n  - project: acme/ci\n    file: /build.yml\n"}, passes: false}
-  - {name: Local only, files: {.gitlab-ci.yml: "include:\n  - local: /ci/a.yml\n"}, passes: true}
+  - {name: Local only, files: {.gitlab-ci.yml: "include:\n  - local: /ci/a.yml\n"}, applies: false}

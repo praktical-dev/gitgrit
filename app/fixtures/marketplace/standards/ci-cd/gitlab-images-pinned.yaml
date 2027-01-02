@@ -33,4 +33,4 @@ code: |
 test_cases:
   - {name: Pinned, files: {.gitlab-ci.yml: "image: python:3.13-slim\ntest:\n  script: make\n"}, passes: true}
   - {name: latest, files: {.gitlab-ci.yml: "test:\n  image: node:latest\n  script: make\n"}, passes: false}
-  - {name: Not GitLab, files: {README.md: ""}, passes: true}
+  - {name: Not GitLab, files: {README.md: ""}, applies: false}

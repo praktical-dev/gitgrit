@@ -21,4 +21,4 @@ test_cases:
   - {name: Ruff, files: {app/main.py: "", ruff.toml: "[lint]\nselect = [\"E\", \"C90\"]\n"}, passes: true}
   - {name: ESLint, files: {app/main.py: "", eslint.config.js: "export default [{ rules: { complexity: ['error', 15] } }]"}, passes: true}
   - {name: None, files: {app/main.py: "", ruff.toml: "line-length = 100\n"}, passes: false}
-  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

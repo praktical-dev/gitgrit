@@ -35,4 +35,4 @@ test_cases:
   - {name: Constrained, files: {versions.tf: "terraform {\n  required_version = \">= 1.9\"\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 6.0\"\n    }\n  }\n}\n"}, passes: true}
   - {name: Nothing, files: {main.tf: "resource \"aws_s3_bucket\" \"a\" {\n}\n"}, passes: false, score: 0}
   - {name: Provider without a version, files: {versions.tf: "terraform {\n  required_version = \">= 1.9\"\n  required_providers {\n    aws = { source = \"hashicorp/aws\" }\n  }\n}\n"}, passes: false}
-  - {name: No Terraform, files: {README.md: ""}, passes: true}
+  - {name: No Terraform, files: {README.md: ""}, applies: false}

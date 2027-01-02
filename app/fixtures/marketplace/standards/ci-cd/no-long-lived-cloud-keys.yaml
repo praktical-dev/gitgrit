@@ -22,4 +22,4 @@ code: |
 test_cases:
   - {name: OIDC, files: {.github/workflows/deploy.yml: "permissions: {id-token: write}\njobs:\n  a:\n    steps:\n      - uses: aws-actions/configure-aws-credentials@v5\n        with: {role-to-assume: 'arn:aws:iam::123456789012:role/deploy'}\n"}, passes: true}
   - {name: Stored AWS key, files: {.github/workflows/deploy.yml: "env:\n  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n"}, passes: false}
-  - {name: No pipeline, files: {README.md: ""}, passes: true}
+  - {name: No pipeline, files: {README.md: ""}, applies: false}

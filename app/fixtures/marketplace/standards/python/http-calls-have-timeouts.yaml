@@ -39,4 +39,4 @@ code: |
 test_cases:
   - {name: Timeout, files: {app/client.py: "import requests\nrequests.get(url, timeout=5)\n"}, passes: true}
   - {name: None, files: {app/client.py: "import requests\nrequests.get(url)\n"}, passes: false}
-  - {name: Another library, files: {app/client.py: "import httpx\nhttpx.get(url)\n"}, passes: true}
+  - {name: Another library, files: {app/client.py: "import httpx\nhttpx.get(url)\n"}, applies: false}

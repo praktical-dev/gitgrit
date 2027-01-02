@@ -23,4 +23,4 @@ code: |
 test_cases:
   - {name: Committed, files: {main.tf: "terraform {\n  backend \"s3\" {\n  }\n}\n", .terraform.lock.hcl: ""}, passes: true}
   - {name: Missing, files: {prod/main.tf: "terraform {\n  backend \"s3\" {\n  }\n}\n"}, passes: false}
-  - {name: A module, files: {main.tf: "variable \"a\" {\n}\n"}, passes: true}
+  - {name: A module, files: {main.tf: "variable \"a\" {\n}\n"}, applies: false}

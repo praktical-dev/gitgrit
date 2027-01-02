@@ -40,4 +40,4 @@ code: |
 test_cases:
   - {name: Complete, files: {chart/Chart.yaml: "apiVersion: v2\nname: a\ndescription: An app\nversion: 1.0.0\nappVersion: '1.0'\n"}, passes: true}
   - {name: Dependencies not locked, files: {chart/Chart.yaml: "apiVersion: v2\nname: a\ndescription: An app\nversion: 1.0.0\nappVersion: '1.0'\ndependencies: [{name: redis, version: 20.x.x, repository: 'https://charts.example.com'}]\n"}, passes: false}
-  - {name: No chart, files: {README.md: ""}, passes: true}
+  - {name: No chart, files: {README.md: ""}, applies: false}

@@ -35,5 +35,5 @@ code: |
 test_cases:
   - {name: Pinned, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - uses: acme/deploy@1234567890123456789012345678901234567890 # v2\n      - uses: actions/checkout@v5\n"}, passes: true}
   - {name: Tag, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - uses: acme/deploy@v2\n"}, passes: false}
-  - {name: No Actions, files: {.gitlab-ci.yml: "test:\n  script: make"}, passes: true}
+  - {name: No Actions, files: {.gitlab-ci.yml: "test:\n  script: make"}, applies: false}
   - {name: This repository's own action, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - uses: $/.github/actions/setup\n"}, passes: true}

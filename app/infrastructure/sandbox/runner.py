@@ -19,7 +19,7 @@ from pathlib import Path
 import docker
 from django.conf import settings
 
-from app.domain.standard_runner import StandardRunner
+from app.domain.standards import StandardRunner
 from app.infrastructure.sandbox.docker_environment import DockerEnvironment
 from app.infrastructure.sandbox.limits_in_force import limits_in_force
 from app.infrastructure.vertex_sign_in import VertexSignIn

@@ -1,10 +1,6 @@
 from django.test import SimpleTestCase
 
-from app.domain.standard_extractor import (
-    ForbiddenPattern,
-    extract_rules,
-    to_dict,
-)
+from app.domain.standards import ForbiddenPattern, LocalRules
 
 
 class TestWatchedFiles(SimpleTestCase):
@@ -14,7 +10,7 @@ def evaluate(project):
     content = project.get_file_content("README.md")
     return {"passed": content is not None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.watched_files == ["README.md"]
         assert rules.watched_files_complete is True
 
@@ -25,7 +21,7 @@ def evaluate(project):
     b = project.get_file_content("b.py")
     return {"passed": bool(a and b), "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert sorted(rules.watched_files) == ["a.py", "b.py"]
         assert rules.watched_files_complete is True
 
@@ -36,7 +32,7 @@ def evaluate(project):
     c = project.get_file_content(path)
     return {"passed": True, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.watched_files == []
         assert rules.watched_files_complete is False
 
@@ -49,7 +45,7 @@ def evaluate(project):
     c = project.get_file_content("f.py")
     return {"passed": re.search("TODO", c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == [
             ForbiddenPattern(kind="search", value="TODO")
         ]
@@ -61,7 +57,7 @@ def evaluate(project):
     c = project.get_file_content("f.py")
     return {"passed": re.match("^#!", c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == [
             ForbiddenPattern(kind="match", value="^#!")
         ]
@@ -72,7 +68,7 @@ def evaluate(project):
     c = project.get_file_content("f.py") or ""
     return {"passed": not c.startswith("# OLD"), "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == [
             ForbiddenPattern(kind="startswith", value="# OLD")
         ]
@@ -83,7 +79,7 @@ def evaluate(project):
     c = project.get_file_content("f.py") or ""
     return {"passed": not c.endswith("DRAFT"), "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == [
             ForbiddenPattern(kind="endswith", value="DRAFT")
         ]
@@ -95,7 +91,7 @@ def evaluate(project):
     c = project.get_file_content("f.py") or ""
     return {"passed": "FIXME" not in c, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == [
             ForbiddenPattern(kind="in", value="FIXME")
         ]
@@ -107,7 +103,7 @@ def evaluate(project):
     c = project.get_file_content("f.py") or ""
     return {"passed": re.search(("TODO"), c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == [
             ForbiddenPattern(kind="search", value="TODO")
         ]
@@ -121,7 +117,7 @@ def evaluate(project):
     c = project.get_file_content("f.py")
     return {"passed": re.search("foo" + "bar", c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == []
         assert rules.forbidden_patterns_complete is False
 
@@ -133,7 +129,7 @@ def evaluate(project):
     c = project.get_file_content("f.py")
     return {"passed": re.search(pat, c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == []
         assert rules.forbidden_patterns_complete is False
 
@@ -145,7 +141,7 @@ def evaluate(project):
     c = project.get_file_content("f.py")
     return {"passed": re.search(f"{name}", c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == []
         assert rules.forbidden_patterns_complete is False
 
@@ -156,7 +152,7 @@ def evaluate(project):
     c = project.get_file_content("f.py")
     return {"passed": re.search("todo_{}".format("x"), c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == []
         assert rules.forbidden_patterns_complete is False
 
@@ -167,7 +163,7 @@ def evaluate(project):
     c = project.get_file_content("f.py") or ""
     return {"passed": not c.startswith(prefix), "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.forbidden_patterns == []
         assert rules.forbidden_patterns_complete is False
 
@@ -180,7 +176,7 @@ def evaluate(project):
     langs = project.get_languages()
     return {"passed": True, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.locally_enforceable is True
 
     def test_false_when_standard_uses_get_members(self):
@@ -190,7 +186,7 @@ def evaluate(project):
     members = project.get_members()
     return {"passed": len(members) > 0, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.locally_enforceable is False
 
     def test_false_when_standard_uses_get_contributors(self):
@@ -200,7 +196,7 @@ def evaluate(project):
     people = project.get_contributors()
     return {"passed": True, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.locally_enforceable is False
 
     def test_false_when_standard_uses_unknown_project_api(self):
@@ -210,7 +206,7 @@ def evaluate(project):
     something = project.something_new("x")
     return {"passed": True, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.locally_enforceable is False
 
     def test_false_when_no_get_file_content_call(self):
@@ -219,7 +215,7 @@ def evaluate(project):
     files = project.list_files()
     return {"passed": len(files) > 0, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.locally_enforceable is False
 
     def test_import_without_call_does_not_flip(self):
@@ -230,7 +226,7 @@ def evaluate(project):
     c = project.get_file_content("README.md")
     return {"passed": True, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.locally_enforceable is True
 
 
@@ -244,7 +240,7 @@ def evaluate(project):
     needle = "SECRET"
     return {"passed": re.search(needle, c) is None, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.watched_files == ["config.yaml"]
         assert rules.watched_files_complete is True
         assert rules.forbidden_patterns == []
@@ -258,7 +254,7 @@ def evaluate(project):
     c = project.get_file_content(path) or ""
     return {"passed": "FIXME" not in c, "score": 100, "message": "", "details": {}}
 """
-        rules = extract_rules(code)
+        rules = LocalRules.of(code)
         assert rules.watched_files == []
         assert rules.watched_files_complete is False
         assert rules.forbidden_patterns == [
@@ -270,7 +266,7 @@ def evaluate(project):
 
 class TestDefensive(SimpleTestCase):
     def test_syntax_error_returns_non_enforceable_block(self):
-        rules = extract_rules("def evaluate(project):\n    return !!!")
+        rules = LocalRules.of("def evaluate(project):\n    return !!!")
         assert rules.locally_enforceable is False
         assert rules.watched_files == []
         assert rules.forbidden_patterns == []
@@ -281,7 +277,7 @@ def evaluate(project):
     c = project.get_file_content("f.py") or ""
     return {"passed": "bad" not in c, "score": 100, "message": "", "details": {}}
 """
-        d = to_dict(extract_rules(code))
+        d = LocalRules.of(code).to_dict()
         assert d["watched_files"] == ["f.py"]
         assert d["forbidden_patterns"] == [{"kind": "in", "value": "bad"}]
         assert d["locally_enforceable"] is True

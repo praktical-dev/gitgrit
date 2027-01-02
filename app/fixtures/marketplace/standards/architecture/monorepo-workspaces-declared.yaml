@@ -33,4 +33,4 @@ code: |
 test_cases:
   - {name: npm workspaces, files: {package.json: '{"workspaces":["packages/*"]}', packages/a/package.json: "{}", packages/b/package.json: "{}"}, passes: true}
   - {name: Separate packages, files: {package.json: "{}", packages/a/package.json: "{}", packages/b/package.json: "{}"}, passes: false}
-  - {name: One package, files: {package.json: "{}"}, passes: true}
+  - {name: One package, files: {package.json: "{}"}, applies: false}

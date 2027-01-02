@@ -26,4 +26,4 @@ test_cases:
   - {name: HEALTHCHECK, files: {Dockerfile: "FROM node:24\nEXPOSE 3000\nHEALTHCHECK CMD curl -f http://localhost:3000/healthz\n"}, passes: true}
   - {name: Kubernetes probe, files: {Dockerfile: "FROM node:24\nEXPOSE 3000\n", k8s/app.yaml: "containers:\n  - name: a\n    readinessProbe:\n      httpGet: {path: /}\n"}, passes: true}
   - {name: Not checked, files: {Dockerfile: "FROM node:24\nEXPOSE 3000\n"}, passes: false}
-  - {name: No port, files: {Dockerfile: "FROM node:24\n"}, passes: true}
+  - {name: No port, files: {Dockerfile: "FROM node:24\n"}, applies: false}

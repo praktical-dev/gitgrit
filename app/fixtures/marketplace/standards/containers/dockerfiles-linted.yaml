@@ -19,4 +19,4 @@ code: |
 test_cases:
   - {name: Hadolint, files: {Dockerfile: "FROM a:1", .github/workflows/ci.yml: "steps:\n  - uses: hadolint/hadolint-action@v3\n"}, passes: true}
   - {name: None, files: {Dockerfile: "FROM a:1", .github/workflows/ci.yml: "steps:\n  - run: make\n"}, passes: false}
-  - {name: No images, files: {app.py: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: No images, files: {app.py: "", .github/workflows/ci.yml: "on: push"}, applies: false}

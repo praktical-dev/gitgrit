@@ -20,4 +20,4 @@ test_cases:
   - {name: Syft, files: {package.json: "{}", .github/workflows/release.yml: "steps:\n  - uses: anchore/sbom-action@v0\n"}, passes: true}
   - {name: Buildx, files: {package.json: "{}", .github/workflows/release.yml: "steps:\n  - uses: docker/build-push-action@v6\n    with:\n      sbom: true\n"}, passes: true}
   - {name: None, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: docker build .\n"}, passes: false}
-  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, applies: false}

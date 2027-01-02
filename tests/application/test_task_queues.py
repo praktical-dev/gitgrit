@@ -25,6 +25,7 @@ BACKGROUND = ("graph",)
 
 EXPECTED = {
     "run_standards": "standards",
+    "look_for_technologies": "standards",
     "expire_stale_standard_runs": "standards",
     "run_scheduled_standards": "standards",
     "deliver_notification": "notifications",

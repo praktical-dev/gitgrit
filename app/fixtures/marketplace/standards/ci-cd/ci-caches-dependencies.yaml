@@ -18,4 +18,4 @@ code: |
 test_cases:
   - {name: Cached, files: {.github/workflows/ci.yml: "steps:\n  - uses: actions/setup-node@v6\n    with:\n      cache: npm\n  - run: npm ci\n"}, passes: true}
   - {name: Not cached, files: {.github/workflows/ci.yml: "steps:\n  - run: npm ci\n"}, passes: false}
-  - {name: Installs nothing, files: {.github/workflows/ci.yml: "steps:\n  - run: echo hi\n"}, passes: true}
+  - {name: Installs nothing, files: {.github/workflows/ci.yml: "steps:\n  - run: echo hi\n"}, applies: false}

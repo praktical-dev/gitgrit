@@ -25,4 +25,4 @@ code: |
 test_cases:
   - {name: HTTPS, files: {package-lock.json: '{"packages":{"node_modules/a":{"resolved":"https://registry.npmjs.org/a/-/a-1.0.0.tgz"}}}'}, passes: true}
   - {name: HTTP, files: {package-lock.json: '{"packages":{"node_modules/a":{"resolved":"http://registry.example.com/a-1.0.0.tgz"}}}'}, passes: false}
-  - {name: No lockfile, files: {README.md: ""}, passes: true}
+  - {name: No lockfile, files: {README.md: ""}, applies: false}

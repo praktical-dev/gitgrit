@@ -23,4 +23,4 @@ test_cases:
   - {name: Prettier, files: {app/main.py: "", .prettierrc: "{}"}, passes: true}
   - {name: Black, files: {app/main.py: "", pyproject.toml: "[tool.black]\nline-length = 100\n"}, passes: true}
   - {name: None, files: {app/main.py: "", src/a.js: ""}, passes: false}
-  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

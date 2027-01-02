@@ -22,4 +22,4 @@ code: |
 test_cases:
   - {name: Isolated, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
   - {name: hostPath, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  volumes: [{name: v, hostPath: {path: /}}]\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: false}
-  - {name: A node agent, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: DaemonSet\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      hostNetwork: true\n      containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
+  - {name: A node agent, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: DaemonSet\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      hostNetwork: true\n      containers: [{name: a, image: 'x:1'}]\n"}, applies: false}

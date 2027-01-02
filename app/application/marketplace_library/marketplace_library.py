@@ -9,7 +9,7 @@ from app.application.marketplace_library.helper_code import HelperCode
 from app.application.marketplace_library.library_root import LIBRARY_ROOT
 from app.application.marketplace_library.library_standard import LibraryStandard
 from app.domain import importance
-from app.domain.technologies import Technology
+from app.domain.standards import StandardFilters
 
 
 class MarketplaceLibrary:
@@ -40,10 +40,8 @@ class MarketplaceLibrary:
     def _standard(self, path: Path) -> LibraryStandard:
         data = yaml.safe_load(path.read_text())
         criteria = data.get("criteria") or {"events": list(self.EVENTS)}
-        if data.get("languages"):
-            criteria = {**criteria, "languages": data["languages"]}
-        if data.get("technologies"):
-            criteria = {**criteria, "technologies": [Technology(name).value for name in data["technologies"]]}
+        criteria |= {part: data[part] for part in ("languages", "technologies") if data.get(part)}
+        StandardFilters.from_criteria(criteria).check()
         return LibraryStandard(
             slug=path.stem,
             name=data["name"],

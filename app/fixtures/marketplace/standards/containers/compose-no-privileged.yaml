@@ -24,4 +24,4 @@ test_cases:
   - {name: Plain, files: {docker-compose.yml: "services:\n  web: {image: 'nginx:1.29'}\n"}, passes: true}
   - {name: Privileged, files: {docker-compose.yml: "services:\n  web: {image: a, privileged: true}\n"}, passes: false}
   - {name: Socket, files: {compose.yaml: "services:\n  ci: {image: a, volumes: ['/var/run/docker.sock:/var/run/docker.sock']}\n"}, passes: false}
-  - {name: No Compose, files: {README.md: ""}, passes: true}
+  - {name: No Compose, files: {README.md: ""}, applies: false}

@@ -27,12 +27,13 @@ from app.application.changed_paths import ChangedPaths
 from app.application import workspace_limits
 from app.application.event_bus import publish
 from app.application.scoring import branch_head, expected_standards, score_checks
-from app.application.standard_engine import StandardEngine, bare_ref, literal_ref
+from app.application.standard_engine import StandardEngine
 from app.application.standard_service import version_to_run
 from app.domain.events import DomainEvent, RepositoryPushed, StandardRunsQueued, StandardRunsTimedOut
 from app.domain import scoring
 from app.domain.identity import resolve_user
 from app.domain.models import CommitCheck, Project, ProjectStandard, Standard, StandardExecution, User
+from app.domain.standards import BranchFilter
 from app.tasks import run_standards
 
 logger = logging.getLogger(__name__)
@@ -131,7 +132,7 @@ def queue_summary_message(
 def _branch(project: Project, ref: str) -> str:
     """The branch a run reads: its ref without the refs/heads/ prefix, or the
     project's default branch when it has none."""
-    return bare_ref(ref) or project.default_branch
+    return BranchFilter.name_of(ref) or project.default_branch
 
 
 def enqueue_run(
@@ -215,7 +216,7 @@ def enqueue_run(
     def _ref(standard: Standard) -> str:
         if ref is not None:
             return ref
-        return literal_ref((standard.criteria or {}).get("ref"))
+        return standard.filters.branch.one_branch
 
     executions: list[StandardExecution] = []
     if to_run:
@@ -338,7 +339,7 @@ def enqueue_manual_run(
     runnable = engine.runnable_standards(project, standards)
     if not runnable:
         return None
-    left_out = engine.left_out_by_technology(project, standards, "manual", skip_event_check=True)
+    left_out = engine.left_out_by_technology(project, standards)
     return enqueue_run(project, runnable, triggered_by=triggered_by, user=user, left_out=left_out)
 
 

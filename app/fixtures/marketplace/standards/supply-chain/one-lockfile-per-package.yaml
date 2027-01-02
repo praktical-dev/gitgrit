@@ -30,4 +30,4 @@ code: |
 test_cases:
   - {name: One, files: {package.json: "{}", pnpm-lock.yaml: ""}, passes: true}
   - {name: Two, files: {package.json: "{}", package-lock.json: "{}", yarn.lock: ""}, passes: false}
-  - {name: None, files: {main.go: ""}, passes: true}
+  - {name: None, files: {main.go: ""}, applies: false}

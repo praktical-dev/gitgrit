@@ -45,4 +45,4 @@ code: |
 test_cases:
   - {name: All covered, files: {.github/dependabot.yml: "version: 2\nupdates:\n  - package-ecosystem: npm\n  - package-ecosystem: docker\n", package.json: "{}", Dockerfile: "FROM node:24"}, passes: true}
   - {name: Docker left out, files: {.github/dependabot.yml: "version: 2\nupdates:\n  - package-ecosystem: npm\n", package.json: "{}", Dockerfile: "FROM node:24"}, passes: false, score: 50}
-  - {name: Renovate instead, files: {renovate.json: "{}"}, passes: true}
+  - {name: Renovate instead, files: {renovate.json: "{}"}, applies: false}

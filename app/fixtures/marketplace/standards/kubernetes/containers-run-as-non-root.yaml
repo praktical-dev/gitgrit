@@ -25,5 +25,5 @@ test_cases:
   - name: Filled in by Helm
     files: {chart/templates/app.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{ .Release.Name }}\nspec:\n  template:\n    spec:\n      securityContext:\n        {{- toYaml .Values.podSecurityContext | nindent 8 }}\n      containers:\n        - name: api\n          image: {{ .Values.image }}\n"}
     passes: true
-  - {name: No Kubernetes, files: {README.md: ""}, passes: true}
-  - {name: Helm fills in the whole pod, files: {chart/templates/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  template: {{ .Values.pod }}\n"}, passes: true}
+  - {name: No Kubernetes, files: {README.md: ""}, applies: false}
+  - {name: Helm fills in the whole pod, files: {chart/templates/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  template: {{ .Values.pod }}\n"}, applies: false}

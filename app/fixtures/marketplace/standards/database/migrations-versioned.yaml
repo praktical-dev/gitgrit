@@ -27,4 +27,4 @@ code: |
 test_cases:
   - {name: Django, files: {requirements.txt: "django==5.2\n", shop/migrations/0001_initial.py: ""}, passes: true}
   - {name: Driver without migrations, files: {package.json: '{"dependencies":{"pg":"^8"}}'}, passes: false}
-  - {name: No database, files: {package.json: '{"dependencies":{"react":"^19"}}'}, passes: true}
+  - {name: No database, files: {package.json: '{"dependencies":{"react":"^19"}}'}, applies: false}

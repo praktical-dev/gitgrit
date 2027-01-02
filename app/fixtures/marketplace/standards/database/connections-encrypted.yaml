@@ -27,4 +27,4 @@ code: |
 test_cases:
   - {name: Required, files: {config/prod.yml: "dsn: host=db sslmode=verify-full\n"}, passes: true}
   - {name: Turned off, files: {config/prod.yml: "dsn: host=db.internal sslmode=disable\n"}, passes: false}
-  - {name: Local only, files: {docker-compose.yml: "environment:\n  DSN: postgres://db?sslmode=disable\n"}, passes: true}
+  - {name: Local only, files: {docker-compose.yml: "environment:\n  DSN: postgres://db?sslmode=disable\n"}, applies: false}

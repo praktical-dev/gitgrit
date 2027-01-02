@@ -39,4 +39,4 @@ code: |
 test_cases:
   - {name: Both ways, files: {shop/migrations/0002_fill.py: "operations = [migrations.RunPython(fill, migrations.RunPython.noop)]\n"}, passes: true}
   - {name: One way, files: {shop/migrations/0002_fill.py: "operations = [migrations.RunPython(fill)]\n"}, passes: false}
-  - {name: None, files: {shop/migrations/0001_initial.py: "operations = []\n"}, passes: true}
+  - {name: None, files: {shop/migrations/0001_initial.py: "operations = []\n"}, applies: false}

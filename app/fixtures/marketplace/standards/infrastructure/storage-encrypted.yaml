@@ -32,4 +32,4 @@ test_cases:
   - {name: Encrypted, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  storage_encrypted = true\n}\n"}, passes: true}
   - {name: Not set, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  engine = \"postgres\"\n}\n"}, passes: false}
   - {name: From a variable, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  storage_encrypted = var.encrypted\n}\n"}, passes: true}
-  - {name: No database, files: {main.tf: "resource \"aws_iam_role\" \"a\" {\n}\n"}, passes: true}
+  - {name: No database, files: {main.tf: "resource \"aws_iam_role\" \"a\" {\n}\n"}, applies: false}

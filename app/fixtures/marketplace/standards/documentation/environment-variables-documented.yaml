@@ -21,4 +21,4 @@ code: |
 test_cases:
   - {name: Documented, files: {package.json: '{"dependencies":{"dotenv":"^16"}}', .env.example: "PORT=3000"}, passes: true}
   - {name: Python without an example, files: {pyproject.toml: "[project]\nname='a'\ndependencies=['python-dotenv>=1']"}, passes: false}
-  - {name: No dotenv, files: {package.json: '{"dependencies":{}}'}, passes: true}
+  - {name: No dotenv, files: {package.json: '{"dependencies":{}}'}, applies: false}

@@ -25,4 +25,4 @@ code: |
 test_cases:
   - {name: Owned, files: {.github/workflows/ci.yml: "on: push", CODEOWNERS: "* @acme/dev\n/.github/ @acme/platform\n"}, passes: true}
   - {name: Only the catch-all, files: {.github/workflows/ci.yml: "on: push", CODEOWNERS: "* @acme/dev\n"}, passes: false}
-  - {name: No pipeline, files: {README.md: ""}, passes: true}
+  - {name: No pipeline, files: {README.md: ""}, applies: false}

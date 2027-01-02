@@ -24,4 +24,4 @@ test_cases:
   - {name: import-linter, files: {app/main.py: "", .importlinter: "[importlinter]\nroot_package = app\n"}, passes: true}
   - {name: Nx, files: {app/main.py: "", eslint.config.js: "rules: { '@nx/enforce-module-boundaries': 'error' }"}, passes: true}
   - {name: None, files: {app/main.py: "", eslint.config.js: "export default []"}, passes: false}
-  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

@@ -31,4 +31,4 @@ test_cases:
   - {name: Committed, files: {Dockerfile: "FROM a:1", openapi.yaml: "openapi: 3.1.0"}, passes: true}
   - {name: Generated, files: {Dockerfile: "FROM a:1", requirements.txt: "djangorestframework==3.16\ndrf-spectacular==0.28\n"}, passes: true}
   - {name: None, files: {Dockerfile: "FROM a:1", package.json: '{"dependencies":{"express":"^5"}}'}, passes: false}
-  - {name: A library tested with a web framework, files: {package.json: '{"devDependencies":{"express":"5"}}', index.js: ""}, passes: true}
+  - {name: A library tested with a web framework, files: {package.json: '{"devDependencies":{"express":"5"}}', index.js: ""}, applies: false}

@@ -30,8 +30,8 @@ from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
 from app.domain.free_plan import FREE_PLAN
-from app.domain.standard_criteria import language_matches, technology_matches
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
+from app.domain.standards import FilterSubject, StandardDefinition, StandardFilters
 from app.domain.technologies import DetectedTechnologies
 from app.domain.tours import RunResult, StepOutcome, StopReason, TourStatus
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
@@ -975,9 +975,17 @@ class Project(models.Model):
     def takes(self, standard) -> bool:
         """Whether ``standard`` is for this project's languages and
         technologies. While those are not known yet, every standard may be."""
-        return self.uses_technologies_of(standard) and (
-            not self.languages
-            or language_matches((standard.criteria or {}).get("languages", []), self.languages)
+        return standard.filters.are_for_project(
+            FilterSubject(languages=self.languages or None, technologies=self.technologies_in_use)
+        )
+
+    def filter_subject(self, event: str | None = None, ref: str | None = None, target_ref: str | None = None):
+        """This project and a change of it, as standards' filters are asked
+        about them (``app.domain.standards``, rule 4). No ``event`` for a run
+        someone asked for."""
+        return FilterSubject(
+            languages=self.languages or (), technologies=self.technologies_in_use,
+            event=event, ref=ref, target_ref=target_ref,
         )
 
     @property
@@ -988,7 +996,7 @@ class Project(models.Model):
         return detected.names if detected else None
 
     def uses_technologies_of(self, standard) -> bool:
-        return technology_matches((standard.criteria or {}).get("technologies"), self.technologies_in_use)
+        return standard.filters.technology.lets_through(FilterSubject(technologies=self.technologies_in_use))
 
     @property
     def location(self) -> RootPath:
@@ -1725,7 +1733,7 @@ class Standard(models.Model):
     )
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, default="")
-    # How to fix a failure, and where to read more (standard_references.parse).
+    # How to fix a failure, and where to read more (``StandardReferences``).
     remediation = models.TextField(blank=True, default="")
     references = models.JSONField(default=list, blank=True)
     code = models.TextField(
@@ -1760,6 +1768,14 @@ class Standard(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def filters(self) -> StandardFilters:
+        return StandardFilters.from_criteria(self.criteria)
+
+    @property
+    def definition(self) -> StandardDefinition:
+        return StandardDefinition.of(self)
 
     def set_enabled(self, enabled: bool) -> bool:
         """Turn the standard on or off. Returns whether it is now runnable.
@@ -1816,6 +1832,10 @@ class StandardVersion(models.Model):
 
     def __str__(self):
         return f"{self.standard.name} v{self.version}"
+
+    @property
+    def filters(self) -> StandardFilters:
+        return StandardFilters.from_criteria(self.criteria)
 
 
 class MarketplaceStandard(models.Model):

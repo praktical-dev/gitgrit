@@ -28,4 +28,4 @@ code: |
 test_cases:
   - {name: Complete, files: {docs/adr/0001-db.md: "# Use Postgres\n## Status\nAccepted\n## Context\nx\n## Decision\ny\n"}, passes: true}
   - {name: No context, files: {docs/adr/0001-db.md: "# Use Postgres\n## Status\nAccepted\n## Decision\ny\n"}, passes: false}
-  - {name: None, files: {README.md: ""}, passes: true}
+  - {name: None, files: {README.md: ""}, applies: false}

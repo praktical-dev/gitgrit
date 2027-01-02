@@ -20,4 +20,4 @@ code: |
 test_cases:
   - {name: CodeQL, files: {app/main.py: "", .github/workflows/codeql.yml: "steps:\n  - uses: github/codeql-action/analyze@v4\n"}, passes: true}
   - {name: None, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}
-  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

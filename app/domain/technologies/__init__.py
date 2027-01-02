@@ -5,7 +5,7 @@ Rules:
 
 1. A standard may name technologies (its criteria's ``technologies``). It is
    for the projects that use any of them; naming none, it is for every project
-   (``standard_criteria``).
+   (``standards.TechnologyFilter``).
 2. A technology is in use when a file of the project shows it
    (``TechnologyDetector``). Files only tests read, and vendored or generated
    ones, don't count. Pipelines are the whole repository's: a monorepo keeps

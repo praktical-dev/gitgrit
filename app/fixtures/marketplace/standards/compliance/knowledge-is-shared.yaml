@@ -28,4 +28,4 @@ code: |
 test_cases:
   - {name: Shared, files: {a.py: ""}, input: {get_contributors: [{username: one-dev, commits: 60}, {username: another-dev, commits: 40}]}, passes: true}
   - {name: One person and a bot, files: {a.py: ""}, input: {get_contributors: [{username: one-dev, commits: 95}, {username: "renovate[bot]", commits: 400}]}, passes: false}
-  - {name: New repository, files: {a.py: ""}, input: {get_contributors: [{username: one-dev, commits: 3}]}, passes: true}
+  - {name: New repository, files: {a.py: ""}, input: {get_contributors: [{username: one-dev, commits: 3}]}, applies: false}

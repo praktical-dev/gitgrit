@@ -125,6 +125,20 @@ class NoScoreTests(SimpleTestCase):
         assert score_commit([], not_run=["a", "b"]) == CommitScoreValue(None, reason="a not run, b not run")
 
 
+class DoesNotApplyTests(SimpleTestCase):
+    """A standard with nothing to check counts neither way."""
+
+    def test_is_left_out_of_the_average(self):
+        assert score_commit([run("a"), run("b", FAILED, 50), run("c", SKIPPED, 0)]) == CommitScoreValue(75)
+
+    def test_a_required_one_does_not_fail_the_commit(self):
+        assert score_commit([run("a"), run("c", SKIPPED, 0, REQUIRED)]) == CommitScoreValue(100)
+
+    def test_when_nothing_applies_there_is_no_score(self):
+        scored = score_commit([run("a", SKIPPED, 0), run("b", SKIPPED, 0)])
+        assert scored == CommitScoreValue(None, reason="none of its standards applies here")
+
+
 class RequiredGateTests(SimpleTestCase):
     """Rule 2: every standard ran and a Required one failed."""
 
@@ -161,8 +175,8 @@ class StandardRunResultTests(SimpleTestCase):
         assert run("a", ERROR, 0, MINOR).errored
         assert not run("a", FAILED, 0).errored
 
-    def test_finished_means_passed_failed_or_errored(self):
-        assert [s for s in StandardRunStatus if s.is_finished] == [PASSED, FAILED, ERROR]
+    def test_everything_but_a_run_still_going_is_finished(self):
+        assert {s for s in StandardRunStatus if s.is_finished} == {PASSED, FAILED, ERROR, SKIPPED}
 
 
 class ExpectedStandardsTests(SimpleTestCase):
@@ -238,8 +252,8 @@ class DecideTests(SimpleTestCase):
     def test_a_standard_with_no_known_name_is_named_by_its_id(self):
         assert check([run("a")]).decide().score.reason == "b not run"
 
-    def test_a_run_of_its_own_that_never_finished_is_not_a_result(self):
-        assert check([run("b", SKIPPED, 0), run("a")]).decide().score == CommitScoreValue(None, reason="b not run")
+    def test_a_standard_that_does_not_apply_was_run(self):
+        assert check([run("b", SKIPPED, 0), run("a")]).decide().score == CommitScoreValue(100)
 
     def test_a_required_failure_with_a_standard_never_run_is_no_score(self):
         assert check([run("a", FAILED, 0, REQUIRED)]).decide().score == CommitScoreValue(None, reason="b not run")

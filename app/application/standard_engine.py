@@ -18,14 +18,13 @@ from app.domain.models import (
     Standard,
     StandardExecution,
 )
-from app.domain.standard_criteria import applies, bare_ref, literal_ref  # noqa: F401 (re-exported)
+from app.domain.standards import BranchFilter, StandardCode, StandardResult
 from app.infrastructure import archives, upload_storage
 from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 from app.infrastructure.sandbox.runner import SANDBOX_TMP, SandboxRunner
 from app.application.ai_usage import BudgetWatch, UsageRecorder
 from app.application.evidence import EvidenceCollector, EvidenceSources
 from app.application.event_bus import publish
-from app.domain.llm_standard import asks_for_llm
 from app.domain.sandbox_runs import SandboxInput
 from app.infrastructure.sandbox.limits_in_force import limits_in_force
 from app.infrastructure.sandbox.memory_gate import SandboxMemoryGate
@@ -107,17 +106,8 @@ class StandardEngine:
         """Return the project's attached, enabled, non-draft standards whose
         criteria match the event. ``target_ref`` is a pull request's target
         branch; when given, the Branch/Tag Filter matches it instead of ``ref``."""
-        standards = project.standards.filter(
-            enabled=True,
-            draft=False,
-        )
-        return [
-            p
-            for p in standards
-            if self._matches_criteria(
-                p, event_type, ref, project, target_ref=target_ref
-            )
-        ]
+        subject = project.filter_subject(event_type, ref, target_ref)
+        return [s for s in project.standards.filter(enabled=True, draft=False) if s.filters.let_through(subject)]
 
     def runnable_standards(
         self, project: Project, standards: list[Standard]
@@ -125,63 +115,29 @@ class StandardEngine:
         """Filter to the standards that would run on a manual check of this
         project: enabled, non-draft, and criteria-matching (event check
         skipped, like manual runs)."""
-        return [
-            s
-            for s in standards
-            if s.enabled
-            and not s.draft
-            and self._matches_criteria(
-                s, "manual", ref=None, project=project, skip_event_check=True
-            )
-        ]
+        subject = project.filter_subject()
+        return [s for s in standards if s.enabled and not s.draft and s.filters.let_through(subject)]
 
     def standards_for_branch(self, project: Project, branch: str) -> list[Standard]:
         """The project's current runnable standards that apply to ``branch``:
         attached, enabled, non-draft, matching its languages, and whose
         Branch/Tag Filter (if any) matches the branch. What a manual run on a
         branch or one of its commits runs."""
-        return [
-            s
-            for s in project.standards.filter(enabled=True, draft=False)
-            if self._matches_criteria(s, "manual", ref=branch, project=project, skip_event_check=True)
-        ]
+        subject = project.filter_subject(ref=branch)
+        return [s for s in project.standards.filter(enabled=True, draft=False) if s.filters.let_through(subject)]
 
     def left_out_by_technology(
-        self, project: Project, standards, event_type: str, ref: str | None = None,
-        target_ref: str | None = None, skip_event_check: bool = False,
+        self, project: Project, standards, event_type: str | None = None, ref: str | None = None,
+        target_ref: str | None = None,
     ) -> list[Standard]:
         """Of ``standards``, the active ones that would run but for the
         project not using their technologies, when last looked at. The job
-        looks again (``CheckTechnologies``)."""
-        if project.technologies_in_use is None:
-            return []
+        looks again (``CheckTechnologies``). No ``event_type`` for a run
+        someone asked for."""
+        subject = project.filter_subject(event_type, ref, target_ref)
         return [
-            s for s in standards
-            if s.enabled and not s.draft and not project.uses_technologies_of(s) and applies(
-                s.criteria, project_languages=project.languages, event_type=event_type, ref=ref,
-                target_ref=target_ref, skip_event_check=skip_event_check,
-            )
+            s for s in standards if s.enabled and not s.draft and s.filters.only_miss_the_technology(subject)
         ]
-
-    def _matches_criteria(
-        self,
-        standard: Standard,
-        event_type: str,
-        ref: str | None,
-        project: Project,
-        skip_event_check: bool = False,
-        target_ref: str | None = None,
-    ) -> bool:
-        """``app.domain.standard_criteria.applies`` for one standard."""
-        return applies(
-            standard.criteria,
-            project_languages=project.languages,
-            project_technologies=project.technologies_in_use,
-            event_type=event_type,
-            ref=ref,
-            target_ref=target_ref,
-            skip_event_check=skip_event_check,
-        )
 
     @staticmethod
     def _artifact_commit(project: Project, read_at: str):
@@ -240,7 +196,7 @@ class StandardEngine:
             "full_path": project.full_path,
             # A project inside a monorepo reads its files from here.
             "root_path": project.root_path,
-            "ref": bare_ref(ref),
+            "ref": BranchFilter.name_of(ref),
         }
         # An artifact project's files are mounted into the sandbox (see
         # run_execution): no platform to call, no token to call it with.
@@ -263,7 +219,7 @@ class StandardEngine:
         only a standard that asks for the ``llm`` spends tokens, and it is
         held back when any of the workspace's role models has no budget, or
         a stop-at-limit budget that is used up."""
-        if not llm_roles or not asks_for_llm(code):
+        if not llm_roles or not StandardCode(code).uses_llm:
             return None
         for role in llm_roles.values():
             refused = BudgetWatch.refusal(project.tenant, role.get("provider_id"), role.get("model_name"))
@@ -321,10 +277,8 @@ class StandardEngine:
         standard of a check reads the same code; a run with no pinned commit
         reads ``execution.ref``: the event's branch for webhook runs, the
         branch the Branch/Tag Filter names for manual runs, or "" for the
-        default branch. Fills in status
-        (error beats "does not apply" beats passed, so each result lands in
-        exactly one bucket),
-        score, message, details and logs, then returns the runner's result
+        default branch. Fills in status, score, message and details (as
+        ``StandardResult`` reads them) and logs, then returns the runner's result
         enriched with the standard/execution/project identity.
         """
         standard = execution.standard
@@ -337,7 +291,7 @@ class StandardEngine:
             execution.event_type,
         )
         check = execution.commit_check
-        read_at = (check.commit_sha if check else "") or bare_ref(execution.ref)
+        read_at = (check.commit_sha if check else "") or BranchFilter.name_of(execution.ref)
         # The snapshot recorded when the run was queued, so a standard edited
         # in between does not run code other than the one on record.
         version = execution.standard_version
@@ -355,23 +309,17 @@ class StandardEngine:
         elif project_dir := self._commit_dir(project, read_at):
             result = self._timed(execution, given, lambda: self.runner.run(code, config, project_dir=project_dir))
         else:
-            branch = bare_ref(execution.ref) or project.default_branch
+            branch = BranchFilter.name_of(execution.ref) or project.default_branch
             message = f"No commit of {project.name} has been uploaded to {branch} yet."
             result = {"passed": False, "score": 0, "message": message, "details": {"error": True}}
 
-        if result.get("details", {}).get("error"):
-            execution.status = StandardExecution.Status.ERROR
-        elif result.get("applicable") is False:
-            execution.status = StandardExecution.Status.SKIPPED
-        elif result.get("passed"):
-            execution.status = StandardExecution.Status.PASSED
-        else:
-            execution.status = StandardExecution.Status.FAILED
-
-        applies_here = execution.status != StandardExecution.Status.SKIPPED
-        execution.score = result.get("score", 0) if applies_here else 0
-        execution.message = result.get("message", "")
-        execution.details = result.get("details", {})
+        answer = StandardResult.of(result)
+        if not isinstance(result, dict):
+            result = {"passed": False, "score": 0, "message": answer.message, "details": answer.details}
+        execution.status = answer.status
+        execution.score = answer.score
+        execution.message = answer.message
+        execution.details = answer.details
         execution.logs = result.get("logs", [])
         resources = result.pop("resources", None) or {}
         execution.peak_memory_kb = resources.get("peak_memory_kb")

@@ -28,5 +28,5 @@ code: |
 test_cases:
   - {name: Documented, files: {docs/backup-and-restore.md: "# Restore", pyproject.toml: "django"}, passes: true}
   - {name: Database without it, files: {README.md: "# App", requirements.txt: "django==5.2\n"}, passes: false}
-  - {name: No database, files: {README.md: "# Library"}, passes: true}
+  - {name: No database, files: {README.md: "# Library"}, applies: false}
   - {name: A page of the product, files: {templates/docs/email.md: "## Use case: backup monitoring", compose.yaml: "services: {db: {image: 'postgres:18'}}"}, passes: false}

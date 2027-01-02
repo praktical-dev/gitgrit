@@ -22,4 +22,4 @@ test_cases:
   - {name: Dependency review with a list, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - uses: actions/dependency-review-action@v4\n    with:\n      allow-licenses: MIT, Apache-2.0\n"}, passes: true}
   - {name: Tests only, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm test\n"}, passes: false}
   - {name: No pipeline, files: {package.json: "{}", README.md: ""}, passes: false}
-  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, applies: false}

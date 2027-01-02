@@ -39,4 +39,4 @@ test_cases:
   - {name: Named, files: {.github/workflows/d.yml: "jobs:\n  ship:\n    environment: production\n    steps:\n      - run: helm upgrade app ./chart\n"}, passes: true}
   - {name: Not named, files: {.github/workflows/d.yml: "jobs:\n  ship:\n    steps:\n      - run: kubectl apply -f k8s/\n"}, passes: false}
   - {name: GitLab without, files: {.gitlab-ci.yml: "ship:\n  script:\n    - helm upgrade app ./chart\n"}, passes: false}
-  - {name: No deploys, files: {.github/workflows/d.yml: "jobs:\n  a:\n    steps:\n      - run: make\n"}, passes: true}
+  - {name: No deploys, files: {.github/workflows/d.yml: "jobs:\n  a:\n    steps:\n      - run: make\n"}, applies: false}

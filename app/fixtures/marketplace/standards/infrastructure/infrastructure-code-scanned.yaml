@@ -20,5 +20,5 @@ code: |
 test_cases:
   - {name: Checkov, files: {main.tf: "", .github/workflows/ci.yml: "steps:\n  - uses: bridgecrewio/checkov-action@v12\n"}, passes: true}
   - {name: None, files: {main.tf: "", .github/workflows/ci.yml: "steps:\n  - run: terraform plan\n"}, passes: false}
-  - {name: No infrastructure, files: {app.py: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: No infrastructure, files: {app.py: "", .github/workflows/ci.yml: "on: push"}, applies: false}
   - {name: A word that only looks like a scanner, files: {main.tf: "", .github/workflows/ci.yml: "steps:\n  - run: echo a regular file, a sentinel value\n"}, passes: false}

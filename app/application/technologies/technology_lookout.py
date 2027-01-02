@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from django.utils.dateparse import parse_datetime
+
 from app.application.technologies.technology_scan import TechnologyScan
 from app.domain.models import Project
 
@@ -24,9 +26,9 @@ class TechnologyLookout:
         """The summary of what it queued, None when nothing applies."""
         from app.application.standard_engine import StandardEngine
         from app.application.standard_runs import queue_change
-        from app.domain.standard_criteria import bare_ref
+        from app.domain.standards import BranchFilter
 
-        branch = bare_ref(change["ref"]) or self._project.default_branch
+        branch = BranchFilter.name_of(change["ref"]) or self._project.default_branch
         engine = StandardEngine()
         try:
             scan = TechnologyScan(self._project, lambda revision: engine.files_at(self._project, revision))
@@ -35,7 +37,7 @@ class TechnologyLookout:
             engine.close()
         if detected is None:
             return None
-        scan.remember(detected, branch)
+        scan.remember(detected, branch, parse_datetime(change["committed_at"] or ""))
         # This change is decided by its own files, whatever its branch.
         self._project.detected_technologies = detected.to_dict()
         return queue_change(self._project, **change, look=False)

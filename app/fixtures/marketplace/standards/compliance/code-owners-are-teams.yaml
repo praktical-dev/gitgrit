@@ -26,4 +26,4 @@ code: |
 test_cases:
   - {name: Teams, files: {CODEOWNERS: "* @acme/platform\n"}, passes: true}
   - {name: A person, files: {CODEOWNERS: "* @acme/platform\n/web @some-dev\n"}, passes: false, score: 50}
-  - {name: No file, files: {README.md: ""}, passes: true}
+  - {name: No file, files: {README.md: ""}, applies: false}

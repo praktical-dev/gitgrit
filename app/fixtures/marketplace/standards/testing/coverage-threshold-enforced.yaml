@@ -22,4 +22,4 @@ test_cases:
   - {name: coverage.py, files: {app/main.py: "", pyproject.toml: "[tool.coverage.report]\nfail_under = 80\n"}, passes: true}
   - {name: Jest, files: {app/main.py: "", jest.config.js: "module.exports = { coverageThreshold: { global: { lines: 80 } } }"}, passes: true}
   - {name: None, files: {app/main.py: "", pyproject.toml: "[tool.pytest.ini_options]\n"}, passes: false}
-  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

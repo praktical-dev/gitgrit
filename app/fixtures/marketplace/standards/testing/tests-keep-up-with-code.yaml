@@ -27,4 +27,4 @@ code: |
 test_cases:
   - {name: Enough, files: {a/1.py: "", a/2.py: "", a/3.py: "", a/4.py: "", a/5.py: "", a/6.py: "", a/7.py: "", a/8.py: "", a/9.py: "", a/10.py: "", tests/test_1.py: "", tests/test_2.py: ""}, passes: true}
   - {name: Too few, files: {a/1.py: "", a/2.py: "", a/3.py: "", a/4.py: "", a/5.py: "", a/6.py: "", a/7.py: "", a/8.py: "", a/9.py: "", a/10.py: "", tests/test_1.py: ""}, passes: false, score: 50}
-  - {name: Small project, files: {a.py: ""}, passes: true}
+  - {name: Small project, files: {a.py: ""}, applies: false}

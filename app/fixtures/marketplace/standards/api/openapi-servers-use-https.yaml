@@ -26,4 +26,4 @@ code: |
 test_cases:
   - {name: HTTPS, files: {openapi.yaml: "openapi: 3.1.0\nservers: [{url: 'https://api.example.com'}, {url: 'http://localhost:8000'}]\n"}, passes: true}
   - {name: HTTP, files: {openapi.yaml: "openapi: 3.1.0\nservers: [{url: 'http://api.example.com'}]\n"}, passes: false}
-  - {name: No file, files: {README.md: ""}, passes: true}
+  - {name: No file, files: {README.md: ""}, applies: false}

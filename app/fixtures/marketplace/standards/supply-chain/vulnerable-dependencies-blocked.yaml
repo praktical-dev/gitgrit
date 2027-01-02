@@ -21,4 +21,4 @@ test_cases:
   - {name: pip-audit, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: uvx pip-audit\n"}, passes: true}
   - {name: GitLab template, files: {package.json: "{}", .gitlab-ci.yml: "include:\n  - template: Jobs/Dependency-Scanning.gitlab-ci.yml\n"}, passes: true}
   - {name: None, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}
-  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, applies: false}

@@ -41,6 +41,6 @@ code: |
 test_cases:
   - {name: npm ci, files: {package-lock.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm ci\n"}, passes: true}
   - {name: npm install, files: {package-lock.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm install\n"}, passes: false}
-  - {name: One global tool, files: {.github/workflows/ci.yml: "steps:\n  - run: npm install -g vercel\n"}, passes: true}
+  - {name: One global tool, files: {.github/workflows/ci.yml: "steps:\n  - run: npm install -g vercel\n"}, applies: false}
   - {name: uv without the flag, files: {uv.lock: "", .github/workflows/ci.yml: "steps:\n  - run: uv sync\n"}, passes: false}
-  - {name: No lockfile, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm install\n"}, passes: true}
+  - {name: No lockfile, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm install\n"}, applies: false}

@@ -9,9 +9,11 @@ from rest_framework import serializers
 from app.domain import importance
 from app.domain.scoring import CommitScoreOutcome
 from app.domain.score_representation import ScoreTone
+from app.domain.technologies import Technology
 from app.presentation import importance_text
 
 EVENT_CHOICES = ["push", "pull_request", "tag"]
+TECHNOLOGY_CHOICES = [t.value for t in Technology]
 
 
 # --- Requests -------------------------------------------------------------
@@ -33,6 +35,10 @@ class StandardCreateSerializer(serializers.Serializer):
         help_text="Regex matched against the branch or tag. Empty matches all.",
     )
     languages = serializers.ListField(child=serializers.CharField(), required=False, default=list)
+    technologies = serializers.ListField(
+        child=serializers.ChoiceField(choices=TECHNOLOGY_CHOICES), required=False, default=list,
+        help_text="Only projects that use one of these (read from the project's files). Empty matches all.",
+    )
     labels = serializers.ListField(
         child=serializers.CharField(max_length=100), required=False, default=list
     )
@@ -50,6 +56,10 @@ class StandardUpdateSerializer(serializers.Serializer):
     )
     ref_pattern = serializers.CharField(required=False, allow_blank=True)
     languages = serializers.ListField(child=serializers.CharField(), required=False)
+    technologies = serializers.ListField(
+        child=serializers.ChoiceField(choices=TECHNOLOGY_CHOICES), required=False,
+        help_text="Only projects that use one of these (read from the project's files). Empty matches all.",
+    )
     labels = serializers.ListField(child=serializers.CharField(max_length=100), required=False)
     draft = serializers.BooleanField(required=False)
     enabled = serializers.BooleanField(required=False)
@@ -187,6 +197,7 @@ class ActiveStandardSerializer(serializers.Serializer):
     draft = serializers.BooleanField()
     labels = serializers.ListField(child=serializers.CharField())
     languages = serializers.ListField(child=serializers.CharField())
+    technologies = serializers.ListField(child=serializers.CharField())
     last_execution = LastExecutionSerializer(allow_null=True)
 
 
@@ -200,6 +211,7 @@ class StandardSummarySerializer(serializers.Serializer):
     events = serializers.ListField(child=serializers.CharField())
     ref_pattern = serializers.CharField()
     languages = serializers.ListField(child=serializers.CharField())
+    technologies = serializers.ListField(child=serializers.CharField())
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
 
@@ -244,10 +256,13 @@ class StandardMutationSerializer(serializers.Serializer):
 
 
 class StandardTestResultSerializer(serializers.Serializer):
-    passed = serializers.BooleanField()
-    score = serializers.IntegerField()
+    passed = serializers.BooleanField(required=False)
+    score = serializers.IntegerField(required=False)
     message = serializers.CharField()
-    details = serializers.DictField()
+    details = serializers.DictField(required=False)
+    applicable = serializers.BooleanField(
+        required=False, help_text="False when the standard found nothing to check: it then has no passed or score."
+    )
 
 
 class UserRefSerializer(serializers.Serializer):

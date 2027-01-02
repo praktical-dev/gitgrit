@@ -36,4 +36,4 @@ test_cases:
   - {name: Ruff S, files: {app/main.py: "", pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"F\", \"S\"]\n"}, passes: true}
   - {name: Only SIM, files: {app/main.py: "", pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"SIM\"]\n"}, passes: false}
   - {name: Bandit hook, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: bandit -r app\n"}, passes: true}
-  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, applies: false}

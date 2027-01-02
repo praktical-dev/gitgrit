@@ -35,4 +35,4 @@ test_cases:
   - {name: npm with a license, files: {package.json: '{"name":"a","license":"MIT"}'}, passes: true}
   - {name: Private npm app, files: {package.json: '{"name":"a","private":true}'}, passes: true}
   - {name: Python without one, files: {pyproject.toml: "[project]\nname='a'\nversion='1'"}, passes: false}
-  - {name: No manifest, files: {main.c: ""}, passes: true}
+  - {name: No manifest, files: {main.c: ""}, applies: false}

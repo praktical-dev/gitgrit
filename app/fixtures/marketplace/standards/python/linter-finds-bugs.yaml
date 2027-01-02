@@ -20,4 +20,4 @@ code: |
 test_cases:
   - {name: Bugbear, files: {app/main.py: "", pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"F\", \"B\"]\n"}, passes: true}
   - {name: Style only, files: {app/main.py: "", pyproject.toml: "[tool.ruff]\nline-length = 100\n"}, passes: false}
-  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, applies: false}

@@ -23,4 +23,4 @@ code: |
 test_cases:
   - {name: HTTPS, files: {.gitmodules: "[submodule \"lib\"]\n  path = lib\n  url = https://example.com/lib.git\n"}, passes: true}
   - {name: Plain git protocol, files: {.gitmodules: "[submodule \"lib\"]\n  url = git://example.com/lib.git\n"}, passes: false}
-  - {name: No submodules, files: {README.md: ""}, passes: true}
+  - {name: No submodules, files: {README.md: ""}, applies: false}

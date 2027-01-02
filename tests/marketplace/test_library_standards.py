@@ -15,6 +15,7 @@ from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase
 
 from app.application.marketplace_library import MarketplaceLibrary, label_catalogue
+from app.domain.standards import StandardDefinition, StandardTestCase
 
 SANDBOX = str(Path(__file__).resolve().parents[2] / "sandbox_image")
 FRAMEWORKS = {
@@ -46,9 +47,22 @@ class LibraryStandardTests(SimpleTestCase):
         asks = "evidence" in inspect.signature(evaluate).parameters
         result = evaluate(project, evidence=recorder) if asks else evaluate(project)
         for item in result.pop("evidence", []):
-            if not self.named(recorder, project).record(item, "pass" if result["passed"] else "fail"):
+            if not self.named(recorder, project).record(item, "fail" if result.get("passed") is False else "pass"):
                 recorder.cite(item)
         return {**result, "evidence": recorder.to_list()}
+
+    def assertAnswers(self, result):
+        """Passed or failed with a score, or nothing to check."""
+        if result.get("applicable") is False:
+            self.assertNotIn("score", result)
+            return
+        self.assertIsInstance(result["passed"], bool)
+        self.assertTrue(0 <= result["score"] <= 100, result)
+
+    def test_every_standard_keeps_the_rules(self):
+        for standard in self.library.standards:
+            with self.subTest(standard=standard.slug):
+                StandardDefinition.of(standard).check()
 
     def test_every_case_gives_what_it_expects(self):
         for standard in self.library.standards:
@@ -56,30 +70,28 @@ class LibraryStandardTests(SimpleTestCase):
                 for case in standard.test_cases:
                     with self.subTest(standard=standard.slug, case=case["name"]):
                         result = self.run_standard(standard, case["input"])
-                        for key, value in case["expected"].items():
-                            self.assertEqual(result[key], value, f"{standard.slug}: {case['name']}: {result}")
+                        differences = StandardTestCase.from_dict(case).differences(result)
+                        self.assertEqual(differences, {}, f"{standard.slug}: {case['name']}: {result}")
 
     def test_every_result_is_one_gitgrit_can_show(self):
         for standard in self.library.standards:
             with self.subTest(standard=standard.slug):
                 for case in standard.test_cases:
                     result = self.run_standard(standard, case["input"])
-                    self.assertIsInstance(result["passed"], bool)
-                    self.assertTrue(0 <= result["score"] <= 100, result)
+                    self.assertAnswers(result)
                     self.assertTrue(result["message"].strip())
                     self.assertNotIn("\n", result["message"])
                     json.dumps(result)
-                    if not result["passed"]:
+                    if result.get("passed") is False:
                         self.assertLess(result["score"], 90, "a failure must not read as a good score")
 
     def test_every_standard_is_shown_passing_and_failing(self):
         for standard in self.library.standards:
             with self.subTest(standard=standard.slug):
                 outcomes = {case["expected"].get("passed") for case in standard.test_cases}
-                self.assertEqual(outcomes, {True, False})
-                # "Not applicable" passes too, and proves nothing about the check.
-                checked = [r for c in standard.test_cases if (r := self.run_standard(standard, c["input"]))["passed"]
-                           and r["details"].get("applicable") is not False and not r["details"].get("skipped")]
+                self.assertLessEqual({True, False}, outcomes)
+                checked = [r for c in standard.test_cases if (r := self.run_standard(standard, c["input"])).get("passed")
+                           and not r["details"].get("skipped")]
                 self.assertTrue(checked, "no case passes the check itself")
 
     def test_no_standard_crashes_on_files_it_did_not_expect(self):
@@ -94,12 +106,12 @@ class LibraryStandardTests(SimpleTestCase):
                 for content in contents:
                     with self.subTest(standard=standard.slug, content=content):
                         data = {"list_files": sorted(paths), "get_file_content": dict.fromkeys(paths, content)}
-                        self.assertIn("passed", self.run_standard(standard, data))
+                        self.assertAnswers(self.run_standard(standard, data))
                 with self.subTest(standard=standard.slug, content="unreadable"):
-                    self.assertIn("passed", self.run_standard(standard, {"list_files": sorted(paths)}))
+                    self.assertAnswers(self.run_standard(standard, {"list_files": sorted(paths)}))
                 with self.subTest(standard=standard.slug, content="empty repository"):
                     empty = {"list_files": [], "get_contributors": [], "get_metadata": {}, "get_languages": {}}
-                    self.assertIn("passed", self.run_standard(standard, empty))
+                    self.assertAnswers(self.run_standard(standard, empty))
 
     def test_every_standard_says_what_a_team_needs_to_adopt_it(self):
         names = [s.name for s in self.library.standards]

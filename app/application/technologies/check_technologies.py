@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.application.technologies.technology_scan import TechnologyScan
 from app.domain.models import CommitCheck, Project, Standard, StandardExecution
-from app.domain.standard_criteria import technology_matches
+from app.domain.standards import FilterSubject, StandardResult, TechnologyFilter
 
 Status = StandardExecution.Status
 
@@ -30,36 +30,38 @@ class CheckTechnologies:
             if detected is None:
                 continue
             self._scan.remember(detected, check.branch, check.committed_at)
-            self._end_what_does_not_apply(runs, detected.names)
-            self._add_what_applies_after_all(check, detected.names)
+            uses = FilterSubject(technologies=detected.names)
+            self._end_what_does_not_apply(runs, uses)
+            self._add_what_applies_after_all(check, uses)
             ids |= {str(pk) for pk in check.executions.values_list("pk", flat=True)}
         return sorted(ids)
 
     @staticmethod
-    def _criteria(run: StandardExecution) -> dict:
+    def _asks_for(run: StandardExecution) -> TechnologyFilter:
         source = run.standard_version or run.standard
-        return (source.criteria if source else None) or {}
+        return source.filters.technology if source else TechnologyFilter()
 
     def _matters(self, check: CommitCheck, runs) -> bool:
         """Only a check with a standard that asks for a technology is worth
         listing the repository's files for."""
-        return bool(check.left_out_standard_ids) or any(self._criteria(r).get("technologies") for r in runs)
+        return bool(check.left_out_standard_ids) or any(self._asks_for(r).technologies for r in runs)
 
-    def _end_what_does_not_apply(self, runs, names: list[str]) -> None:
+    def _end_what_does_not_apply(self, runs, uses: FilterSubject) -> None:
         for run in runs:
-            wanted = self._criteria(run).get("technologies")
-            if technology_matches(wanted, names):
+            wanted = self._asks_for(run)
+            if wanted.lets_through(uses):
                 continue
+            result = StandardResult.does_not_apply(f"This project doesn't use {wanted.spoken}.")
             StandardExecution.objects.filter(pk=run.pk, status=Status.RUNNING).update(
-                status=Status.SKIPPED, score=0, message=f"This project doesn't use {' or '.join(wanted)}.",
+                status=result.status, score=result.score, message=result.message,
             )
 
-    def _add_what_applies_after_all(self, check: CommitCheck, names: list[str]) -> None:
+    def _add_what_applies_after_all(self, check: CommitCheck, uses: FilterSubject) -> None:
         from app.application.standard_runs import add_to_check
 
         left_out = Standard.objects.filter(
             pk__in=check.left_out_standard_ids, projects=self._project, enabled=True, draft=False
         )
-        joining = [s for s in left_out if technology_matches((s.criteria or {}).get("technologies"), names)]
+        joining = [s for s in left_out if s.filters.technology.lets_through(uses)]
         if joining:
             add_to_check(check, joining)

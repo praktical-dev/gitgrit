@@ -18,8 +18,7 @@ from __future__ import annotations
 
 from django.db.models import Q
 
-from app.application.standard_engine import literal_ref
-from app.domain.standard_criteria import bare_ref
+from app.domain.standards import BranchFilter
 from app.domain.models import Project, ProjectStandard, StandardExecution
 
 Status = StandardExecution.Status
@@ -28,8 +27,7 @@ FINISHED = (Status.PASSED, Status.FAILED, Status.ERROR, Status.SKIPPED)
 
 def home_branch(project, standard) -> str:
     """The branch a standard's results count on for ``project``."""
-    criteria = standard.criteria or {}
-    return literal_ref(criteria.get("ref")) or project.default_branch
+    return standard.filters.branch.one_branch or project.default_branch
 
 
 def current_results(projects, statuses=FINISHED, exclude_execution_ids=(), branch=None):
@@ -86,7 +84,7 @@ def results_at(projects, standards, moment) -> dict:
         pair = (project_id, standard_id)
         home = homes[pair]
         # A run without a ref read the default branch.
-        if (bare_ref(ref) if ref.startswith("refs/heads/") else ref or defaults[project_id]) != home:
+        if (BranchFilter.name_of(ref) if ref.startswith("refs/heads/") else ref or defaults[project_id]) != home:
             continue
         if pair not in newest or ran_at > newest[pair][1]:
             newest[pair] = (pk, ran_at)

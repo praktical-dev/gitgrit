@@ -23,4 +23,4 @@ code: |
 test_cases:
   - {name: Squawk, files: {migrations/1.sql: "", .squawk.toml: ""}, passes: true}
   - {name: None, files: {migrations/1.sql: ""}, passes: false}
-  - {name: No migrations, files: {README.md: ""}, passes: true}
+  - {name: No migrations, files: {README.md: ""}, applies: false}

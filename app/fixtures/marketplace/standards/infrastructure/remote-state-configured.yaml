@@ -31,4 +31,4 @@ code: |
 test_cases:
   - {name: S3 with locking, files: {main.tf: "terraform {\n  backend \"s3\" {\n    bucket = \"s\"\n    use_lockfile = true\n  }\n}\nprovider \"aws\" {\n}\n"}, passes: true}
   - {name: No backend, files: {main.tf: "provider \"aws\" {\n}\n"}, passes: false}
-  - {name: A module, files: {modules/a/main.tf: "provider \"aws\" {\n}\n"}, passes: true}
+  - {name: A module, files: {modules/a/main.tf: "provider \"aws\" {\n}\n"}, applies: false}
