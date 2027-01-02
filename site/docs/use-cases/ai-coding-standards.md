@@ -29,7 +29,7 @@ GitGrit runs your standards on every push, pull request and tag, on every branch
 
 ### Agent files are standards too
 
-The Marketplace has ready-made standards for them, under the **ai-agents** label:
+The Marketplace has ready-made standards for them, under the **ai** label:
 
 | Standard | What it checks |
 |---|---|

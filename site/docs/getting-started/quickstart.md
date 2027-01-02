@@ -61,9 +61,9 @@ A standard is a check that runs on every commit, like "has a README" or "has CI 
 
 ![The Standard Marketplace](../images/quickstart/06-marketplace.jpg){ .gg-shot loading=lazy }
 
-**Documentation** and **Git** are good first labels: they fit any repo, whatever the language. Open one, select the standards you want and click **Install**.
+**Git** is a good first label: its standards fit any repo, whatever the language. Open it, select the standards you want and click **Install**.
 
-![Install standards](../images/quickstart/07-install-pack.jpg){ .gg-shot loading=lazy }
+![Install standards](../images/quickstart/07-install-standards.jpg){ .gg-shot loading=lazy }
 
 ## 4. Add your repositories
 
