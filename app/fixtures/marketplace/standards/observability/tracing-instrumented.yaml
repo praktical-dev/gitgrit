@@ -7,13 +7,15 @@ importance: minor
 labels: [observability, scaling]
 controls: {SOC 2: [CC7.2], ISO 27001: [A.8.16]}
 references: [https://opentelemetry.io/docs/languages/, https://www.w3.org/TR/trace-context/]
-helpers: [common, python_project, node]
+helpers: [common, python_project, node, source, applies]
 code: |
   import re
 
   TRACING = re.compile(r"opentelemetry|open-telemetry|otel|dd-trace|ddtrace|jaeger|zipkin|aws-xray|elastic-apm|micrometer-tracing|sleuth|newrelic|logfire|@vercel/otel|@sentry/(node|nextjs)|sentry-sdk", re.I)
 
   def evaluate(project):
+      if not runs_somewhere(project):
+          return not_applicable("nothing here says it runs as a service")
       deps = every_dependency(packages(project)) | set(python_dependencies(project))
       found = sorted(d for d in deps if TRACING.search(d))
       files = own_files(project.list_files())
@@ -24,6 +26,7 @@ code: |
           return not_applicable("no application here")
       return require(found, "Requests are traced", "No tracing library")
 test_cases:
-  - {name: OpenTelemetry, files: {package.json: '{"dependencies":{"@opentelemetry/sdk-node":"^0.200"}}'}, passes: true}
+  - {name: OpenTelemetry, files: {Dockerfile: "FROM a:1", package.json: '{"dependencies":{"@opentelemetry/sdk-node":"^0.200"}}'}, passes: true}
   - {name: Agent in the image, files: {package.json: '{"dependencies":{"express":"^5"}}', Dockerfile: "FROM node:24\nENV OTEL_SERVICE_NAME=api"}, passes: true}
-  - {name: None, files: {package.json: '{"dependencies":{"express":"^5"}}'}, passes: false}
+  - {name: None, files: {Dockerfile: "FROM a:1", package.json: '{"dependencies":{"express":"^5"}}'}, passes: false}
+  - {name: A library, files: {package.json: '{"dependencies":{"qs":"6"}}', index.js: ""}, passes: true}

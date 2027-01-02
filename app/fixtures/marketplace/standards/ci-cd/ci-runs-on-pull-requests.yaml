@@ -13,7 +13,7 @@ code: |
   def evaluate(project):
       texts = ci_files(project)
       if not texts:
-          return {"passed": False, "score": 0, "message": "No CI pipeline", "details": {}}
+          return lacking("No CI pipeline")
       found = [p for p, _, d in workflows(project) if {"pull_request", "merge_group"} & set(triggers_of(d))]
       others = {p: t for p, t in texts.items() if not p.startswith(".github/")}
       found += mentions(others, r"merge_request_event", r"merge_requests", r"pull-requests:", r"^\s*pr:", r"changeRequest\(\)", r"pull_request", r"Workflows/MergeRequest-Pipelines", r"MergeRequest-Pipelines")

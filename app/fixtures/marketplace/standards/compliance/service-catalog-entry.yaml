@@ -21,7 +21,7 @@ code: |
       try:
           docs = [d for d in yaml.safe_load_all(project.get_file_content(paths[0]) or "") if isinstance(d, dict)]
       except yaml.YAMLError:
-          return {"passed": False, "score": 0, "message": f"{paths[0]} is not valid YAML", "details": {}}
+          return outcome(False, 0, f"{paths[0]} is not valid YAML", {}, [paths[0]])
       parts = [d for d in docs if d.get("kind") in ("Component", "API", "Resource", "System")]
       problems = [f"{paths[0]}: {d['kind']} has no spec.{key}" for d in parts for key in
                   (("owner",) if d["kind"] in ("Resource", "System") else ("type", "lifecycle", "owner")) if not (d.get("spec") or {}).get(key)]

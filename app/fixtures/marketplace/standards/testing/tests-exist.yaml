@@ -14,14 +14,19 @@ code: |
   TEST = re.compile(r"(^|/)(tests?|__tests__|spec|e2e|cypress)/.*\.\w+$|(^|/)test_[^/]+\.py$|[._-](test|spec|tests)\.\w+$|(Test|Tests|Spec|IT)\.(java|kt|cs|scala|php|swift)$|(^|/)tests?\.py$|\.tftest\.hcl$", re.I)
 
   def evaluate(project):
+      looked_for("test_*.py", "*_test.*", "*.test.*", "*.spec.*", "*test.java", "*tests.cs", "*_spec.rb")
       files = own_files(project.list_files())
       code = [p for p in files if p.lower().endswith(SOURCE)]
       if not code:
           return not_applicable("no application code")
       tests = [p for p in files if TEST.search(p) and p.lower().endswith(SOURCE + (".hcl", ".feature", ".bats")) and not p.endswith("__init__.py")]
+      if not tests:
+          rust = read_all(project.get_file_content, find(code, "*.rs"), limit=60)
+          tests = [f"{p}:{line_of(t, '#[cfg(test)]')}" for p, t in rust.items() if "#[cfg(test)]" in t]
       return require(tests, f"{len(tests)} test files", f"{len(code)} source files and no tests", source_files=len(code))
 test_cases:
   - {name: pytest, files: {app/main.py: "", tests/test_main.py: ""}, passes: true}
   - {name: Next to the code, files: {src/a.ts: "", src/a.test.ts: ""}, passes: true}
   - {name: None, files: {app/main.py: ""}, passes: false}
   - {name: Only documents, files: {README.md: ""}, passes: true}
+  - {name: Rust tests beside the code, files: {src/lib.rs: "fn a() {}\n#[cfg(test)]\nmod tests {}\n"}, passes: true}

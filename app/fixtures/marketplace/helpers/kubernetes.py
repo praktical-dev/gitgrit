@@ -60,8 +60,14 @@ def manifests(project):
 
 def named(path, obj):
     """"path: Kind/name", how problems point at an object."""
-    name = str((obj.get("metadata") or {}).get("name", "?")).replace(TEMPLATED, "<release>")
-    return f"{path}: {obj['kind']}/{name}"
+    about = obj.get("metadata") if isinstance(obj.get("metadata"), dict) else {}
+    name = str(about.get("name") or f"{about.get('generateName', '?')}*")
+    return f"{path}: {obj['kind']}/{readable(name)}"
+
+
+def readable(text):
+    """A name or a value as people know it, where Helm fills in a part."""
+    return re.sub(TEMPLATED + r"\d*", "<from values>", str(text))
 
 
 def of_kind(objects, *kinds):
@@ -70,11 +76,11 @@ def of_kind(objects, *kinds):
 
 def pod_of(obj):
     """The pod spec inside a workload, or None for a partial (a patch)."""
-    spec = obj.get("spec") or {}
-    if obj["kind"] == "CronJob":
-        spec = (spec.get("jobTemplate") or {}).get("spec") or {}
-    if obj["kind"] != "Pod":
-        spec = (spec.get("template") or {}).get("spec") or {}
+    steps = {"Pod": ("spec",), "CronJob": ("spec", "jobTemplate", "spec", "template", "spec")}.get(obj["kind"], ("spec", "template", "spec"))
+    spec = obj
+    for step in steps:
+        # Helm may fill in a whole part: then there is nothing to read.
+        spec = spec.get(step) if isinstance(spec, dict) else None
     return spec if isinstance(spec, dict) and spec.get("containers") else None
 
 
@@ -108,7 +114,7 @@ def check_containers(project, problem, passed, failed, init=True, kinds=WORKLOAD
             checked += 1
             wrong = problem(container, pod, obj)
             if wrong:
-                problems.append(f"{where}, container {container.get('name', '?')}: {wrong}")
+                problems.append(f"{where}, container {readable(container.get('name', '?'))}: {readable(wrong)}")
     return verdict(problems, checked, passed, failed)
 
 
@@ -117,7 +123,7 @@ def check_pods(project, problem, passed, failed, kinds=WORKLOADS):
     running = [w for w in workloads(manifests(project)) if w[1]["kind"] in kinds]
     if not running:
         return not_applicable("no Kubernetes workloads of this kind")
-    problems = [f"{where}: {wrong}" for where, obj, pod in running if (wrong := problem(pod, obj))]
+    problems = [f"{where}: {readable(wrong)}" for where, obj, pod in running if (wrong := problem(pod, obj))]
     return verdict(problems, len(running), passed, failed)
 
 

@@ -9,10 +9,13 @@ labels: [python, quality]
 languages: [Python]
 controls: {ISO 27001: [A.8.28], NIST SSDF: [PW.7]}
 references: [https://mypy.readthedocs.io/en/stable/existing_code.html, https://microsoft.github.io/pyright/]
-helpers: [common, ci]
+helpers: [common, ci, source]
 code: |
   def evaluate(project):
+      if not source_files(project, (".py",)):
+          return not_applicable("no Python source")
       return require_in_pipeline(project, "a Python type checker", [r"\bmypy\b", r"pyright", r"\bpyre\b", r"\bty check\b|astral-sh/ty", r"pytype", r"\bpyrefly\b", r"django-stubs"])
 test_cases:
-  - {name: mypy in CI, files: {.github/workflows/ci.yml: "steps:\n  - run: uv run mypy app\n"}, passes: true}
-  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}
+  - {name: mypy in CI, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: uv run mypy app\n"}, passes: true}
+  - {name: None, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}
+  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, passes: true}

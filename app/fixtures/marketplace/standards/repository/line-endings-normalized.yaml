@@ -12,6 +12,7 @@ code: |
   import re
 
   def evaluate(project):
+      looked_for(".gitattributes")
       text = project.get_repository_file_content(".gitattributes") or ""
       rules = [l for l in text.splitlines() if re.search(r"^[^#]*\s(text|eol=|-text|binary)", l)]
       return require(rules, "Git normalizes line endings", "No .gitattributes rule for line endings (`* text=auto`)")

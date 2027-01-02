@@ -23,7 +23,7 @@ code: |
       local = [l for l in links if not re.match(r"[a-z][a-z0-9+.-]*:|#|//|/|\.\./", l, re.I) and "{" not in l]
       broken = [f"{readme[0]}:{line_of(text, l)}: {l}" for l in local
                 if posixpath.normpath(unquote(re.split(r"[#?]", l)[0])) not in known | {"."}]
-      return verdict(broken, max(len(local), 1), f"All {len(local)} relative links resolve", "Links point at files that don't exist")
+      return verdict(broken, max(len(local), 1), f"All {len(local)} relative links resolve" if local else "No relative links to check", "Links point at files that don't exist")
 test_cases:
   - {name: Good links, files: {README.md: "[Guide](docs/guide.md#top) [Site](https://example.com) ![](docs/)", docs/guide.md: ""}, passes: true}
   - {name: Broken link, files: {README.md: "[Guide](docs/gone.md)"}, passes: false}

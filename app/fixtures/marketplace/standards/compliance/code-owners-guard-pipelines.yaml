@@ -17,7 +17,7 @@ code: |
           return not_applicable("no CI pipeline")
       paths = [p for p in files if p in ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".gitlab/CODEOWNERS")]
       if not paths:
-          return {"passed": False, "score": 0, "message": "No CODEOWNERS file, so pipelines have no owner", "details": {}}
+          return lacking("No CODEOWNERS file, so pipelines have no owner")
       rules = [l.split("#")[0].split() for l in (project.get_repository_file_content(paths[0]) or "").splitlines()]
       top = pipelines[0].split("/")[0]
       found = [" ".join(r) for r in rules if len(r) > 1 and r[0].lstrip("/*").startswith(top)]

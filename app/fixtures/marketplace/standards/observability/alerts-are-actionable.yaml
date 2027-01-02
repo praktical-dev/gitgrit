@@ -14,6 +14,7 @@ code: |
   import yaml
 
   def evaluate(project):
+      looked_for("*alert*.y*ml", "*rule*.y*ml", "*prom*.y*ml", "*monitor*.y*ml")
       paths = [p for p in find(own_files(project.list_files()), "*.y*ml") if re.search(r"alert|rule|prom|monitor", p, re.I)]
       rules = []
       for path, text in read_all(project.get_file_content, paths, limit=80).items():

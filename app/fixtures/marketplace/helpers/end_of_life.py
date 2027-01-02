@@ -37,12 +37,12 @@ def check_release(product, version, where, label):
     """Fails past the last day; passes with a lower score in the last 90 days."""
     known = end_of_life(product, version)
     if not known:
-        return {"passed": True, "score": 100, "message": f"{label} {version} ({where}) has no end-of-life date yet", "details": {"version": str(version)}}
+        return outcome(True, 100, f"{label} {version} ({where}) has no end-of-life date yet", {"version": str(version)}, [where])
     release, last = known
     left = (last - date.today()).days
     details = {"version": release, "end_of_life": last.isoformat(), "source": where}
     if left < 0:
-        return {"passed": False, "score": 0, "message": f"{label} {release} ({where}) stopped getting security fixes on {last}", "details": details}
+        return outcome(False, 0, f"{label} {release} ({where}) stopped getting security fixes on {last}", details, [where])
     if left < 90:
-        return {"passed": True, "score": 60, "message": f"{label} {release} ({where}) stops getting security fixes in {left} days", "details": details}
-    return {"passed": True, "score": 100, "message": f"{label} {release} ({where}) gets security fixes until {last}", "details": details}
+        return outcome(True, 60, f"{label} {release} ({where}) stops getting security fixes in {left} days", details, [where])
+    return outcome(True, 100, f"{label} {release} ({where}) gets security fixes until {last}", details, [where])

@@ -6,9 +6,11 @@ fix: "Set up Ruff format or Black, Prettier or Biome, rustfmt, google-java-forma
 importance: minor
 labels: [quality]
 references: [https://docs.astral.sh/ruff/formatter/, https://prettier.io/docs/why-prettier]
-helpers: [common, ci, node]
+helpers: [common, ci, node, source]
 code: |
   def evaluate(project):
+      if not source_files(project):
+          return not_applicable("no source code")
       files = own_files(project.list_repository_files())
       found = find(files, ".prettierrc*", "prettier.config.*", "biome.json*", "ruff.toml", ".ruff.toml", "rustfmt.toml", ".rustfmt.toml", ".clang-format", ".scalafmt.conf", ".php-cs-fixer*", "pint.json", "dprint.json", "go.mod", ".swiftformat", ".csharpierrc*", "deno.json*", ".oxfmtrc*")
       if not found:
@@ -18,6 +20,7 @@ code: |
           found = find(files, ".rubocop.yml")
       return require(found, "A tool formats the code", "No code formatter")
 test_cases:
-  - {name: Prettier, files: {.prettierrc: "{}"}, passes: true}
-  - {name: Black, files: {pyproject.toml: "[tool.black]\nline-length = 100\n"}, passes: true}
-  - {name: None, files: {src/a.js: ""}, passes: false}
+  - {name: Prettier, files: {app/main.py: "", .prettierrc: "{}"}, passes: true}
+  - {name: Black, files: {app/main.py: "", pyproject.toml: "[tool.black]\nline-length = 100\n"}, passes: true}
+  - {name: None, files: {app/main.py: "", src/a.js: ""}, passes: false}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}

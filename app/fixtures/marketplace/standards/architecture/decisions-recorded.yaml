@@ -13,6 +13,7 @@ code: |
   import re
 
   def evaluate(project):
+      looked_for("*/adr/*.md", "*/adrs/*.md", "*/decisions/*.md", "*/rfcs/*.md", "adr-*.md", "decisions.md")
       files = own_files(project.list_repository_files())
       found = [p for p in files if re.search(r"(^|/)(adrs?|decisions?|architecture[-_]decisions?|rfcs?|design[-_]docs?)/[^/]+\.(md|rst|adoc|mdx)$|(^|/)adr[-_]?\d+.*\.(md|rst|adoc)$|(^|/)decisions?\.md$", p, re.I)]
       records = [p for p in found if not re.search(r"(readme|index|template)\.\w+$", p, re.I)]

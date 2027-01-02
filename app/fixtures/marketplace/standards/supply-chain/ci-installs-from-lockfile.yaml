@@ -20,6 +20,8 @@ code: |
   ]
 
   def evaluate(project):
+      if not find(own_files(project.list_repository_files()), "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock", "poetry.lock", "bun.lock*"):
+          return not_applicable("no lockfile (see dependency-lockfile-exists)")
       texts = ci_files(project)
       if not texts:
           return not_applicable("no CI pipeline")
@@ -37,7 +39,8 @@ code: |
           return not_applicable("the pipeline installs no locked packages")
       return verdict(problems, checked, "Installs follow the lockfile exactly", "Installs can differ from the lockfile")
 test_cases:
-  - {name: npm ci, files: {.github/workflows/ci.yml: "steps:\n  - run: npm ci\n"}, passes: true}
-  - {name: npm install, files: {.github/workflows/ci.yml: "steps:\n  - run: npm install\n"}, passes: false}
+  - {name: npm ci, files: {package-lock.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm ci\n"}, passes: true}
+  - {name: npm install, files: {package-lock.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm install\n"}, passes: false}
   - {name: One global tool, files: {.github/workflows/ci.yml: "steps:\n  - run: npm install -g vercel\n"}, passes: true}
-  - {name: uv without the flag, files: {.github/workflows/ci.yml: "steps:\n  - run: uv sync\n"}, passes: false}
+  - {name: uv without the flag, files: {uv.lock: "", .github/workflows/ci.yml: "steps:\n  - run: uv sync\n"}, passes: false}
+  - {name: No lockfile, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm install\n"}, passes: true}

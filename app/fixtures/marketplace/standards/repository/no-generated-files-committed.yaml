@@ -18,6 +18,7 @@ code: |
   )
 
   def evaluate(project):
+      looked_for("*/node_modules/*", "*/__pycache__/*", "*/.venv/*", "*/venv/*", "*/.terraform/*", "*/.next/*", "*.pyc", "*.class", "*.o")
       files = project.list_files()
       # One line per generated folder, not one per file in it.
       found = sorted({m.string[: m.end()] for m in map(GENERATED.search, files) if m})

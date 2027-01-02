@@ -9,12 +9,15 @@ labels: [python, quality]
 languages: [Python]
 controls: {ISO 27001: [A.8.28]}
 references: [https://docs.astral.sh/ruff/rules/#flake8-bugbear-b]
-helpers: [common, ci]
+helpers: [common, ci, source]
 code: |
   def evaluate(project):
+      if not source_files(project, (".py",)):
+          return not_applicable("no Python source")
       paths = find(own_files(project.list_repository_files()), "pyproject.toml", "ruff.toml", ".ruff.toml", ".flake8", "setup.cfg", "tox.ini", ".pylintrc", ".pre-commit-config.yaml", "requirements*.txt")
       found = mentions(read_all(project.get_repository_file_content, paths, limit=20), r"[\"']B\d*[\"']\s*(,|\]|$)", r"[\"']ALL[\"']", r"flake8-bugbear", r"^(extend-)?select\s*=.*\bB\d*\b", r"\[tool\.pylint", r"^\[(MASTER|MAIN)\]", r"\bpylint\b")
       return require(found, "The linter looks for likely bugs", "The linter checks style only, or nothing (no bugbear rules)")
 test_cases:
-  - {name: Bugbear, files: {pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"F\", \"B\"]\n"}, passes: true}
-  - {name: Style only, files: {pyproject.toml: "[tool.ruff]\nline-length = 100\n"}, passes: false}
+  - {name: Bugbear, files: {app/main.py: "", pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"F\", \"B\"]\n"}, passes: true}
+  - {name: Style only, files: {app/main.py: "", pyproject.toml: "[tool.ruff]\nline-length = 100\n"}, passes: false}
+  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, passes: true}

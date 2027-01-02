@@ -9,10 +9,18 @@ controls: {SOC 2: [CC8.1], ISO 27001: [A.8.9, A.8.32]}
 references: [https://kubernetes.io/docs/concepts/containers/images/#image-names]
 helpers: [common, kubernetes]
 code: |
+  import re
+
   def evaluate(project):
+      # Kustomize and Skaffold put the version in when they deploy.
+      tools = read_all(project.get_file_content, find(own_files(project.list_files()), "kustomization.y*ml", "skaffold.y*ml"), limit=40)
+      replaced = {name for text in tools.values() for name in re.findall(r"^\s*(?:-\s*)?(?:name|image):\s*[\"']?([^\s\"'#]+)", text, re.M)}
+
       def problem(container, pod, workload):
           image = str(container["image"])
           if templated(image) or "$" in image or "@sha256:" in image:
+              return None
+          if image in replaced:
               return None
           tag = image.rsplit("/", 1)[-1].partition(":")[2]
           return f"{image} isn't a fixed version" if tag in ("", "latest", "main", "master", "stable", "dev", "edge") else None
@@ -22,3 +30,4 @@ test_cases:
   - {name: Fixed, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'acme/api:1.4.2'}]\n"}, passes: true}
   - {name: latest, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'acme/api:latest'}]\n"}, passes: false}
   - {name: No tag, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'acme/api'}]\n"}, passes: false}
+  - {name: Kustomize sets the version, files: {k8s/kustomization.yaml: "images:\n  - name: acme/api\n    newTag: 1.4.2\n", k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'acme/api'}]\n"}, passes: true}

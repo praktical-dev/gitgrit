@@ -24,7 +24,7 @@ code: |
           return not_applicable("Django isn't used")
       named = re.search(r"(?:==|~=|>=|\^|~)?\s*(\d+\.\d+)", rule)
       if not named:
-          return {"passed": False, "score": 30, "message": "No Django version is named, so nobody knows which one runs", "details": {}}
+          return lacking("No Django version is named, so nobody knows which one runs", score=30)
       return check_release("django", named.group(1), "its dependencies", "Django")
 test_cases:
   - {name: Supported, files: {requirements.txt: "django==5.2.8\n"}, passes: true}

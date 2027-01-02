@@ -22,7 +22,7 @@ code: |
       paths = [p for p in find(mine, "requirements*.txt", "*/requirements/*.txt") if not re.search(r"(^|/)(docs?|examples?|tests?)/", p)]
       if not paths:
           if find(mine, "pyproject.toml", "setup.py", "pipfile"):
-              return {"passed": False, "score": 0, "message": "Dependencies, but no lockfile or requirements file", "details": {}}
+              return lacking("Dependencies, but no lockfile or requirements file")
           return not_applicable("no Python dependencies")
       problems, checked = [], 0
       for path, text in read_all(project.get_file_content, paths, limit=20).items():

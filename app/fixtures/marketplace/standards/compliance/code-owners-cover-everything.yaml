@@ -11,9 +11,10 @@ references: [https://docs.github.com/en/repositories/managing-your-repositorys-s
 helpers: [common]
 code: |
   def evaluate(project):
+      looked_for("codeowners")
       paths = [p for p in project.list_repository_files() if p in ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".gitlab/CODEOWNERS")]
       if not paths:
-          return {"passed": False, "score": 0, "message": "No CODEOWNERS file", "details": {}}
+          return lacking("No CODEOWNERS file")
       lines = [l.split("#")[0].split() for l in (project.get_repository_file_content(paths[0]) or "").splitlines()]
       catch_all = [" ".join(l) for l in lines if len(l) > 1 and l[0] in ("*", "/", "/**", "**", "**/*")]
       return require(catch_all, "Every file has an owner", f"{paths[0]} has no catch-all (`*`) rule, so some files have no owner")

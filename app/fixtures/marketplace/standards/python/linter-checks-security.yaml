@@ -9,7 +9,7 @@ labels: [python, security, quality]
 languages: [Python]
 controls: {SOC 2: [CC7.1], ISO 27001: [A.8.28, A.8.29], NIST SSDF: [PW.5, PW.7], OWASP Top 10: ["A03:2021"]}
 references: [https://docs.astral.sh/ruff/rules/#flake8-bandit-s, https://bandit.readthedocs.io/en/latest/]
-helpers: [common, ci, python_project]
+helpers: [common, ci, python_project, source]
 code: |
   import tomllib
 
@@ -17,6 +17,8 @@ code: |
       return [r for key in ("select", "extend-select") for r in (lint.get(key) or []) if isinstance(r, str)] if isinstance(lint, dict) else []
 
   def evaluate(project):
+      if not source_files(project, (".py",)):
+          return not_applicable("no Python source")
       found = []
       for path, doc in pyprojects(project):
           ruff = (doc.get("tool") or {}).get("ruff") or {}
@@ -31,6 +33,7 @@ code: |
       found = found or pipeline_runs(project, r"\bbandit\b", r"flake8-bandit", r"semgrep", r"codeql.*python|languages?:.*python")[1]
       return require(found, "The linter checks security", "No security rules (Ruff S or Bandit)")
 test_cases:
-  - {name: Ruff S, files: {pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"F\", \"S\"]\n"}, passes: true}
-  - {name: Only SIM, files: {pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"SIM\"]\n"}, passes: false}
-  - {name: Bandit hook, files: {.github/workflows/ci.yml: "steps:\n  - run: bandit -r app\n"}, passes: true}
+  - {name: Ruff S, files: {app/main.py: "", pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"F\", \"S\"]\n"}, passes: true}
+  - {name: Only SIM, files: {app/main.py: "", pyproject.toml: "[tool.ruff.lint]\nselect = [\"E\", \"SIM\"]\n"}, passes: false}
+  - {name: Bandit hook, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: bandit -r app\n"}, passes: true}
+  - {name: Another language, files: {src/a.ts: "", .github/workflows/ci.yml: "on: push"}, passes: true}

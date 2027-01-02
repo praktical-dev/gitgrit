@@ -20,7 +20,7 @@ code: |
       readme = [p for p in project.list_files() if re.match(r"readme(\.\w+)?$", p, re.I)]
       text = project.get_file_content(readme[0]) if readme else None
       if not text:
-          return {"passed": False, "score": 0, "message": "No README to read", "details": {}}
+          return lacking("No README to read")
       headings = " | ".join(re.findall(r"^(?:#+|=+)\s*(.+)$", text, re.M) + re.findall(r"^(.+)\n[=\-~]{3,}\s*$", text, re.M)
                             + re.findall(r"<h\d[^>]*>(.*?)</h\d>", text, re.I | re.S))
       missing = [f"{readme[0]}: no section on {topic}" for topic, words in TOPICS.items() if not re.search(words, headings, re.I)]

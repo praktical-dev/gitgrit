@@ -5,7 +5,7 @@ import tomllib
 
 def pyprojects(project):
     """Every pyproject.toml as [(path, parsed)], the root's first."""
-    paths = sorted(find(own_files(project.list_files()), "pyproject.toml"), key=lambda p: (p.count("/"), p))
+    paths = sorted(own_manifests(project.list_files(), "pyproject.toml"), key=lambda p: (p.count("/"), p))
     out = []
     for path, text in read_all(project.get_file_content, paths, limit=20).items():
         try:
@@ -35,7 +35,7 @@ def python_dependencies(project):
         for table in tables:
             for name, rule in table.items():
                 out[_named(name)[0]] = str(rule.get("version", "") if isinstance(rule, dict) else rule)
-    paths = find(own_files(project.list_files()), "requirements*.txt", "requirements*.in", "*/requirements/*.txt", "*/requirements/*.in", "pipfile", "setup.cfg", "setup.py")
+    paths = own_manifests(project.list_files(), "requirements*.txt", "requirements*.in", "*/requirements/*.txt", "*/requirements/*.in", "pipfile", "setup.cfg", "setup.py")
     for path, text in read_all(project.get_file_content, paths, limit=20).items():
         if path.lower().endswith((".txt", ".in")):
             out.update(_named(line) for line in text.split("\n") if line.strip() and not line.strip().startswith(("#", "-")))

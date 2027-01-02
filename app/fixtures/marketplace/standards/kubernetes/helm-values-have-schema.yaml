@@ -10,11 +10,12 @@ references: [https://helm.sh/docs/topics/charts/#schema-files]
 helpers: [common]
 code: |
   def evaluate(project):
+      looked_for("chart.yaml")
       files = own_files(project.list_files())
       charts = [p[: -len("Chart.yaml")] for p in files if p.endswith("Chart.yaml") and p[: -len("Chart.yaml")] + "values.yaml" in files]
       if not charts:
           return not_applicable("no Helm chart with values")
-      problems = [f"{folder or './'}values.yaml has no values.schema.json" for folder in charts if folder + "values.schema.json" not in files]
+      problems = [f"{folder or './'}values.yaml: no values.schema.json" for folder in charts if folder + "values.schema.json" not in files]
       return verdict(problems, len(charts), "Values are checked by a schema", "Nothing checks the values")
 test_cases:
   - {name: Schema, files: {chart/Chart.yaml: "", chart/values.yaml: "", chart/values.schema.json: "{}"}, passes: true}

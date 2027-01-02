@@ -28,6 +28,7 @@ code: |
   }
 
   def evaluate(project):
+      looked_for(".github/dependabot.y*ml")
       files = own_files(project.list_repository_files())
       paths = [p for p in files if p in (".github/dependabot.yml", ".github/dependabot.yaml")]
       if not paths:
@@ -35,7 +36,7 @@ code: |
       try:
           doc = yaml.safe_load(project.get_repository_file_content(paths[0]) or "")
       except yaml.YAMLError:
-          return {"passed": False, "score": 0, "message": f"{paths[0]} is not valid YAML, so Dependabot ignores it", "details": {}}
+          return outcome(False, 0, f"{paths[0]} is not valid YAML, so Dependabot ignores it", {}, [paths[0]])
       updates = doc.get("updates") if isinstance(doc, dict) else None
       covered = {u.get("package-ecosystem") for u in updates or [] if isinstance(u, dict)}
       used = [names for names, globs in USED_WHEN.items() if find(files, *globs)]

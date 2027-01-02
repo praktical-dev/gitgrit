@@ -13,6 +13,7 @@ code: |
   import re
 
   def evaluate(project):
+      looked_for(".gitmodules")
       text = project.get_repository_file_content(".gitmodules")
       if not text:
           return not_applicable("no Git submodules")

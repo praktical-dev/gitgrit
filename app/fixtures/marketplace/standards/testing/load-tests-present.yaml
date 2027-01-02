@@ -12,7 +12,7 @@ code: |
   import re
 
   def evaluate(project):
-      files = own_files(project.list_repository_files())
+      files = own_files(project.list_repository_files(), test_data=True)
       found = [p for p in files if re.search(r"(^|/)(load|perf|performance|stress)[-_]?tests?(/|\.)|(^|/)k6(/|[-_.])|locustfile|\.jmx$|artillery|gatling|vegeta|(^|/)benchmarks?/", p, re.I)]
       found = found or sorted((every_dependency(packages(project)) | set(python_dependencies(project))) & {"locust", "artillery", "k6", "autocannon", "pytest-benchmark"})
       found = found or mentions(ci_files(project), r"\bk6\b", r"locust", r"artillery", r"gatling", r"autocannon")

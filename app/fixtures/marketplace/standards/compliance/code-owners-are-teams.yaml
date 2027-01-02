@@ -10,6 +10,7 @@ references: [https://docs.github.com/en/repositories/managing-your-repositorys-s
 helpers: [common]
 code: |
   def evaluate(project):
+      looked_for("codeowners")
       paths = [p for p in project.list_repository_files() if p in ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".gitlab/CODEOWNERS")]
       if not paths:
           return not_applicable("no CODEOWNERS file")

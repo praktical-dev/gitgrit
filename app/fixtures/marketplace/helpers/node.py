@@ -4,7 +4,7 @@ import json
 
 def packages(project):
     """Every package.json that is ours, as [(path, parsed)], the root's first."""
-    paths = sorted(find(own_files(project.list_files()), "package.json"), key=lambda p: (p.count("/"), p))
+    paths = sorted(own_manifests(project.list_files(), "package.json"), key=lambda p: (p.count("/"), p))
     out = []
     for path, text in read_all(project.get_file_content, paths, limit=40).items():
         try:
@@ -25,8 +25,8 @@ def dependencies(pkg, *groups):
     return out
 
 
-def every_dependency(pkgs):
-    return {name for _, pkg in pkgs for name in dependencies(pkg)}
+def every_dependency(pkgs, *groups):
+    return {name for _, pkg in pkgs for name in dependencies(pkg, *groups)}
 
 
 def read_json_with_comments(text):

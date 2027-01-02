@@ -30,6 +30,7 @@ code: |
 
       violations = []
       pinned = []
+      stages = {"scratch"}  # names a FROM line may use that are not pulled images
       for i, line in enumerate(content.splitlines(), 1):
           stripped = line.strip()
           if not stripped.upper().startswith("FROM "):
@@ -39,6 +40,14 @@ code: |
           image = parts[1] if len(parts) > 1 else ""
           if image.startswith("--"):
               image = parts[2] if len(parts) > 2 else ""
+          named = [p.lower() for p in parts]
+          known = image.lower() in stages
+          if "as" in named[:-1]:
+              stages.add(named[named.index("as") + 1])
+          if known:
+              what = "the empty image" if image.lower() == "scratch" else "an earlier stage of this file"
+              pinned.append((i, image, f"{image} is {what}, so there is no tag to pin"))
+              continue
           # Skip build args like FROM ${BASE_IMAGE}
           if image.startswith("$"):
               pinned.append((i, image, f"The base image comes from the build argument {image}, which this check does not resolve"))
@@ -102,6 +111,13 @@ test_cases:
     input:
       get_file_content:
         Dockerfile: null
+    expected:
+      passed: true
+      score: 100
+  - name: Empty image and earlier stages
+    input:
+      get_file_content:
+        Dockerfile: "FROM golang:1.26 AS build\nFROM build AS test\nFROM scratch"
     expected:
       passed: true
       score: 100

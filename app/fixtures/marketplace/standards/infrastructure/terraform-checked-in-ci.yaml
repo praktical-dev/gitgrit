@@ -23,7 +23,7 @@ code: |
           return not_applicable("no Terraform")
       exists, _ = pipeline_runs(project, r"$^")
       if not exists:
-          return {"passed": False, "score": 0, "message": "No CI pipeline checks the Terraform code", "details": {}}
+          return lacking("No CI pipeline checks the Terraform code")
       # A module on its own has nothing to plan.
       wanted = ["fmt", "validate"] + (["plan"] if any(b.kind == "terraform" and (b.nested("backend") or b.nested("cloud")) for b in blocks) else [])
       missing = [f"CI doesn't run terraform {step}" for step in wanted if not pipeline_runs(project, *STEPS[step])[1]]

@@ -2,13 +2,14 @@
 import re
 
 SOURCE = (".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte", ".go", ".java", ".kt", ".rb", ".php", ".cs", ".rs", ".scala")
-NOT_SOURCE = ("test/", "tests/", "__tests__/", "spec/", "testdata/", "fixtures/", "examples/", "example/", "docs/",
-              "migrations/", "e2e/", ".test.", ".spec.", "_test.", "/test_", "conftest.py", ".min.", ".d.ts", "generated", "_pb2")
+NOT_SOURCE = ("/test/", "/tests/", "__tests__/", "/spec/", "testdata/", "fixtures/", "examples/", "example/", "docs/",
+              "migrations/", "e2e/", "benchmark/", "benchmarks/", ".test.", ".spec.", "_test.", "/test_", "conftest.py", ".min.", ".d.ts", "generated", "_pb2", ".pb.", "_pb.", ".designer.cs", ".g.dart")
 MOST = 200
 
 
 def source_files(project, extensions=SOURCE, tests=False):
     """Our own source files, without tests and generated code."""
+    looked_for(*(f"*{e}" for e in extensions))
     files = [p for p in own_files(project.list_files()) if p.lower().endswith(tuple(extensions))]
     return [p for p in files if any(n in "/" + p.lower() for n in NOT_SOURCE) == tests] if tests is not None else files
 

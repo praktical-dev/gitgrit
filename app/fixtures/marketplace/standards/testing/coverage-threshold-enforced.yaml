@@ -8,15 +8,18 @@ importance: minor
 labels: [testing, quality, ci-cd]
 controls: {ISO 27001: [A.8.29], NIST SSDF: [PW.8]}
 references: [https://coverage.readthedocs.io/en/latest/config.html, https://vitest.dev/config/coverage]
-helpers: [common, ci]
+helpers: [common, ci, source]
 code: |
   def evaluate(project):
+      if not source_files(project):
+          return not_applicable("no source code")
       files = own_files(project.list_repository_files())
       paths = find(files, "pyproject.toml", ".coveragerc", "setup.cfg", "tox.ini", "pytest.ini", "jest.config.*", "vite.config.*", "vitest.config.*", "vitest.workspace.*", "package.json", ".nycrc*", ".c8rc*", "codecov.y*ml", ".codecov.y*ml", "pom.xml", "build.gradle*", ".simplecov", "spec_helper.rb", "test_helper.rb", "makefile", "sonar-project.properties", ".testcoverage.y*ml", "*.csproj", "phpunit.xml*")
       texts = {**read_all(project.get_repository_file_content, paths, limit=60), **ci_files(project)}
       found = mentions(texts, r"fail[-_]under", r"coverageThreshold", r"thresholds?[\"']?\s*:", r"check-coverage", r"jacocoTestCoverageVerification", r"<minimum>", r"minimum_coverage", r"target:\s*\d", r"threshold-total|go-test-coverage", r"/p:Threshold|<Threshold>", r"--min(-coverage)?[= ]\d", r"--cov-fail", r"qualitygate", r"--fail-under-lines")
       return require(found, "Coverage has a floor", "Coverage can fall without anyone noticing")
 test_cases:
-  - {name: coverage.py, files: {pyproject.toml: "[tool.coverage.report]\nfail_under = 80\n"}, passes: true}
-  - {name: Jest, files: {jest.config.js: "module.exports = { coverageThreshold: { global: { lines: 80 } } }"}, passes: true}
-  - {name: None, files: {pyproject.toml: "[tool.pytest.ini_options]\n"}, passes: false}
+  - {name: coverage.py, files: {app/main.py: "", pyproject.toml: "[tool.coverage.report]\nfail_under = 80\n"}, passes: true}
+  - {name: Jest, files: {app/main.py: "", jest.config.js: "module.exports = { coverageThreshold: { global: { lines: 80 } } }"}, passes: true}
+  - {name: None, files: {app/main.py: "", pyproject.toml: "[tool.pytest.ini_options]\n"}, passes: false}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, passes: true}

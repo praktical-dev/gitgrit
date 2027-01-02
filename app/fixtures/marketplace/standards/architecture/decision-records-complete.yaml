@@ -13,6 +13,7 @@ code: |
   PARTS = {"status": r"status|date:|accepted|proposed|superseded", "context": r"context|problem|background|motivation|why", "decision": r"decision|outcome|solution|proposal|chosen"}
 
   def evaluate(project):
+      looked_for("*/adr/*.md", "*/adrs/*.md", "*/decisions/*.md", "adr-*.md")
       files = own_files(project.list_repository_files())
       paths = [p for p in files if re.search(r"(^|/)(adrs?|decisions?|architecture[-_]decisions?)/[^/]+\.(md|adoc|rst)$", p, re.I) and not re.search(r"(readme|index|template)\.\w+$", p, re.I)]
       if not paths:

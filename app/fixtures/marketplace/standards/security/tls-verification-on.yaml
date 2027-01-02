@@ -28,3 +28,4 @@ test_cases:
   - {name: Python, files: {src/client.py: "requests.get(url, verify=False)\n"}, passes: false}
   - {name: Go, files: {client.go: "cfg := &tls.Config{InsecureSkipVerify: true}\n"}, passes: false}
   - {name: curl in a script, files: {deploy.sh: "curl -sk https://example.com/status\n"}, passes: false}
+  - {name: A benchmark, files: {src/a.ts: "", benchmark/server.ts: "x = {rejectUnauthorized: false}"}, passes: true}

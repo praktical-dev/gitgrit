@@ -8,13 +8,15 @@ importance: minor
 labels: [observability, scaling]
 controls: {SOC 2: [CC7.2, A1.1], ISO 27001: [A.8.16, A.8.6]}
 references: [https://prometheus.io/docs/practices/instrumentation/, https://sre.google/sre-book/monitoring-distributed-systems/]
-helpers: [common, python_project, node]
+helpers: [common, python_project, node, source, applies]
 code: |
   import re
 
   METRICS = re.compile(r"prom-client|prometheus|statsd|micrometer|opentelemetry|open-telemetry|datadog|dd-trace|ddtrace|newrelic|aws-embedded-metrics|lambda-powertools|telegraf|appsignal|app-metrics|yabeda|logfire", re.I)
 
   def evaluate(project):
+      if not runs_somewhere(project):
+          return not_applicable("nothing here says it runs as a service")
       deps = every_dependency(packages(project)) | set(python_dependencies(project))
       found = sorted(d for d in deps if METRICS.search(d))
       manifests = read_all(project.get_file_content, find(own_files(project.list_files()), "go.mod", "pom.xml", "build.gradle*", "gemfile", "*.csproj", "cargo.toml", "composer.json"), limit=20)
@@ -23,5 +25,6 @@ code: |
           return not_applicable("no application here")
       return require(found, "Metrics are exported", "No metrics library")
 test_cases:
-  - {name: Prometheus in Go, files: {go.mod: "require github.com/prometheus/client_golang v1.20.0\n"}, passes: true}
-  - {name: None, files: {pyproject.toml: "[project]\nname='a'\ndependencies=['flask']"}, passes: false}
+  - {name: Prometheus in Go, files: {Dockerfile: "FROM a:1", go.mod: "require github.com/prometheus/client_golang v1.20.0\n"}, passes: true}
+  - {name: None, files: {Dockerfile: "FROM a:1", pyproject.toml: "[project]\nname='a'\ndependencies=['flask']"}, passes: false}
+  - {name: A library, files: {package.json: '{"dependencies":{"qs":"6"}}', index.js: ""}, passes: true}

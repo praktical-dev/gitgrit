@@ -16,6 +16,7 @@ code: |
   SAME_TOOL = ({"bun.lockb", "bun.lock"}, {"package-lock.json", "npm-shrinkwrap.json"})
 
   def evaluate(project):
+      looked_for("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock", "poetry.lock", "pipfile.lock")
       folders = defaultdict(set)
       for path in own_files(project.list_files()):
           folder, _, name = path.rpartition("/")

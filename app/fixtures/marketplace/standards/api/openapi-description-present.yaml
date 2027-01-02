@@ -8,7 +8,7 @@ importance: major
 labels: [api, documentation, architecture]
 controls: {ISO 27001: [A.8.26], OWASP API: ["API9:2023"]}
 references: [https://spec.openapis.org/oas/latest.html, https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/]
-helpers: [common, node, python_project]
+helpers: [common, node, python_project, source, applies]
 code: |
   import re
 
@@ -16,6 +16,8 @@ code: |
   GENERATES = {"drf-spectacular", "drf-yasg", "django-ninja", "fastapi", "flask-smorest", "apispec", "flasgger", "@nestjs/swagger", "swagger-jsdoc", "@fastify/swagger", "tsoa", "@hono/zod-openapi", "express-openapi-validator", "connexion"}
 
   def evaluate(project):
+      if not runs_somewhere(project):
+          return not_applicable("nothing here says it runs as a service")
       files = own_files(project.list_files())
       found = find(files, "openapi*.y*ml", "openapi*.json", "swagger*.y*ml", "swagger*.json", "*/openapi/*.y*ml", "*.openapi.y*ml", "*.proto", "schema.graphql", "*.graphqls", "*.tsp")
       names = every_dependency(packages(project)) | set(python_dependencies(project))
@@ -26,6 +28,7 @@ code: |
           return not_applicable("no HTTP API")
       return require(found, "The API is described", "An HTTP API with no description")
 test_cases:
-  - {name: Committed, files: {openapi.yaml: "openapi: 3.1.0"}, passes: true}
-  - {name: Generated, files: {requirements.txt: "djangorestframework==3.16\ndrf-spectacular==0.28\n"}, passes: true}
-  - {name: None, files: {package.json: '{"dependencies":{"express":"^5"}}'}, passes: false}
+  - {name: Committed, files: {Dockerfile: "FROM a:1", openapi.yaml: "openapi: 3.1.0"}, passes: true}
+  - {name: Generated, files: {Dockerfile: "FROM a:1", requirements.txt: "djangorestframework==3.16\ndrf-spectacular==0.28\n"}, passes: true}
+  - {name: None, files: {Dockerfile: "FROM a:1", package.json: '{"dependencies":{"express":"^5"}}'}, passes: false}
+  - {name: A library tested with a web framework, files: {package.json: '{"devDependencies":{"express":"5"}}', index.js: ""}, passes: true}

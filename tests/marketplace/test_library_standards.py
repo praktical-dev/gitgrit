@@ -30,9 +30,10 @@ class LibraryStandardTests(SimpleTestCase):
         cls.library = MarketplaceLibrary()
         with mock.patch.object(sys, "path", [SANDBOX, *sys.path]):
             from evidence import EvidenceRecorder
+            from named_evidence import NamedEvidence
             from project_context import ProjectContext
             from providers.mock import MockProvider
-        cls.recorder = EvidenceRecorder
+        cls.recorder, cls.named = EvidenceRecorder, NamedEvidence
         cls.context = staticmethod(lambda data: ProjectContext(MockProvider("test", data)))
 
     def run_standard(self, standard, data):
@@ -45,7 +46,8 @@ class LibraryStandardTests(SimpleTestCase):
         asks = "evidence" in inspect.signature(evaluate).parameters
         result = evaluate(project, evidence=recorder) if asks else evaluate(project)
         for item in result.pop("evidence", []):
-            recorder.cite(item)
+            if not self.named(recorder, project).record(item, "pass" if result["passed"] else "fail"):
+                recorder.cite(item)
         return {**result, "evidence": recorder.to_list()}
 
     def test_every_case_gives_what_it_expects(self):
@@ -75,9 +77,16 @@ class LibraryStandardTests(SimpleTestCase):
             with self.subTest(standard=standard.slug):
                 outcomes = {case["expected"].get("passed") for case in standard.test_cases}
                 self.assertEqual(outcomes, {True, False})
+                # "Not applicable" passes too, and proves nothing about the check.
+                checked = [r for c in standard.test_cases if (r := self.run_standard(standard, c["input"]))["passed"]
+                           and r["details"].get("applicable") is not False and not r["details"].get("skipped")]
+                self.assertTrue(checked, "no case passes the check itself")
 
     def test_no_standard_crashes_on_files_it_did_not_expect(self):
         contents = ["", "\n", "{", "[]", "null", "42", "a: [1\n b", "- 1\n- 2\n", "key: value\n", '{"a": null}', "\x00", "FROM", "---\n---\n"]
+        # Objects whose parts Helm fills in, or that hold something else.
+        contents += [f"apiVersion: v1\nkind: {kind}\nmetadata: {part}\nspec: {part}\njobs: {part}\nservices: {part}\n"
+                     for kind in ("Deployment", "CronJob", "Pod", "Service") for part in ("x", "[x]", "{template: x, jobTemplate: x, containers: x}", "{template: {spec: x}}")]
         for standard in self.library.standards:
             with self.subTest(standard=standard.slug):
                 paths = {p for case in standard.test_cases for p in case["input"].get("list_files", [])}

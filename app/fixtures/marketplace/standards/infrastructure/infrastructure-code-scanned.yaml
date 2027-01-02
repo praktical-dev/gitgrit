@@ -9,12 +9,16 @@ labels: [terraform, security, ci-cd]
 languages: [HCL]
 controls: {SOC 2: [CC7.1, CC8.1], ISO 27001: [A.8.9, A.8.29], NIST SSDF: [PW.7]}
 references: [https://www.checkov.io/, https://trivy.dev/latest/docs/scanner/misconfiguration/]
-helpers: [common, ci]
+helpers: [common, ci, source, applies]
 code: |
   def evaluate(project):
+      if not has_infrastructure(project):
+          return not_applicable("no infrastructure code")
       return require_in_pipeline(project, "a scanner for infrastructure code", [
-          r"checkov", r"tfsec", r"trivy\b.*\b(config|misconfig|iac)|scan-type:\s*[\"']?config|scanners?:.*misconfig", r"\bkics\b", r"terrascan", r"snyk iac|snyk/actions/iac", r"SAST-IaC", r"conftest|opa (eval|test)", r"sentinel", r"wizcli iac", r"cfn[-_]nag|cfn-guard", r"regula",
+          r"checkov", r"tfsec", r"trivy\b.*\b(config|misconfig|iac)|scan-type:\s*[\"']?config|scanners?:.*misconfig", r"\bkics\b", r"terrascan", r"snyk iac|snyk/actions/iac", r"SAST-IaC", r"\bconftest (test|verify)\b|\bopa (eval|test)\b", r"\bsentinel (test|apply)\b|hashicorp/setup-sentinel", r"wizcli iac", r"cfn[-_]nag|cfn-guard", r"\bregula run\b|fugue/regula",
       ])
 test_cases:
-  - {name: Checkov, files: {.github/workflows/ci.yml: "steps:\n  - uses: bridgecrewio/checkov-action@v12\n"}, passes: true}
-  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: terraform plan\n"}, passes: false}
+  - {name: Checkov, files: {main.tf: "", .github/workflows/ci.yml: "steps:\n  - uses: bridgecrewio/checkov-action@v12\n"}, passes: true}
+  - {name: None, files: {main.tf: "", .github/workflows/ci.yml: "steps:\n  - run: terraform plan\n"}, passes: false}
+  - {name: No infrastructure, files: {app.py: "", .github/workflows/ci.yml: "on: push"}, passes: true}
+  - {name: A word that only looks like a scanner, files: {main.tf: "", .github/workflows/ci.yml: "steps:\n  - run: echo a regular file, a sentinel value\n"}, passes: false}

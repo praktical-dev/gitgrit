@@ -10,7 +10,7 @@ helpers: [common]
 code: |
   def evaluate(project):
       files = own_files(project.list_repository_files())
-      found = find(files, "*/dashboards/*.json", "*/dashboards/*.y*ml", "*dashboard*.json", "*/grafana/*.json", "*.libsonnet", "*dashboard*.tf", "*dashboard*.y*ml", "*dashboard*.jsonnet")
+      found = find(files, "*/dashboards/*.json", "*/dashboards/*.y*ml", "*dashboard*.json", "*/grafana/*.json", "*/grafana*/*.libsonnet", "*/dashboards/*.libsonnet", "*dashboard*.libsonnet", "*dashboard*.tf", "*dashboard*.y*ml", "*dashboard*.jsonnet")
       if not found:
           texts = read_all(project.get_repository_file_content, find(files, "*.tf"), limit=60)
           found = [f"{p}:{line_of(t, kind)}" for p, t in texts.items() for kind in ("aws_cloudwatch_dashboard", "datadog_dashboard", "grafana_dashboard", "google_monitoring_dashboard") if f'"{kind}' in t]
@@ -18,3 +18,4 @@ code: |
 test_cases:
   - {name: Grafana JSON, files: {monitoring/dashboards/api.json: "{}"}, passes: true}
   - {name: None, files: {main.py: ""}, passes: false}
+  - {name: Other Jsonnet, files: {guestbook/params.libsonnet: "{}"}, passes: false}

@@ -8,13 +8,16 @@ importance: major
 labels: [supply-chain, security, compliance, ci-cd]
 controls: {SOC 2: [CC7.1], ISO 27001: [A.5.9, A.5.21], NIST SSDF: [PS.3]}
 references: [https://www.cisa.gov/sbom, https://cyclonedx.org/, https://spdx.dev/]
-helpers: [common, ci]
+helpers: [common, ci, source, applies]
 code: |
   def evaluate(project):
+      if not has_dependencies(project):
+          return not_applicable("no dependencies")
       return require_in_pipeline(project, "an SBOM generator", [
           r"sbom-action", r"\bsyft\b", r"cyclonedx", r"\bspdx\b", r"sbom:\s*(true|\S*mode)", r"--sbom", r"\bcdxgen\b", r"docker sbom", r"sbom-tool", r"npm sbom", r"bom-generate", r"CreateSbom|generate.?sbom",
       ])
 test_cases:
-  - {name: Syft, files: {.github/workflows/release.yml: "steps:\n  - uses: anchore/sbom-action@v0\n"}, passes: true}
-  - {name: Buildx, files: {.github/workflows/release.yml: "steps:\n  - uses: docker/build-push-action@v6\n    with:\n      sbom: true\n"}, passes: true}
-  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: docker build .\n"}, passes: false}
+  - {name: Syft, files: {package.json: "{}", .github/workflows/release.yml: "steps:\n  - uses: anchore/sbom-action@v0\n"}, passes: true}
+  - {name: Buildx, files: {package.json: "{}", .github/workflows/release.yml: "steps:\n  - uses: docker/build-push-action@v6\n    with:\n      sbom: true\n"}, passes: true}
+  - {name: None, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: docker build .\n"}, passes: false}
+  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, passes: true}

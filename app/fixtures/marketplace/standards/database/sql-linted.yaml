@@ -12,6 +12,7 @@ code: |
   import re
 
   def evaluate(project):
+      looked_for("*/migrations/*", "*/migrate/*")
       files = own_files(project.list_repository_files())
       if not [p for p in files if re.search(r"(^|/)(migrations?|migrate)/.*\.(sql|py|rb)$|/V\d+\w*__.*\.sql$", p) and not p.endswith("__init__.py")]:
           return not_applicable("no migrations")

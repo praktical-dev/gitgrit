@@ -22,15 +22,18 @@ code: |
               tree = ast.parse(text)
           except (SyntaxError, ValueError):
               continue
+          lines = text.split("\n")
           for node in ast.walk(tree):
               if not isinstance(node, ast.ExceptHandler):
                   continue
+              # A comment says it was meant, and why.
+              explained = any("#" in l for l in lines[node.lineno - 1:node.end_lineno])
               wide = node.type is None or (isinstance(node.type, ast.Name) and node.type.id in ("Exception", "BaseException"))
               silent = all(isinstance(s, ast.Pass) or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)) for s in node.body)
               raises = any(isinstance(s, ast.Raise) for s in ast.walk(node))
-              if wide and silent:
+              if wide and silent and not explained:
                   problems.append(f"{path}:{node.lineno}: every error is ignored")
-              elif node.type is None and not raises:
+              elif node.type is None and not raises and not explained:
                   problems.append(f"{path}:{node.lineno}: bare except also catches Ctrl-C and exit")
       return verdict(problems, max(len(texts), len(problems)), f"No swallowed errors in {len(texts)} files", "Errors that nobody will ever see", files_not_read=max(0, len(paths) - MOST))
 test_cases:
@@ -38,3 +41,4 @@ test_cases:
   - {name: Ignored, files: {app/a.py: "try:\n    x()\nexcept Exception:\n    pass\n"}, passes: false}
   - {name: Bare, files: {app/a.py: "try:\n    x()\nexcept:\n    log()\n"}, passes: false}
   - {name: Cleans up and raises, files: {app/a.py: "try:\n    x()\nexcept:\n    undo()\n    raise\n"}, passes: true}
+  - {name: Explained, files: {app/a.py: "try:\n    x()\nexcept Exception:\n    # Keep the text when it is not JSON.\n    pass\n"}, passes: true}

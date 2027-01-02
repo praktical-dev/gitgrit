@@ -13,6 +13,7 @@ code: |
   import re
 
   def evaluate(project):
+      looked_for("*.sql")
       files = own_files(project.list_files())
       paths = [p for p in find(files, "*.sql") if re.search(r"migrat|/V\d+|versions", "/" + p, re.I)]
       texts = read_all(project.get_file_content, paths, limit=150)

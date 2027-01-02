@@ -21,6 +21,7 @@ code: |
   }
 
   def evaluate(project):
+      looked_for("*.sql")
       paths = [p for p in find(own_files(project.list_files()), "*.sql") if re.search(r"migrat|/V\d+|versions|changelog", "/" + p, re.I) and not re.search(r"(\.|[-_])(down|undo|rollback)\.sql$|/down\.sql$|/U\d", p, re.I)]
       if not paths:
           return not_applicable("no SQL migration files")

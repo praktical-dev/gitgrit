@@ -15,7 +15,8 @@ code: |
   STATEFUL = re.compile(r"postgres|mysql|mariadb|mongo|aws_db_instance|aws_rds|dynamodb|cloudsql|google_sql|StatefulSet|sqlite|clickhouse|elasticsearch|prisma|sqlalchemy|django|activerecord|typeorm|sequelize|gorm", re.I)
 
   def evaluate(project):
-      files = own_files(project.list_repository_files())
+      # Pages under templates/ are the product's own, not about this project.
+      files = [p for p in own_files(project.list_repository_files()) if "templates/" not in p]
       found = [p for p in files if re.search(r"(backup|restore|disaster|recovery|(^|/)dr[-_.])", p, re.I) and p.lower().endswith((".md", ".rst", ".adoc", ".txt"))]
       docs = read_all(project.get_repository_file_content, find(files, "readme.md", "*runbook*.md", "*/docs/*.md", "operations.md"), limit=40)
       found += [f"{p}:{line_of(t, m.group(0))}" for p, t in docs.items() for m in re.finditer(r"^#+.*(backup|restor|disaster recovery).*$", t, re.I | re.M)]
@@ -28,3 +29,4 @@ test_cases:
   - {name: Documented, files: {docs/backup-and-restore.md: "# Restore", pyproject.toml: "django"}, passes: true}
   - {name: Database without it, files: {README.md: "# App", requirements.txt: "django==5.2\n"}, passes: false}
   - {name: No database, files: {README.md: "# Library"}, passes: true}
+  - {name: A page of the product, files: {templates/docs/email.md: "## Use case: backup monitoring", compose.yaml: "services: {db: {image: 'postgres:18'}}"}, passes: false}

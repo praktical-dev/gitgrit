@@ -15,12 +15,12 @@ code: |
       paths = find(project.list_repository_files(), "security.md", "security.rst", "security.adoc", "security.txt")
       paths = [p for p in paths if p.count("/") <= 2]
       if not paths:
-          return {"passed": False, "score": 0, "message": "No SECURITY.md says how to report a vulnerability", "details": {}}
+          return lacking("No SECURITY.md says how to report a vulnerability")
       text = project.get_repository_file_content(paths[0]) or ""
       contact = re.search(r"[\w.+-]+@[\w-]+\.\w+|https?://|security advisor|private(ly)? (report|vulnerability)|report a vulnerability|contact:", text, re.I)
       if contact:
-          return {"passed": True, "score": 100, "message": f"{paths[0]} says how to report a vulnerability", "details": {}}
-      return {"passed": False, "score": 40, "message": f"{paths[0]} names no contact or reporting address", "details": {}}
+          return outcome(True, 100, f"{paths[0]} says how to report a vulnerability", {}, [paths[0]])
+      return outcome(False, 40, f"{paths[0]} names no contact or reporting address", {}, [paths[0]])
 test_cases:
   - {name: With a contact, files: {SECURITY.md: "Write to security@example.com. We answer in 2 days."}, passes: true}
   - {name: No contact, files: {SECURITY.md: "We take security seriously."}, passes: false, score: 40}

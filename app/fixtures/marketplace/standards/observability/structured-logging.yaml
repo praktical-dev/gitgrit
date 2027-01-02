@@ -24,7 +24,7 @@ code: |
       if not found and (deps or manifests):
           code = read_all(project.get_file_content, source_files(project, (".go", ".py")), limit=MOST)
           found = [f"{p}:{line_of(t, m.group(0))}" for p, t in code.items() for m in [re.search(r"\"log/slog\"|JsonFormatter|JSONFormatter|json_formatter|JSONRenderer\(\)", t)] if m]
-      if not found and not deps and not manifests:
+      if not found and not deps and not source_files(project):
           return not_applicable("no application here")
       return require(found, "Logs are structured", "No structured logging library")
 test_cases:

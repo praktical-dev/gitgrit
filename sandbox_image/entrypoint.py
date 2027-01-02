@@ -33,6 +33,7 @@ import time
 import traceback
 
 from evidence import EvidenceRecorder
+from named_evidence import NamedEvidence
 from standard_log import StandardLogger
 from project_context import ProjectContext
 from providers.factory import create_project_provider
@@ -125,8 +126,10 @@ def _run(config, logger, recorder):
 
     if isinstance(result, dict):
         returned = result.pop("evidence", None)
+        named = NamedEvidence(recorder, project)
+        supports = "pass" if result.get("passed") else "fail"
         for item in returned if isinstance(returned, list) else []:
-            if isinstance(item, dict):
+            if isinstance(item, dict) and not named.record(item, supports):
                 recorder.cite(item)
         logger.info(f"{_describe_result(result)} in {elapsed_ms} ms")
     else:

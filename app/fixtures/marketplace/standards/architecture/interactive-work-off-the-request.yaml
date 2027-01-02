@@ -24,3 +24,4 @@ test_cases:
   - {name: Celery, files: {requirements.txt: "django==5.2\ncelery==5.5\n"}, passes: true}
   - {name: No queue, files: {requirements.txt: "django==5.2\n"}, passes: false}
   - {name: A library, files: {requirements.txt: "numpy==2\n"}, passes: true}
+  - {name: Only an example uses a framework, files: {package.json: '{"dependencies":{"qs":"6"}}', examples/a/package.json: '{"dependencies":{"express":"5"}}'}, passes: true}

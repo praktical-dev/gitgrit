@@ -55,5 +55,8 @@ def require_in_pipeline(project, what, patterns, hint=""):
     """Passes when the pipeline runs one of the tools."""
     exists, found = pipeline_runs(project, *patterns)
     if not exists:
-        return {"passed": False, "score": 0, "message": f"No CI pipeline, so nothing runs {what}", "details": {}}
-    return require(found, f"CI runs {what}", f"CI doesn't run {what}." + (f" {hint}" if hint else ""))
+        return lacking(f"No CI pipeline, so nothing runs {what}")
+    if not found:
+        # The pipeline is there to read: its files are the evidence.
+        return outcome(False, 0, f"CI doesn't run {what}." + (f" {hint}" if hint else ""))
+    return require(found, f"CI runs {what}", "")
