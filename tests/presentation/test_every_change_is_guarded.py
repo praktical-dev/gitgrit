@@ -26,7 +26,7 @@ READS = {
     "standard_list", "standard_detail", "standard_execution_detail", "standard_version_detail",
     "report_list", "report_detail", "report_copy",
     "evidence_proof", "evidence_file", "evidence_files", "project_badge",
-    "marketplace_browse", "marketplace_pack_detail", "marketplace_standard_preview",
+    "marketplace_browse", "marketplace_explore", "marketplace_standard_preview", "uploaded_label_picture",
 }
 # Someone's own account, inbox, tour, tokens, feedback and invitations, and
 # getting into or out of a workspace: no role in it is involved.

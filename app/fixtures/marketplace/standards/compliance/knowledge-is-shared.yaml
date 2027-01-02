@@ -1,0 +1,31 @@
+name: More Than One Person Knows the Code
+description: >
+  At least two people have made a meaningful share of the commits (10% or
+  more). When one person wrote everything, their holiday is a risk and their
+  leaving is an emergency.
+fix: Rotate who works on and reviews this repository until a second person can own it.
+importance: minor
+labels: [compliance, ownership]
+controls: {SOC 2: [CC1.4], ISO 27001: [A.5.29]}
+references: [https://en.wikipedia.org/wiki/Bus_factor]
+helpers: [common]
+code: |
+  def evaluate(project):
+      people = [p for p in project.get_contributors() if not str(p.get("username", "")).endswith(("[bot]", "-bot"))]
+      total = sum(p.get("commits") or 0 for p in people)
+      if total < 20:
+          return not_applicable("too few commits to tell")
+      real = [p for p in people if (p.get("commits") or 0) >= total * 0.1]
+      top = max(people, key=lambda p: p.get("commits") or 0)
+      share = round(100 * top["commits"] / total)
+      return {
+          "passed": len(real) >= 2,
+          "score": 100 if len(real) >= 2 else 40,
+          "message": f"{len(real)} people each made 10% or more of the commits" if len(real) >= 2
+                     else f"One person made {share}% of the commits, and nobody else made 10%",
+          "details": {"contributors": len(people), "with_10_percent": len(real), "top_share": share},
+      }
+test_cases:
+  - {name: Shared, files: {a.py: ""}, input: {get_contributors: [{username: one-dev, commits: 60}, {username: another-dev, commits: 40}]}, passes: true}
+  - {name: One person and a bot, files: {a.py: ""}, input: {get_contributors: [{username: one-dev, commits: 95}, {username: "renovate[bot]", commits: 400}]}, passes: false}
+  - {name: New repository, files: {a.py: ""}, input: {get_contributors: [{username: one-dev, commits: 3}]}, applies: false}

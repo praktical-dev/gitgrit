@@ -1,0 +1,22 @@
+name: No Focused Tests Committed
+description: >
+  No test file has a leftover `.only` or `fdescribe`. One of them makes the
+  runner skip every other test, and the build stays green while testing almost
+  nothing.
+fix: "Remove the `.only`. To keep it from coming back: `forbidOnly: !!process.env.CI` (Playwright), `--forbid-only` (Mocha), `allowOnly: false` (Vitest)."
+importance: required
+labels: [testing, quality, javascript, typescript]
+languages: [JavaScript, TypeScript, Ruby]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29]}
+references: [https://vitest.dev/config/allowonly, https://playwright.dev/docs/api/class-testconfig#test-config-forbid-only]
+helpers: [common, source]
+code: |
+  def evaluate(project):
+      return scan(project, {
+          r"\b(describe|it|test|context|suite)\.only\s*[(.`]": "only this test runs",
+          r"(?<![\w.])(fdescribe|fit|fcontext)\s*\(": "only this test runs",
+          r",\s*(:focus\b|focus:\s*true)|^\s*(fdescribe|fit|fcontext)\s": "only this test runs",
+      }, "No focused tests", "Focused tests switch off all the others", extensions=(".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".rb"), tests=True)
+test_cases:
+  - {name: Normal, files: {src/a.test.ts: "test('adds', () => {})\n"}, passes: true}
+  - {name: Focused, files: {src/a.test.ts: "describe.only('math', () => {})\n"}, passes: false}

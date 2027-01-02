@@ -46,7 +46,7 @@
         <li><a href="{{ url_stacks }}" data-tour-link="stacks" class="{% if request.path == url_stacks %}text-primary font-semibold{% endif %}">Stacks</a></li>
         <li><a href="{{ url_standards }}" data-tour-link="standards" class="{% if request.path == url_standards %}text-primary font-semibold{% endif %}">Standards</a></li>
         <li><a href="{{ url_reports }}" data-tour-link="reports" class="{% if request.path == url_reports %}text-primary font-semibold{% endif %}">Reports</a></li>
-        <li><a href="{{ url_marketplace }}" data-tour-link="marketplace" class="{% if request.path == url_marketplace %}text-primary font-semibold{% endif %}">Marketplace</a></li>
+        <li><a href="{{ url_marketplace }}" data-tour-link="marketplace" class="{% if url_marketplace in request.path %}text-primary font-semibold{% endif %}">Marketplace</a></li>
       </ul>
     {% endif %}
   </div>

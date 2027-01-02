@@ -1,0 +1,26 @@
+name: SQL Migrations Linted
+description: >
+  A linter reads every SQL migration before it runs. It knows which statements
+  lock a large table, and most reviewers don't know all of them by heart.
+fix: "Add Squawk (Postgres), SQLFluff, Atlas lint or strong_migrations to CI; for Django, django-migration-linter."
+importance: minor
+labels: [database, ci-cd, quality]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29]}
+references: [https://squawkhq.com/, https://docs.sqlfluff.com/en/stable/]
+helpers: [common, ci, python_project, node]
+code: |
+  import re
+
+  def evaluate(project):
+      looked_for("*/migrations/*", "*/migrate/*")
+      files = own_files(project.list_repository_files())
+      if not [p for p in files if re.search(r"(^|/)(migrations?|migrate)/.*\.(sql|py|rb)$|/V\d+\w*__.*\.sql$", p) and not p.endswith("__init__.py")]:
+          return not_applicable("no migrations")
+      found = find(files, ".squawk.toml", ".sqlfluff", "atlas.hcl", ".sqlfluffignore")
+      found += sorted((every_dependency(packages(project)) | set(python_dependencies(project))) & {"squawk-cli", "sqlfluff", "django-migration-linter", "django-pg-zero-downtime-migrations", "django-strong-migrations", "eugene"})
+      found += mentions({**ci_files(project), **read_all(project.get_repository_file_content, find(files, "gemfile", ".pre-commit-config.yaml"), limit=5)}, r"squawk", r"sqlfluff", r"atlas.*lint", r"lintmigrations", r"strong_migrations", r"eugene")
+      return require(found, "Migrations are linted", "Nothing checks migrations for dangerous statements")
+test_cases:
+  - {name: Squawk, files: {migrations/1.sql: "", .squawk.toml: ""}, passes: true}
+  - {name: None, files: {migrations/1.sql: ""}, passes: false}
+  - {name: No migrations, files: {README.md: ""}, applies: false}

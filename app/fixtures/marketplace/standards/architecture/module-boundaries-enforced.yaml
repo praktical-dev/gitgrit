@@ -1,0 +1,27 @@
+name: Module Boundaries Enforced
+description: >
+  A tool checks which modules may import which. Every codebase starts with
+  clean layers; without a check, one quick import at a time turns them into a
+  knot that can't be split or scaled by team.
+fix: "Use import-linter or Tach (Python), dependency-cruiser or eslint-plugin-boundaries (JavaScript), Nx tags, ArchUnit (Java), depguard (Go) or Packwerk (Ruby)."
+importance: minor
+labels: [architecture, quality, scaling]
+controls: {ISO 27001: [A.8.27], CWE: [CWE-1047]}
+references: [https://import-linter.readthedocs.io/, https://github.com/sverweij/dependency-cruiser, https://www.archunit.org/]
+helpers: [common, ci, node, python_project, source]
+code: |
+  def evaluate(project):
+      if not source_files(project):
+          return not_applicable("no source code")
+      files = own_files(project.list_repository_files())
+      found = find(files, ".importlinter", "tach.toml", "tach.y*ml", ".dependency-cruiser*", "packwerk.yml", ".sentrux*", "deptrac.y*ml")
+      names = every_dependency(packages(project)) | set(python_dependencies(project))
+      found += sorted(names & {"import-linter", "tach", "dependency-cruiser", "eslint-plugin-boundaries", "@softarc/eslint-plugin-sheriff", "pytest-archon", "pytestarch", "madge", "steiger"})
+      texts = read_all(project.get_repository_file_content, find(files, "pyproject.toml", "setup.cfg", ".eslintrc*", "eslint.config.*", ".golangci.y*ml", "pom.xml", "build.gradle*", "*.csproj", "ruff.toml", "modulith*", "biome.json*"), limit=40)
+      found += mentions(texts, r"importlinter", r"enforce-module-boundaries", r"no-restricted-(imports|paths)", r"depguard", r"archunit|ArchUnitNET|NetArchTest", r"spring-modulith", r"boundaries/", r"banned-api", r"import/no-cycle", r"noRestrictedImports")
+      return require(found, "Imports between modules are checked", "Any module may import any other")
+test_cases:
+  - {name: import-linter, files: {app/main.py: "", .importlinter: "[importlinter]\nroot_package = app\n"}, passes: true}
+  - {name: Nx, files: {app/main.py: "", eslint.config.js: "rules: { '@nx/enforce-module-boundaries': 'error' }"}, passes: true}
+  - {name: None, files: {app/main.py: "", eslint.config.js: "export default []"}, passes: false}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

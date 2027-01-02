@@ -1,0 +1,30 @@
+name: Terraform Modules Pinned
+description: >
+  Modules from a registry or Git have an exact version. Without one, `init`
+  takes the newest, and a plan nobody changed suddenly wants to rebuild the
+  network.
+fix: "Add `version = \"5.8.1\"`, or `?ref=v1.2.0` (best a commit SHA) to a Git source."
+importance: major
+labels: [terraform, supply-chain]
+technologies: [Terraform]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.5.21, A.8.9]}
+references: [https://developer.hashicorp.com/terraform/language/modules/sources]
+helpers: [common, terraform]
+code: |
+  import re
+
+  def evaluate(project):
+      outside = [(b, b.get("source") or "") for b in terraform(project) if b.kind == "module" and not (b.get("source") or ".").startswith((".", "/", "${"))]
+      if not outside:
+          return not_applicable("no modules from outside")
+      problems = []
+      for block, source in outside:
+          git = re.match(r"git|github\.com|bitbucket\.org|ssh|https?:", source)
+          moves = git and (not re.search(r"[?&]ref=", source) or re.search(r"ref=(main|master|develop|HEAD)\b", source)) and not re.search(r"\.(zip|tar\.gz|tgz)", source)
+          if moves or (not git and not block.get("version")):
+              problems.append(f"{block}: {source} has no fixed version")
+      return verdict(problems, len(outside), "Every outside module has a version", "Modules that can change on their own")
+test_cases:
+  - {name: Pinned, files: {main.tf: "module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"6.0.1\"\n}\n"}, passes: true}
+  - {name: No version, files: {main.tf: "module \"vpc\" {\n  source = \"terraform-aws-modules/vpc/aws\"\n}\n"}, passes: false}
+  - {name: Git branch, files: {main.tf: "module \"vpc\" {\n  source = \"git::https://example.com/vpc.git?ref=main\"\n}\n"}, passes: false}

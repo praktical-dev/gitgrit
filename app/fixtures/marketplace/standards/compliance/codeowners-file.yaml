@@ -1,0 +1,57 @@
+name: CODEOWNERS File
+description: >
+  Ensures the repository has a CODEOWNERS file, which enforces code review
+  ownership and helps automate review assignment.
+fix: "Add .github/CODEOWNERS with a team for each part of the code, and require a review from code owners."
+importance: major
+labels: [compliance, ownership, git]
+controls: {"SOC 2": ["CC8.1"], "ISO 27001": ["A.5.9", "A.8.4"]}
+references: ["https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners"]
+criteria:
+  events:
+    - push
+    - manual
+code: |
+  def evaluate(project, evidence):
+      files = project.list_files()
+      codeowners_paths = [
+          "CODEOWNERS",
+          ".github/CODEOWNERS",
+          "docs/CODEOWNERS",
+      ]
+      found = [f for f in files if f in codeowners_paths]
+
+      if found:
+          evidence.present(found[0], claim=f"{found[0]} assigns code owners", supports="pass")
+          return {
+              "passed": True,
+              "score": 100,
+              "message": f"CODEOWNERS found at {found[0]}",
+              "details": {"path": found[0]},
+          }
+
+      for path in codeowners_paths:
+          evidence.absent(path, claim=f"No {path} is committed", supports="fail")
+      return {
+          "passed": False,
+          "score": 0,
+          "message": "No CODEOWNERS file found",
+          "details": {"checked_paths": codeowners_paths},
+      }
+test_cases:
+  - name: CODEOWNERS in .github
+    input:
+      list_files:
+        - .github/CODEOWNERS
+        - src/main.py
+    expected:
+      passed: true
+      score: 100
+  - name: No CODEOWNERS
+    input:
+      list_files:
+        - src/main.py
+        - README.md
+    expected:
+      passed: false
+      score: 0

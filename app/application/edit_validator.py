@@ -17,7 +17,7 @@ def _normalize_file_path(path: str) -> str:
 def _matches(content: str, kind: str, value: str) -> list[str]:
     """Return every substring `content` matches for the given forbidden pattern.
 
-    The kinds mirror :class:`app.domain.standard_extractor.PredicateKind`. Returning
+    The kinds mirror :class:`app.domain.standards.ForbiddenPattern`. Returning
     a list (not a set) lets callers do multiset diffs against prior content so
     repeated occurrences are attributed correctly.
     """

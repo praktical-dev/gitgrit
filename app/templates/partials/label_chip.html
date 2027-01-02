@@ -1,0 +1,1 @@
+{% if filters %}<button type="button" class="gg-label" title="Filter by this label" data-filter-toggle="label" data-filter-value="{{ name|lower }}">{% include "partials/label_picture.html" %}{{ name }}</button>{% else %}<span class="gg-label">{% include "partials/label_picture.html" %}{{ name }}</span>{% endif %}

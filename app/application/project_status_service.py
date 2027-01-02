@@ -25,7 +25,7 @@ class ProjectStatusService:
         head = None if exclude_execution_ids else scoring.branch_head(project, project.default_branch)
         score = head.score if head else scoring.project_score(project, excluding=exclude_execution_ids)
         standing = head.standing if head else None
-        results = list(score.executions.all()) if score else []
+        results = list(score.executions.exclude(status=StandardExecution.Status.SKIPPED)) if score else []
         overall = score.value if score else None
         represented = tenant.score_representation.represent(overall, failed=bool(score and score.failed))
         top_offenders = sorted(results, key=lambda e: e.score or 0)[:3]

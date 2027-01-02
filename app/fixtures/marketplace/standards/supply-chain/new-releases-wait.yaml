@@ -1,0 +1,21 @@
+name: Brand-New Releases Wait Before Use
+description: >
+  Updates skip versions published in the last few days. Most hijacked
+  packages are found and pulled within hours, so a short wait keeps them out
+  without any effort.
+fix: "Dependabot: `cooldown: {default-days: 7}`. Renovate: `\"minimumReleaseAge\": \"7 days\"`. pnpm: `minimumReleaseAge: 10080`."
+importance: minor
+labels: [supply-chain, security]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.5.21], NIST SSDF: [PW.4], OWASP CI/CD: [CICD-SEC-3]}
+references: [https://docs.renovatebot.com/configuration-options/#minimumreleaseage, https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      paths = find(project.list_repository_files(), ".github/dependabot.y*ml", "renovate.json*", ".renovaterc*", "pnpm-workspace.yaml", ".npmrc", ".yarnrc.yml", "bunfig.toml", "uv.toml", "pyproject.toml")
+      texts = read_all(project.get_repository_file_content, paths, limit=20)
+      found = mentions(texts, r"cooldown\s*:", r"minimumReleaseAge\b", r"npmMinimalAgeGate", r"minimum-?release-?age", r"security:minimumReleaseAge", r"exclude-newer\s*=", r"config:best-practices", r"stabilityDays")
+      return require(found, "New releases wait before they are used", "Updates can bring in a version published minutes ago")
+test_cases:
+  - {name: Dependabot cooldown, files: {.github/dependabot.yml: "updates:\n  - package-ecosystem: npm\n    cooldown:\n      default-days: 7\n"}, passes: true}
+  - {name: Renovate, files: {renovate.json: '{"minimumReleaseAge": "7 days"}'}, passes: true}
+  - {name: No wait, files: {renovate.json: '{}'}, passes: false}

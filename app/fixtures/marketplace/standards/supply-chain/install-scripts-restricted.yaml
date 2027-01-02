@@ -1,0 +1,31 @@
+name: Package Install Scripts Restricted
+description: >
+  Packages can't run scripts while they install, except those you allow.
+  Install scripts are how npm worms spread: the code runs on developer
+  machines and CI before anyone imports it.
+fix: "npm or Yarn: `ignore-scripts=true` in .npmrc. pnpm 10 and Bun block them by default; list exceptions in `onlyBuiltDependencies` / `trustedDependencies`."
+importance: minor
+labels: [javascript, typescript, supply-chain, security]
+languages: [JavaScript, TypeScript]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.8.19], OWASP CI/CD: [CICD-SEC-3]}
+references: [https://docs.npmjs.com/cli/v11/using-npm/config#ignore-scripts, https://pnpm.io/supply-chain-security]
+helpers: [common, ci, node]
+code: |
+  import re
+
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      if not find(files, "package.json"):
+          return not_applicable("no package.json")
+      texts = read_all(project.get_repository_file_content, find(files, ".npmrc", ".yarnrc", ".yarnrc.yml", "pnpm-workspace.yaml"), limit=20)
+      found = mentions({**texts, **ci_files(project)}, r"ignore-scripts\s*[=:]?\s*true", r"--ignore-scripts", r"enableScripts:\s*false", r"onlyBuiltDependencies", r"allowBuilds", r"strictDepBuilds")
+      found += [p for p in find(files, "bun.lock", "bun.lockb")]
+      for _, pkg in packages(project)[:1]:
+          manager = re.match(r"pnpm@(\d+)", str(pkg.get("packageManager", "")))
+          if manager and int(manager.group(1)) >= 10:
+              found.append(f"packageManager {pkg['packageManager'].split('+')[0]} blocks them by default")
+      return require(found, "Install scripts are restricted", "Any package may run a script when it is installed")
+test_cases:
+  - {name: npmrc, files: {package.json: "{}", .npmrc: "ignore-scripts=true\n"}, passes: true}
+  - {name: pnpm 10, files: {package.json: '{"packageManager":"pnpm@10.4.0"}'}, passes: true}
+  - {name: Open, files: {package.json: "{}"}, passes: false}

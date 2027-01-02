@@ -1,0 +1,22 @@
+name: No Downloaded Scripts Piped to a Shell
+description: >
+  Pipelines don't run `curl ... | sh`. Whoever controls that address, today or
+  next year, controls a machine that holds your secrets, and there is no
+  record of what ran.
+fix: Use the tool's setup action or package, or download a fixed version and check its SHA-256 before running it.
+importance: major
+labels: [ci-cd, security, supply-chain]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.8.19, A.5.21], OWASP CI/CD: [CICD-SEC-3], CWE: [CWE-494]}
+references: [https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      texts = ci_files(project)
+      if not texts:
+          return not_applicable("no CI pipeline")
+      found = mentions(texts, r"(curl|wget)\b[^|;&]*\|\s*(sudo\s+(-\S+\s+)*)?(ba|z|da)?sh\b", r"(ba)?sh\s+(-c\s+)?[\"']?[<$]\((curl|wget)", r"(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(python3?|node|perl|ruby)\b(?!\s+-(c|m|e))", r"iex\s*\(.*(iwr|DownloadString)")
+      return verdict([f"{f}: runs a script straight from the internet" for f in found], max(len(texts), len(found)), "No pipeline pipes a download to a shell", "Pipelines run downloaded scripts unchecked")
+test_cases:
+  - {name: Clean, files: {.github/workflows/ci.yml: "steps:\n  - run: curl -sSfL https://example.com/health | jq .\n"}, passes: true}
+  - {name: Piped, files: {.github/workflows/ci.yml: "steps:\n  - run: curl -sSL https://example.com/install.sh | sudo bash\n"}, passes: false}
+  - {name: Piped to python, files: {.gitlab-ci.yml: "a:\n  script: curl https://example.com/i.py | python3 -\n"}, passes: false}

@@ -7,7 +7,7 @@
 {# Bulk edit as on GitHub: select rows (the left column), and the table's header turns into an action bar #}
 {# (Attach, Detach, Importance) for them. The Attached toggle is the form's "standards" field. #}
 {# A row whoever is looking can't change (standard.locked) only shows its values, and is never selected. #}
-{% load filter_search_tags %}
+{% load label_tags filter_search_tags %}
 <div class="standard-picker" data-filter-scope>
   <div class="mb-3">
     {% standard_picker_filter_search workspace_standards with_runs=project as picker_filter_search %}
@@ -189,9 +189,7 @@
             <td>
               <div class="flex flex-wrap gap-1">
                 {% for label in standard.labels.all %}
-                  <button type="button" class="badge badge-outline badge-sm cursor-pointer"
-                          title="Filter by this label"
-                          data-filter-toggle="label" data-filter-value="{{ label.name|lower }}">{{ label.name }}</button>
+                  {% label_chip label filters=True %}
                 {% empty %}
                   <span class="text-sm opacity-40">—</span>
                 {% endfor %}

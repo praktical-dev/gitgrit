@@ -107,16 +107,6 @@ workspace_patterns = [
     ),
     path("marketplace/", manage_views.MarketplaceView.as_view(), name="api_marketplace"),
     path(
-        "marketplace/packs/<slug:slug>/",
-        manage_views.MarketplacePackView.as_view(),
-        name="api_marketplace_pack",
-    ),
-    path(
-        "marketplace/packs/<slug:slug>/install/",
-        manage_views.MarketplacePackInstallView.as_view(),
-        name="api_marketplace_pack_install",
-    ),
-    path(
         "marketplace/standards/<slug:slug>/install/",
         manage_views.MarketplaceStandardInstallView.as_view(),
         name="api_marketplace_standard_install",

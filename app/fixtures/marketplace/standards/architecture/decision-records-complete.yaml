@@ -1,0 +1,31 @@
+name: Decision Records Are Complete
+description: >
+  Each decision record has a status, the context and the decision. Without the
+  context nobody can tell later whether the reasons still hold.
+fix: "Use the same headings in each: Status, Context, Decision, Consequences."
+importance: minor
+labels: [architecture, documentation]
+references: [https://adr.github.io/madr/, https://github.com/joelparkerhenderson/architecture-decision-record]
+helpers: [common]
+code: |
+  import re
+
+  PARTS = {"status": r"status|date:|accepted|proposed|superseded", "context": r"context|problem|background|motivation|why", "decision": r"decision|outcome|solution|proposal|chosen"}
+
+  def evaluate(project):
+      looked_for("*/adr/*.md", "*/adrs/*.md", "*/decisions/*.md", "adr-*.md")
+      files = own_files(project.list_repository_files())
+      paths = [p for p in files if re.search(r"(^|/)(adrs?|decisions?|architecture[-_]decisions?)/[^/]+\.(md|adoc|rst)$", p, re.I) and not re.search(r"(readme|index|template)\.\w+$", p, re.I)]
+      if not paths:
+          return not_applicable("no decision records")
+      problems, texts = [], read_all(project.get_repository_file_content, sorted(paths, reverse=True), limit=40)
+      for path, text in texts.items():
+          head = "\n".join(l for l in text.splitlines() if re.match(r"\s*(#|=|\*\*|[-*] \**\w+\**:|\w+:|\|)", l))
+          missing = [part for part, words in PARTS.items() if not re.search(words, head, re.I)]
+          if missing:
+              problems.append(f"{path}: no {', no '.join(missing)}")
+      return verdict(problems, len(texts), "Every record has status, context and decision", "Decision records with parts missing")
+test_cases:
+  - {name: Complete, files: {docs/adr/0001-db.md: "# Use Postgres\n## Status\nAccepted\n## Context\nx\n## Decision\ny\n"}, passes: true}
+  - {name: No context, files: {docs/adr/0001-db.md: "# Use Postgres\n## Status\nAccepted\n## Decision\ny\n"}, passes: false}
+  - {name: None, files: {README.md: ""}, applies: false}

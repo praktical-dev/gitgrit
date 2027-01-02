@@ -1,0 +1,24 @@
+name: CORS Is Not Open to Everyone
+description: >
+  The API doesn't allow every website to call it. With a wildcard origin,
+  any page your user visits can read your API's answers from their browser.
+fix: List the origins you trust, from configuration. A fully public, read-only API is the exception.
+importance: major
+labels: [security, api]
+controls: {SOC 2: [CC6.6], ISO 27001: [A.8.26], OWASP Top 10: ["A05:2021"], OWASP API: ["API8:2023"], CWE: [CWE-942]}
+references: [https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS, https://cwe.mitre.org/data/definitions/942.html]
+helpers: [common, source]
+code: |
+  def evaluate(project):
+      return scan(project, {
+          r"Access-Control-Allow-Origin[\"']?\s*[,:=]+\s*[\"']\*[\"']": "allows every origin",
+          r"CORS_(ALLOW_ALL_ORIGINS|ORIGIN_ALLOW_ALL)\s*=\s*True": "allows every origin",
+          r"allow_origins\s*=\s*\[\s*[\"']\*[\"']": "allows every origin",
+          r"(?<![\w.])cors\(\s*\)": "cors() with no options allows every origin",
+          r"\borigin:\s*([\"']\*[\"']|true)\s*[,}]": "allows every origin",
+          r"AllowAnyOrigin\(\)|AllowAllOrigins\s*[:=]\s*true|AllowOrigins:\s*\[\]string\{\s*\"\*\"|@CrossOrigin\s*(\(\s*(origins\s*=\s*)?\"\*\"\s*\))?\s*$|allowedOrigins\(\"\*\"\)": "allows every origin",
+      }, "No wildcard CORS", "Every website may call this API")
+test_cases:
+  - {name: A list, files: {app.js: "app.use(cors({ origin: config.allowedOrigins }))\n"}, passes: true}
+  - {name: Default cors(), files: {app.js: "app.use(cors())\n"}, passes: false}
+  - {name: FastAPI wildcard, files: {main.py: "app.add_middleware(CORSMiddleware, allow_origins=[\"*\"])\n"}, passes: false}

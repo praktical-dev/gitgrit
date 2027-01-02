@@ -13,6 +13,7 @@ from django.urls import reverse
 from model_bakery import baker
 
 from app.domain.models import Standard
+from app.domain.technologies import Technology
 
 # Render full pages without the manifest static storage (no collectstatic in tests).
 NON_MANIFEST_STORAGES = {
@@ -258,3 +259,54 @@ class TestDraftImpliesDisabled(TestCase):
         response = self.client.get(reverse("create_standard"))
 
         assert "Draft standards are always disabled" in response.content.decode()
+
+
+@override_settings(STORAGES=NON_MANIFEST_STORAGES)
+class TechnologiesOnTheFormTests(TestCase):
+    """The Technologies filter beside Languages."""
+
+    def setUp(self):
+        _, self.tenant = _login_member(self.client)
+        self.standard = baker.make(
+            "app.Standard", tenant=self.tenant, code=VALID_CODE, draft=False,
+            criteria={"events": ["push"], "technologies": ["Kubernetes"]},
+        )
+        self.url = reverse("edit_standard", args=[self.standard.pk])
+
+    def _save(self, **data):
+        return self.client.post(self.url, {"name": "Limits", "code": VALID_CODE, "test_cases": "[]", **data})
+
+    def test_shows_all_and_checks_the_ones_chosen(self):
+        body = self.client.get(self.url).content.decode()
+        boxes = re.findall(r'<input[^>]*name="technologies" value="([^"]+)"([^>]*)>', body)
+        self.assertEqual([name for name, _ in boxes], [t.value for t in Technology])
+        self.assertEqual([name for name, rest in boxes if "checked" in rest], ["Kubernetes"])
+
+    def test_saves_what_is_checked(self):
+        self._save(events=["push"], technologies=["Docker", "Terraform", "Made up"])
+        self.standard.refresh_from_db()
+        self.assertEqual(self.standard.filters.technology.technologies, ("Docker", "Terraform"))
+
+    def test_refuses_code_that_calls_what_a_project_does_not_have(self):
+        response = self._save(code="def evaluate(project):\n    return project.delete_files()\n")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A project has no delete_files()")
+
+    def test_a_refused_save_keeps_the_filters_chosen(self):
+        response = self._save(code="nothing here", technologies=["Docker"], languages=["Go"])
+        self.assertEqual(response.context["selected_technologies"], ("Docker",))
+        self.assertEqual(response.context["selected_languages"], ("Go",))
+
+    def test_the_standards_page_names_them(self):
+        self.assertContains(self.client.get(reverse("standard_detail", args=[self.standard.pk])), "Technologies")
+
+    def test_a_result_that_does_not_apply_shows_no_score(self):
+        project = baker.make("app.Project", tenant=self.tenant)
+        run = baker.make(
+            "app.StandardExecution", project=project, standard=self.standard, standard_name="Limits",
+            status="skipped", score=0, message="This project doesn't use Kubernetes.",
+        )
+        response = self.client.get(reverse("standard_execution_detail", args=[run.pk]))
+        self.assertContains(response, "Does not apply")
+        self.assertNotContains(response, "Score:")
+        self.assertNotContains(response, "recorded no evidence")

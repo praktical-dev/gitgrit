@@ -1,0 +1,23 @@
+name: Static Security Analysis in CI
+description: >
+  A security analyzer (SAST) reads the code on every change and points at
+  injections, unsafe calls and weak cryptography while they are still cheap to
+  fix.
+fix: Add CodeQL, Semgrep, SonarQube or a language tool (Bandit, gosec, Brakeman) to the pipeline.
+importance: major
+labels: [security, ci-cd, quality]
+controls: {SOC 2: [CC7.1, CC8.1], ISO 27001: [A.8.28, A.8.29], NIST SSDF: [PW.7], OWASP Top 10: ["A03:2021"], OpenSSF Scorecard: [SAST]}
+references: [https://codeql.github.com/docs/, https://semgrep.dev/docs/]
+helpers: [common, ci, source]
+code: |
+  def evaluate(project):
+      if not source_files(project):
+          return not_applicable("no source code")
+      return require_in_pipeline(project, "a static security analyzer", [
+          r"codeql", r"semgrep|opengrep", r"sonar(qube|cloud|-scanner|source)", r"\bbandit\b", r"\bgosec\b", r"\bbrakeman\b", r"snyk code", r"checkmarx|\bkics\b.*sast", r"veracode", r"fortify", r"\bSAST\b", r"findsecbugs|find-sec-bugs",
+          r"\bdevskim\b", r"njsscan", r"horusec", r"\bbearer\b", r"qodana", r"security-code-scan", r"flawfinder", r"psalm.*taint", r"deepsource", r"codacy", r"aikido",
+      ], "GitHub's default CodeQL setup leaves no file here: turn this standard off if you use it.")
+test_cases:
+  - {name: CodeQL, files: {app/main.py: "", .github/workflows/codeql.yml: "steps:\n  - uses: github/codeql-action/analyze@v4\n"}, passes: true}
+  - {name: None, files: {app/main.py: "", .github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

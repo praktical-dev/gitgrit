@@ -7,7 +7,7 @@ from django.db.models.signals import post_delete, post_save, pre_delete, pre_sav
 from app.application import superuser_service
 from app.application.access import confirm_access_request_email, tell_superusers_about_new_user
 from app.application.membership_service import roster_of
-from app.domain.models import ArtifactCommit, Membership, Tenant, User
+from app.domain.models import ArtifactCommit, LabelPicture, Membership, Tenant, User
 from app.infrastructure import upload_storage
 from app.domain.workspace_roles import OWNER
 from app.workspace_access import leave_support_view
@@ -26,11 +26,18 @@ def delete_artifact_archive(sender, instance, **kwargs):
     project or its workspace cascades here, one commit at a time. Removed
     only once the deletion commits, so a rolled-back delete keeps its file."""
     key = instance.archive_key
-    transaction.on_commit(lambda: upload_storage.delete_archive(key))
+    transaction.on_commit(lambda: upload_storage.delete_file(key))
+
+
+def delete_label_picture_file(sender, instance, **kwargs):
+    """The same for a label's uploaded picture."""
+    key = instance.file_key
+    transaction.on_commit(lambda: upload_storage.delete_file(key))
 
 
 user_logged_in.connect(reset_support_view)
 post_delete.connect(delete_artifact_archive, sender=ArtifactCommit, dispatch_uid="artifact_commit_archive")
+post_delete.connect(delete_label_picture_file, sender=LabelPicture, dispatch_uid="label_picture_file")
 
 
 # --- Invariant backstops ------------------------------------------------------

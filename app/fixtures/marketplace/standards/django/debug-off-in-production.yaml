@@ -1,0 +1,27 @@
+name: Django Debug Is Off in Production
+description: >
+  No production settings file has `DEBUG = True` written in it. The debug page
+  shows the code, the settings and the query around an error to anyone who
+  causes one.
+fix: "Write `DEBUG = env.bool(\"DEBUG\", default=False)`, and turn it on only in your own .env."
+importance: required
+labels: [django, python, security]
+technologies: [Django]
+controls: {SOC 2: [CC6.1, CC6.8], ISO 27001: [A.8.9, A.8.31], OWASP Top 10: ["A05:2021"], CWE: [CWE-489, CWE-215]}
+references: [https://docs.djangoproject.com/en/stable/howto/deployment/checklist/#debug]
+helpers: [common, django_settings]
+code: |
+  def evaluate(project):
+      settings = django_settings(project)
+      if not settings:
+          return not_applicable("no Django settings")
+      values = assigned(settings, "DEBUG")
+      # The last one that is read wins, so a later False in the same file settles it.
+      last = {where.rsplit(":", 1)[0]: (where, node) for where, node in values}
+      problems = [f"{where}: DEBUG = True" for where, node in last.values() if literal(node) is True]
+      return verdict(problems, len(settings), "Debug is off unless the environment turns it on", "Debug is on for everyone")
+test_cases:
+  - {name: From the environment, files: {manage.py: "", app/settings.py: "DEBUG = env.bool('DEBUG', default=False)\n"}, passes: true}
+  - {name: Written, files: {manage.py: "", app/settings.py: "DEBUG = True\n"}, passes: false}
+  - {name: Only in development, files: {manage.py: "", app/settings/base.py: "DEBUG = False\n", app/settings/dev.py: "DEBUG = True\n"}, passes: true}
+  - {name: Not Django, files: {main.py: ""}, applies: false}

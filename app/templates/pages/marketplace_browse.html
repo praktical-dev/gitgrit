@@ -1,151 +1,26 @@
 {% extends "base.html" %}
-{% load filter_search_tags smart_table_tags %}
+{% load static %}
 
-{% block title %}Standard Marketplace — GitGrit{% endblock %}
+{% block title %}Marketplace — GitGrit{% endblock %}
 
 {% block content %}
-<div class="flex justify-between items-center mb-6">
-  <h1 class="text-3xl font-bold">Standard Marketplace</h1>
-</div>
+<header class="gg-market-head">
+  <h1>{{ standard_count }} standards, <b>ready to use.</b></h1>
+  <form class="gg-market-search" action="{% url 'marketplace_explore' %}" method="get" role="search">
+    <input type="search" name="q" class="input input-bordered" placeholder="Try secrets or backups" aria-label="Search the standards" autocomplete="off">
+    <button type="submit" class="btn btn-primary">Explore</button>
+  </form>
+</header>
 
-{% if packs %}
-  <h2 class="text-xl font-semibold mb-4">Packs</h2>
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-    {% for pack in packs %}
-      <a href="{% url 'marketplace_pack_detail' pack.slug %}" data-tour="pack-{{ pack.slug }}" class="card bg-base-100 shadow-xl hover:shadow-2xl transition-shadow">
-        <div class="card-body">
-          <h3 class="card-title text-base">
-            {% if pack.icon %}{{ pack.icon }} {% endif %}{{ pack.name }}
-          </h3>
-          <p class="text-sm opacity-70">{{ pack.description }}</p>
-          <div class="card-actions justify-end mt-2">
-            <span class="badge badge-outline badge-sm">{{ pack.standards.count }} standards</span>
-          </div>
-        </div>
+{% if tiles %}
+  <nav class="gg-market-grid" aria-label="Standards by label">
+    {% for label, count in tiles %}
+      <a href="{% url 'marketplace_explore' %}?q=label:{{ label.name }}" data-tour="label-{{ label.name }}" class="gg-market-tile" title="{{ label.description }}">
+        <img src="{% static label.picture_path %}" alt="" width="320" height="320">
+        <span class="gg-market-tile-name">{{ label.title }} <span class="gg-market-tile-count">{{ count }}<span class="sr-only"> standard{{ count|pluralize }}</span></span></span>
       </a>
     {% endfor %}
-  </div>
-{% endif %}
-
-<h2 class="text-xl font-semibold mb-4">Individual Standards</h2>
-{% if rows %}
-  {# A smart table: filtered by the filter search, sorted and grouped in place, bulk-installed (app.presentation.smart_table). #}
-  <div class="card bg-base-100 shadow-xl" data-filter-scope data-smart-list>
-    <div class="card-body">
-      {% marketplace_filter_search rows as list_filter_search %}
-      {% filter_search list_filter_search label="Filter the Marketplace" %}
-      {% marketplace_smart_table as table %}
-      <div data-smart-table>
-        {% smart_table_toolbar table %}
-        <div class="overflow-x-auto lg:overflow-visible">
-          <table class="table gg-smart-table">
-            <thead>
-              <tr data-bulk-header>
-                {% if can.manage_standards %}{% include "partials/bulk_select_cell.html" with noun="standard" %}{% else %}<th class="gg-smart-select"></th>{% endif %}
-                <th data-smart-sort="name">Name</th>
-                <th>Packs</th>
-                <th>Labels</th>
-                <th data-smart-sort="author">Author</th>
-                <th data-smart-sort="version">Version</th>
-                <th data-smart-sort="status" class="text-right">Installed</th>
-              </tr>
-              {# Replaces the header row while any standard is selected (bulk install). #}
-              {% if can.manage_standards %}
-              <tr class="hidden gg-bulk-bar" data-bulk-bar>
-                {% include "partials/bulk_select_cell.html" with noun="standard" %}
-                <th colspan="6">
-                  {% url 'bulk_install_marketplace' as bulk_url %}
-                  <div class="flex flex-wrap items-center gap-2 font-normal normal-case text-sm">
-                    <span class="mr-2 font-semibold"><span data-selected-count></span> selected</span>
-                    <button type="button" class="gg-filter-menu-button" hx-post="{{ bulk_url }}" hx-swap="none" hx-vals='{"action": "install"}'>Install</button>
-                    <button type="button" class="gg-filter-menu-button" hx-post="{{ bulk_url }}" hx-swap="none" hx-vals='{"action": "update"}'
-                            title="Update the installed ones that have a newer version">Update</button>
-                    <button type="button" class="link link-hover ml-auto opacity-70" data-bulk-clear>Clear selection</button>
-                  </div>
-                </th>
-              </tr>
-              {% endif %}
-            </thead>
-            <tbody data-smart-table-body>
-              {% for row in rows %}
-                {% with mp=row.standard %}
-                <tr class="gg-smart-row" data-marketplace-row
-                    data-filter-row data-smart-row data-smart-id="{{ mp.pk }}"
-                    data-filter-is="{{ row.status }}"
-                    data-filter-pack="{{ row.pack_names|lower }}"
-                    data-filter-label="{{ row.label_names|lower }}"
-                    data-filter-author="{{ row.author|lower }}"
-                    data-filter-event="{{ row.event_values }}"
-                    data-filter-name="{{ mp.name|lower }}"
-                    data-filter-description="{{ mp.description|lower }}"
-                    data-sort-name="{{ mp.name|lower }}"
-                    data-sort-status="{{ row.sort_status }}"
-                    data-sort-author="{{ row.author|lower }}"
-                    data-sort-version="{{ mp.version }}"
-                    data-sort-updated="{{ mp.updated_at|date:'U' }}"
-                    data-group-pack="{{ row.pack_names }}"
-                    data-group-label="{{ row.label_names }}"
-                    data-group-author="{{ row.author }}"
-                    data-group-status="{{ row.status }}">
-                  <td class="gg-smart-select">{% if can.manage_standards %}<input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ mp.pk }}" aria-label="Select {{ mp.name }}">{% endif %}</td>
-                  <td class="max-w-xs">
-                    <a href="{% url 'marketplace_standard_preview' mp.slug %}" class="link link-hover font-medium">{{ mp.name }}</a>
-                    {% if mp.description %}
-                      <p class="text-xs opacity-60 truncate">{{ mp.description }}</p>
-                    {% endif %}
-                  </td>
-                  <td>
-                    <div class="flex flex-wrap gap-1">
-                      {% for pack in row.packs %}
-                        <button type="button" class="badge badge-ghost badge-sm cursor-pointer" title="Filter by this pack"
-                                data-filter-toggle="pack" data-filter-value="{{ pack.name|lower }}">{% if pack.icon %}{{ pack.icon }} {% endif %}{{ pack.name }}</button>
-                      {% empty %}
-                        <span class="text-sm opacity-40">—</span>
-                      {% endfor %}
-                    </div>
-                  </td>
-                  <td>
-                    <div class="flex flex-wrap gap-1">
-                      {% for label in mp.suggested_labels %}
-                        <button type="button" class="badge badge-outline badge-sm cursor-pointer" title="Filter by this label"
-                                data-filter-toggle="label" data-filter-value="{{ label|lower }}">{{ label }}</button>
-                      {% endfor %}
-                    </div>
-                  </td>
-                  <td class="text-sm whitespace-nowrap">
-                    {% if row.author %}
-                      <button type="button" class="link link-hover" title="Filter by this author"
-                              data-filter-toggle="author" data-filter-value="{{ row.author|lower }}">{{ row.author }}</button>
-                    {% else %}<span class="opacity-40">—</span>{% endif %}
-                  </td>
-                  <td><span class="badge badge-ghost badge-sm">v{{ mp.version }}</span></td>
-                  <td class="text-right whitespace-nowrap">
-                    {% if row.status == "update" %}
-                      {% if can.manage_standards %}<form method="post" action="{% url 'update_marketplace_standard' mp.slug %}" class="inline">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-warning btn-xs" title="Installed v{{ row.installed.source_version }}">Update to v{{ mp.version }}</button>
-                      </form>{% endif %}
-                    {% elif row.status == "installed" %}
-                      <a href="{% url 'standard_detail' row.installed.pk %}" class="badge badge-success badge-sm link-hover">Installed</a>
-                    {% else %}
-                      {% if can.manage_standards %}<form method="post" action="{% url 'install_marketplace_standard' mp.slug %}" class="inline">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-primary btn-xs">Install</button>
-                      </form>{% endif %}
-                    {% endif %}
-                  </td>
-                </tr>
-                {% endwith %}
-              {% endfor %}
-              <tr class="hidden" data-filter-empty>
-                <td colspan="7"><p class="text-sm opacity-70">No standards match these filters.</p></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
+  </nav>
 {% else %}
   <div class="card bg-base-100 shadow-xl">
     <div class="card-body items-center text-center py-12">

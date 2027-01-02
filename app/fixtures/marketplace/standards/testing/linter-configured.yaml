@@ -1,0 +1,124 @@
+name: Linter Configured
+description: >
+  Checks that the project has a linter configuration file. Linters enforce
+  consistent code style, catch common bugs, and reduce code review friction.
+  Supports ESLint, Biome, Prettier (JS/TS), Ruff, Flake8 (Python), and more.
+fix: "Add Ruff for Python, or ESLint or Biome for JavaScript, and run it in CI."
+importance: major
+labels: [quality]
+controls: {"ISO 27001": ["A.8.28"], "NIST SSDF": ["PW.7"]}
+references: ["https://docs.astral.sh/ruff/", "https://eslint.org/docs/latest/use/getting-started"]
+criteria:
+  events:
+    - push
+    - manual
+code: |
+  import fnmatch
+
+
+  def _cite_absent(evidence, files, broad, narrow, claim):
+      """Cite that no file matches ``broad``, or, when some file does (one
+      the check does not count), each ``narrow`` pattern no file matches.
+      GitGrit re-checks each pattern against the file list with fnmatch."""
+      def unmatched(pattern):
+          return not any(fnmatch.fnmatchcase(f, pattern) for f in files)
+
+      for pattern in [broad] if unmatched(broad) else narrow:
+          if unmatched(pattern):
+              evidence.absent(pattern, claim=claim, supports="fail")
+
+
+  def _line_of(content, text):
+      """The number (from 1) of the first line holding ``text``, or None."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      return next((n for n, line in enumerate(lines, 1) if text in line), None)
+
+
+  def evaluate(project, evidence):
+      files = project.list_files()
+      basenames = {f.rsplit("/", 1)[-1] if "/" in f else f for f in files}
+
+      linter_configs = {
+          "ESLint": [".eslintrc", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc.yml", "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts"],
+          "Biome": ["biome.json", "biome.jsonc"],
+          "Prettier": [".prettierrc", ".prettierrc.js", ".prettierrc.json", ".prettierrc.yml", "prettier.config.js"],
+          "Ruff": ["ruff.toml", ".ruff.toml"],
+          "Flake8": [".flake8"],
+          "RuboCop": [".rubocop.yml"],
+          "Golangci-lint": [".golangci.yml", ".golangci.yaml"],
+      }
+
+      # Also check pyproject.toml for [tool.ruff] or [tool.flake8]
+      found = []
+      for linter, configs in linter_configs.items():
+          if any(c in basenames for c in configs):
+              found.append(linter)
+              path = next(f for f in files if f.rsplit("/", 1)[-1] in configs)
+              evidence.present(path, claim=f"{path} configures {linter}", supports="pass")
+
+      pyproject = None
+      if not found:
+          pyproject = project.get_file_content("pyproject.toml")
+          if pyproject:
+              for section, linter in (("[tool.ruff]", "Ruff"), ("[tool.flake8]", "Flake8")):
+                  if section in pyproject:
+                      found.append(f"{linter} (pyproject.toml)")
+                      line = _line_of(pyproject, section)
+                      claim = f"pyproject.toml configures {linter} in its {section} section"
+                      if line:
+                          evidence.quote("pyproject.toml", line, claim=claim, supports="pass")
+                      else:
+                          evidence.present("pyproject.toml", claim=claim, supports="pass")
+
+      if found:
+          return {
+              "passed": True,
+              "score": 100,
+              "message": f"Linter configured: {', '.join(found)}",
+              "details": {"linters": found},
+          }
+
+      for linter, configs in linter_configs.items():
+          for name in configs:
+              _cite_absent(evidence, files, f"*{name}", [name, f"*/{name}"], claim=f"No {name} ({linter}) is committed in any directory")
+      if "pyproject.toml" not in files:
+          evidence.absent("pyproject.toml", claim="No pyproject.toml that could configure Ruff or Flake8", supports="fail")
+      elif pyproject is None:
+          evidence.present("pyproject.toml", claim="pyproject.toml could not be read, so no Ruff or Flake8 section was found", supports="fail")
+      else:
+          evidence.present("pyproject.toml", claim="pyproject.toml has no [tool.ruff] or [tool.flake8] section", supports="fail")
+      return {
+          "passed": False,
+          "score": 0,
+          "message": "No linter configuration found",
+          "details": {"checked": list(linter_configs.keys())},
+      }
+test_cases:
+  - name: Has ESLint config
+    input:
+      list_files:
+        - eslint.config.js
+        - src/index.ts
+    expected:
+      passed: true
+      score: 100
+  - name: Has Ruff in pyproject.toml
+    input:
+      list_files:
+        - pyproject.toml
+        - src/main.py
+      get_file_content:
+        pyproject.toml: "[tool.ruff]\nline-length = 120"
+    expected:
+      passed: true
+      score: 100
+  - name: No linter
+    input:
+      list_files:
+        - src/main.py
+        - README.md
+      get_file_content:
+        pyproject.toml: null
+    expected:
+      passed: false
+      score: 0

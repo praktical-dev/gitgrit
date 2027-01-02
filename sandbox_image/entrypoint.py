@@ -15,6 +15,10 @@ run's EvidenceRecorder. So all of these are valid:
     evaluate(project, evidence)
     evaluate(project, llm, log, evidence)
 
+A standard returns ``passed``, ``score``, ``message`` and ``details``, or
+``{"applicable": False, "message": why}`` when the project holds nothing for it
+to check: that result counts neither for nor against the project.
+
 Evidence (recorded, or returned as the result's ``evidence`` list, and the
 models' citations) goes back as the result's ``evidence``, and what the run
 read as ``examined``; GitGrit verifies the evidence after the run.
@@ -33,6 +37,7 @@ import time
 import traceback
 
 from evidence import EvidenceRecorder
+from named_evidence import NamedEvidence
 from standard_log import StandardLogger
 from project_context import ProjectContext
 from providers.factory import create_project_provider
@@ -45,6 +50,8 @@ def _first_line(message):
 def _describe_result(result):
     if not isinstance(result, dict):
         return f"evaluate returned {type(result).__name__}, expected a dict"
+    if result.get("applicable") is False:
+        return f"evaluate found nothing to check: {_first_line(result.get('message', ''))!r}"
     return (
         f"evaluate returned passed={result.get('passed')} "
         f"score={result.get('score')} message={_first_line(result.get('message', ''))!r}"
@@ -57,6 +64,8 @@ def _status_word(result):
     details = result.get("details")
     if isinstance(details, dict) and details.get("error"):
         return "error"
+    if result.get("applicable") is False:
+        return "does not apply"
     return "passed" if result.get("passed") else "failed"
 
 
@@ -125,8 +134,10 @@ def _run(config, logger, recorder):
 
     if isinstance(result, dict):
         returned = result.pop("evidence", None)
+        named = NamedEvidence(recorder, project)
+        supports = "pass" if result.get("passed") or result.get("applicable") is False else "fail"
         for item in returned if isinstance(returned, list) else []:
-            if isinstance(item, dict):
+            if isinstance(item, dict) and not named.record(item, supports):
                 recorder.cite(item)
         logger.info(f"{_describe_result(result)} in {elapsed_ms} ms")
     else:

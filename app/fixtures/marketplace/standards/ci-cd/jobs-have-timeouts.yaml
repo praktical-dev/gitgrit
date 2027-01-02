@@ -1,0 +1,23 @@
+name: CI Jobs Have a Timeout
+description: >
+  Every GitHub Actions job sets timeout-minutes. The default is six hours, so
+  one hung test can hold a runner, block the queue and cost money all night.
+fix: "Add `timeout-minutes: 15` to each job, about twice its normal duration."
+importance: minor
+labels: [ci-cd, reliability, cost]
+technologies: [GitHub Actions]
+controls: {SOC 2: [A1.1]}
+references: [https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes]
+helpers: [common, workflows]
+code: |
+  def evaluate(project):
+      # A job that calls a reusable workflow can't set one; the called job does.
+      jobs = [(p, name, job) for p, _, d in workflows(project) for name, job in jobs_of(d) if not job.get("uses")]
+      if not jobs:
+          return not_applicable("no GitHub Actions jobs")
+      problems = [f"{p}: job {name} can run for 6 hours" for p, name, job in jobs
+                  if "timeout-minutes" not in job and not (steps_of(job) and all("timeout-minutes" in s for s in steps_of(job)))]
+      return verdict(problems, len(jobs), "Every job has a timeout", "Jobs without a timeout")
+test_cases:
+  - {name: Set, files: {.github/workflows/ci.yml: "jobs:\n  a: {timeout-minutes: 10, steps: []}\n"}, passes: true}
+  - {name: Missing on one of two, files: {.github/workflows/ci.yml: "jobs:\n  a: {timeout-minutes: 10, steps: []}\n  b: {steps: []}\n"}, passes: false, score: 50}

@@ -34,4 +34,10 @@ quiet. Errored opens the Notification Center, where each one is reported. Expect
     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-success" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.86-9.86a.75.75 0 0 0-1.22-.88l-3.24 4.48-1.6-1.6a.75.75 0 1 0-1.06 1.06l2.22 2.22a.75.75 0 0 0 1.14-.09l3.76-5.19Z" clip-rule="evenodd"/></svg>
     <span><b>{{ counts.passed }}</b> <span class="opacity-70">passed</span></span>
   </span>
+  {% if counts.not_applying %}
+    <span class="inline-flex items-center gap-1.5 opacity-60" title="Standards with nothing to check here: they count neither for nor against the score" data-legend="not_applying">
+      <span class="h-2 w-2 rounded-full bg-base-content/30" aria-hidden="true"></span>
+      <span><b>{{ counts.not_applying }}</b> not applying</span>
+    </span>
+  {% endif %}
 </div>

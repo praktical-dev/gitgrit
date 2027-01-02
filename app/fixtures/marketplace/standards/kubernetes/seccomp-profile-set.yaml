@@ -1,0 +1,23 @@
+name: Seccomp Profile Set
+description: >
+  Pods use the runtime's default seccomp profile, which blocks dozens of
+  kernel calls that applications don't need and kernel exploits do.
+fix: "Add `securityContext: {seccompProfile: {type: RuntimeDefault}}` to the pod."
+importance: minor
+labels: [kubernetes, security]
+technologies: [Kubernetes]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.8.9], Kubernetes PSS: [Restricted]}
+references: [https://kubernetes.io/docs/tutorials/security/seccomp/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          profile = security(container, pod, "seccompProfile")
+          if templated(profile) or (isinstance(profile, dict) and profile.get("type") in ("RuntimeDefault", "Localhost")):
+              return None
+          return "has no seccomp profile"
+
+      return check_containers(project, problem, "Every container has a seccomp profile", "Containers can make any kernel call")
+test_cases:
+  - {name: Set, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  securityContext: {seccompProfile: {type: RuntimeDefault}}\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
+  - {name: Not set, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: false}

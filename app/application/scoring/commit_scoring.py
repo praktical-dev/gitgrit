@@ -23,7 +23,6 @@ from app.application.scoring.check_run_record import CheckRunRecord
 from app.domain import scoring
 from app.domain.importance import Importance
 from app.domain.models import CommitCheck, CommitScore, Standard, StandardExecution
-from app.domain.standard_criteria import applies
 
 logger = logging.getLogger(__name__)
 
@@ -135,15 +134,14 @@ def expected_standards(project, branch: str) -> list[str]:
     """The standards a commit on ``branch`` is expected to finish
     (``scoring.ExpectedStandards.from_attached``), from the project's
     attached standards."""
+    subject = project.filter_subject(ref=branch)
     return list(
         scoring.ExpectedStandards.from_attached(
             scoring.AttachedStandard(
                 standard_id=str(s.pk),
                 enabled=s.enabled,
                 draft=s.draft,
-                matches_criteria=applies(
-                    s.criteria, project_languages=project.languages, ref=branch, skip_event_check=True
-                ),
+                matches_criteria=s.filters.let_through(subject),
             )
             for s in project.standards.all()
         ).standard_ids

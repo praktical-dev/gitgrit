@@ -1,0 +1,19 @@
+name: Log Groups Have a Retention Time
+description: >
+  Each CloudWatch log group says how long it keeps its logs. The default is
+  for ever: the bill only grows, and personal data stays longer than your
+  privacy policy says.
+fix: "Set `retention_in_days`: 30 to 90 for application logs, 365 or more for audit logs."
+importance: minor
+labels: [terraform, aws, observability, cost, compliance]
+technologies: [Terraform]
+controls: {SOC 2: [CC7.2, C1.2], ISO 27001: [A.8.15, A.8.10], GDPR: [Art. 5]}
+references: [https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      return check_resources(project, ("aws_cloudwatch_log_group",), lambda b, _: "keeps logs for ever" if b.get("retention_in_days") in (None, "0") else None,
+                             "Every log group has a retention time", "Logs kept for ever", "log groups")
+test_cases:
+  - {name: Set, files: {logs.tf: "resource \"aws_cloudwatch_log_group\" \"a\" {\n  retention_in_days = 90\n}\n"}, passes: true}
+  - {name: Not set, files: {logs.tf: "resource \"aws_cloudwatch_log_group\" \"a\" {\n  name = \"a\"\n}\n"}, passes: false}

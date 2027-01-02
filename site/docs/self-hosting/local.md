@@ -46,7 +46,7 @@ docker compose up -d     # Postgres (and Mailpit, a local inbox at http://localh
 uv sync                  # Python dependencies
 uv run poe sandbox       # build the sandbox image standards run in
 uv run poe migrate       # create the database tables
-uv run poe seed          # load the marketplace standards and packs
+uv run poe seed          # load the marketplace standards
 ```
 
 The sandbox build takes a few minutes the first time.

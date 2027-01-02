@@ -1,0 +1,25 @@
+name: Releases Are Signed or Attested
+description: >
+  Released images and packages carry a signature or provenance, which proves
+  that your pipeline built them from your source. Without it, a swapped
+  artifact looks the same as a real one.
+fix: Use actions/attest-build-provenance, Sigstore cosign, npm `--provenance`, or PyPI trusted publishing with attestations.
+importance: major
+labels: [supply-chain, security, deployment, ci-cd]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.5.21], NIST SSDF: [PS.2], SLSA: [Build L2], OWASP CI/CD: [CICD-SEC-9], OpenSSF Scorecard: [Signed-Releases], CWE: [CWE-345]}
+references: [https://slsa.dev/spec/v1.1/levels, https://docs.sigstore.dev/]
+helpers: [common, ci]
+code: |
+  PUBLISHES = (r"build-push-action", r"docker push", r"npm publish", r"pypi-publish", r"twine upload", r"uv publish", r"poetry publish", r"goreleaser", r"cargo publish", r"gh release", r"action-gh-release", r"gem push", r"helm push", r"mvn.*deploy", r"kaniko", r"buildah push", r"semantic-release", r"pnpm publish")
+
+  def evaluate(project):
+      texts = ci_files(project)
+      if not mentions(texts, *PUBLISHES):
+          return not_applicable("the pipeline publishes nothing")
+      extra = read_all(project.get_repository_file_content, find(project.list_repository_files(), ".goreleaser.y*ml", "package.json", ".npmrc"), limit=10)
+      found = mentions({**texts, **extra}, r"attest-build-provenance", r"actions/attest", r"\bcosign\b", r"provenance[\"']?\s*[:=]\s*[\"']?(true|mode)", r"--provenance", r"slsa-github-generator", r"gh-action-pypi-publish", r"attestations:\s*true", r"gpg.*--(detach-)?sign", r"notation sign", r"sigstore", r"^signs:|docker_signs:")
+      return require(found, "Releases are signed or attested", "Releases carry no signature or provenance")
+test_cases:
+  - {name: Attested, files: {.github/workflows/release.yml: "steps:\n  - uses: docker/build-push-action@v6\n  - uses: actions/attest-build-provenance@v3\n"}, passes: true}
+  - {name: Pushed without, files: {.github/workflows/release.yml: "steps:\n  - run: docker push example/app\n"}, passes: false}
+  - {name: Publishes nothing, files: {.github/workflows/ci.yml: "steps:\n  - run: make\n"}, applies: false}

@@ -1,0 +1,28 @@
+name: Pipelines Have an Explicit Owner
+description: >
+  CODEOWNERS names who owns the CI configuration. Whoever can change a
+  pipeline can read its secrets and ship to production, so those changes need
+  a reviewer who knows that.
+fix: "Add `/.github/ @your-org/platform` (or the path of your pipeline) to CODEOWNERS, and require owner review on the main branch."
+importance: major
+labels: [compliance, ownership, ci-cd, security]
+controls: {SOC 2: [CC6.1, CC8.1], ISO 27001: [A.8.2, A.8.32], OWASP CI/CD: [CICD-SEC-1]}
+references: [https://docs.github.com/en/actions/reference/security/secure-use, https://owasp.org/www-project-top-10-ci-cd-security-risks/]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      files = project.list_repository_files()
+      pipelines = find(files, *CI_FILES)
+      if not pipelines:
+          return not_applicable("no CI pipeline")
+      paths = [p for p in files if p in ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".gitlab/CODEOWNERS")]
+      if not paths:
+          return lacking("No CODEOWNERS file, so pipelines have no owner")
+      rules = [l.split("#")[0].split() for l in (project.get_repository_file_content(paths[0]) or "").splitlines()]
+      top = pipelines[0].split("/")[0]
+      found = [" ".join(r) for r in rules if len(r) > 1 and r[0].lstrip("/*").startswith(top)]
+      return require(found, "Pipelines have an explicit owner", f"{paths[0]} has no rule for {top}")
+test_cases:
+  - {name: Owned, files: {.github/workflows/ci.yml: "on: push", CODEOWNERS: "* @acme/dev\n/.github/ @acme/platform\n"}, passes: true}
+  - {name: Only the catch-all, files: {.github/workflows/ci.yml: "on: push", CODEOWNERS: "* @acme/dev\n"}, passes: false}
+  - {name: No pipeline, files: {README.md: ""}, applies: false}

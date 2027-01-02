@@ -1,0 +1,41 @@
+name: Python Requirements Pinned
+description: >
+  Requirements files name exact versions, or a lockfile does it for them. With
+  `django>=4`, the image you build tonight isn't the one you tested this
+  morning.
+fix: "Use `uv lock`, Poetry, or `uv pip compile requirements.in -o requirements.txt --generate-hashes`."
+importance: required
+labels: [python, supply-chain]
+languages: [Python]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.9], NIST SSDF: [PW.4], OpenSSF Scorecard: [Pinned-Dependencies]}
+references: [https://pip.pypa.io/en/stable/topics/repeatable-installs/, https://docs.astral.sh/uv/concepts/projects/sync/]
+helpers: [common]
+code: |
+  import re
+
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      locks = find(files, "uv.lock", "poetry.lock", "pipfile.lock", "pdm.lock", "pylock*.toml", "pixi.lock", "conda-lock.yml")
+      if locks:
+          return require(locks, "A lockfile pins every version", "")
+      mine = own_files(project.list_files())
+      paths = [p for p in find(mine, "requirements*.txt", "*/requirements/*.txt") if not re.search(r"(^|/)(docs?|examples?|tests?)/", p)]
+      if not paths:
+          if find(mine, "pyproject.toml", "setup.py", "pipfile"):
+              return lacking("Dependencies, but no lockfile or requirements file")
+          return not_applicable("no Python dependencies")
+      problems, checked = [], 0
+      for path, text in read_all(project.get_file_content, paths, limit=20).items():
+          for number, line in enumerate(text.splitlines(), 1):
+              line = line.split(" #")[0].strip()
+              if not line or line.startswith(("#", "-", "--")) or not re.match(r"[A-Za-z0-9]", line):
+                  continue
+              checked += 1
+              if "==" not in line and " @ " not in line:
+                  problems.append(f"{path}:{number}: {line[:80]}")
+      return verdict(problems, max(checked, 1), "Every requirement has an exact version", "Requirements without an exact version")
+test_cases:
+  - {name: Lockfile, files: {pyproject.toml: "", uv.lock: ""}, passes: true}
+  - {name: Exact, files: {requirements.txt: "django==5.2.1\n"}, passes: true}
+  - {name: Open, files: {requirements.txt: "django>=5\nrequests\n"}, passes: false, score: 0}
+  - {name: pyproject with no lock, files: {pyproject.toml: "[project]\nname='a'\n"}, passes: false}

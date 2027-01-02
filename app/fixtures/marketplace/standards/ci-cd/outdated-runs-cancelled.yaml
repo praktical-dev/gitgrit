@@ -1,0 +1,25 @@
+name: Outdated CI Runs Are Cancelled
+description: >
+  A new push to a pull request cancels the run for the previous one. It frees
+  runners for work that matters and shortens the wait for everybody.
+fix: "Add `concurrency: {group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true}`. Don't cancel deployments."
+importance: minor
+labels: [ci-cd, cost]
+technologies: [GitHub Actions]
+references: [https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency]
+helpers: [common, ci, workflows]
+code: |
+  def evaluate(project):
+      gitlab = {p: t for p, t in ci_files(project).items() if "gitlab" in p}
+      on_requests = [(p, t, d) for p, t, d in workflows(project) if "pull_request" in triggers_of(d)]
+      if gitlab and not on_requests:
+          return require(mentions(gitlab, r"interruptible:\s*true", r"auto_cancel"), "Outdated pipelines are cancelled", "No GitLab job is interruptible")
+      if not on_requests:
+          return not_applicable("no workflow runs on pull requests")
+      problems = [f"{p}: no concurrency group" for p, _, d in on_requests
+                  if "concurrency" not in d and not any("concurrency" in job for _, job in jobs_of(d))]
+      return verdict(problems, len(on_requests), "A new push cancels the outdated run", "Outdated runs keep going")
+test_cases:
+  - {name: Cancelled, files: {.github/workflows/ci.yml: "on: pull_request\nconcurrency: {group: x, cancel-in-progress: true}\njobs:\n  a: {steps: []}\n"}, passes: true}
+  - {name: Not cancelled, files: {.github/workflows/ci.yml: "on: [push, pull_request]\njobs:\n  a: {steps: []}\n"}, passes: false}
+  - {name: GitLab, files: {.gitlab-ci.yml: "test:\n  interruptible: true\n  script: make\n"}, passes: true}

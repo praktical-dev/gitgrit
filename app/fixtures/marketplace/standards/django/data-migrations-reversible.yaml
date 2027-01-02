@@ -1,0 +1,42 @@
+name: Django Data Migrations Can Be Undone
+description: >
+  Each RunPython and RunSQL migration says how to go back. Without that,
+  `migrate app 0041` stops with an error, in the middle of a rollback, at the
+  worst moment.
+fix: "Give RunPython a second function, or `migrations.RunPython.noop` when there is nothing to undo. RunSQL takes `reverse_sql`."
+importance: minor
+labels: [django, python, database, reliability]
+technologies: [Django]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32]}
+references: [https://docs.djangoproject.com/en/stable/ref/migration-operations/#runpython]
+helpers: [common]
+code: |
+  import ast
+
+  def evaluate(project):
+      paths = [p for p in find(own_files(project.list_files()), "*/migrations/0*.py")]
+      if not paths:
+          return not_applicable("no Django migrations")
+      problems, checked = [], 0
+      # Older migrations have run everywhere; rollbacks go back a few steps.
+      newest = sorted(paths, key=lambda p: p.rsplit("/", 1)[-1], reverse=True)
+      for path, text in read_all(project.get_file_content, newest, limit=100).items():
+          if "RunPython" not in text and "RunSQL" not in text:
+              continue
+          try:
+              tree = ast.parse(text)
+          except (SyntaxError, ValueError):
+              continue
+          for node in ast.walk(tree):
+              name = node.func.attr if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) else ""
+              if name in ("RunPython", "RunSQL"):
+                  checked += 1
+                  if len(node.args) < 2 and not any(k.arg in ("reverse_code", "reverse_sql", None) for k in node.keywords):
+                      problems.append(f"{path}:{node.lineno}: {name} can't be undone")
+      if not checked:
+          return not_applicable("no data migrations")
+      return verdict(problems, checked, "Every data migration can be undone", "Data migrations that block a rollback")
+test_cases:
+  - {name: Both ways, files: {shop/migrations/0002_fill.py: "operations = [migrations.RunPython(fill, migrations.RunPython.noop)]\n"}, passes: true}
+  - {name: One way, files: {shop/migrations/0002_fill.py: "operations = [migrations.RunPython(fill)]\n"}, passes: false}
+  - {name: None, files: {shop/migrations/0001_initial.py: "operations = []\n"}, applies: false}

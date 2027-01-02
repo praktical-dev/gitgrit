@@ -45,7 +45,7 @@ When a check fails, your team needs to trust it. If the same code can pass one r
 Yes. A GitGrit standard can use an LLM for rules that need judgment, using your own model provider. You choose where that makes sense.
 
 ### Do I have to write code to use GitGrit?
-No. Start with ready-made packs of standards in one click. Write your own when you need something specific.
+No. Start with ready-made standards, installed in one click. Write your own when you need something specific.
 
 ### Can I run GitGrit on my own infrastructure?
 Yes. GitGrit is open source under the MIT license and can be self-hosted, including in air-gapped networks.

@@ -13,10 +13,10 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase
 from model_bakery import baker
 
-from app.application.standard_engine import bare_ref, literal_ref
 from app.application.standard_runs import enqueue_for_event, enqueue_manual_run
 from app.domain.events import DomainEvent
 from app.domain.models import StandardExecution
+from app.domain.standards import BranchFilter, StandardFilters
 from tests.support import queued_standards_run_inline
 
 
@@ -35,13 +35,13 @@ class TestRefHelpers(SimpleTestCase):
         ]
         for pattern, expected in cases:
             with self.subTest(pattern=pattern):
-                assert literal_ref(pattern) == expected
+                assert StandardFilters.of(ref=pattern).branch.one_branch == expected
 
     def test_bare_ref_strips_webhook_prefix(self):
-        assert bare_ref("refs/heads/feature/x") == "feature/x"
-        assert bare_ref("refs/tags/v1.0") == "v1.0"
-        assert bare_ref("develop") == "develop"
-        assert bare_ref(None) == ""
+        assert BranchFilter.name_of("refs/heads/feature/x") == "feature/x"
+        assert BranchFilter.name_of("refs/tags/v1.0") == "v1.0"
+        assert BranchFilter.name_of("develop") == "develop"
+        assert BranchFilter.name_of(None) == ""
 
 
 def _passed():

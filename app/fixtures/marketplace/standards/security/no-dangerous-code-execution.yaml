@@ -1,0 +1,29 @@
+name: No Code Built From Strings
+description: >
+  The application doesn't run text as code (eval, new Function, exec) or pass
+  command lines through a shell. If any part of that text comes from outside,
+  an attacker runs their own code on your server.
+fix: Use a parser, a lookup table or an argument list (`subprocess.run([...])`, `execFile`).
+importance: major
+labels: [security, quality]
+controls: {SOC 2: [CC6.8], ISO 27001: [A.8.28], NIST SSDF: [PW.5], OWASP Top 10: ["A03:2021"], CWE: [CWE-78, CWE-95]}
+references: [https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html, https://cwe.mitre.org/data/definitions/95.html]
+helpers: [common, source]
+code: |
+  def evaluate(project):
+      return scan(project, {
+          r"(?<![\w.$])eval\(\s*(?![\"'`)])": "eval() of a value",
+          r"(?<![\w.$])exec\(\s*(?!file|[\"'`)]).*(?<!\{)$(?<!=> \{)": "exec() of a value",
+          r"\bnew Function\(": "new Function() from text",
+          r"\bshell\s*=\s*True\b": "command goes through a shell (shell=True)",
+          r"\bos\.(system|popen)\(": "command goes through a shell",
+          r"child_process\.exec(Sync)?\(\s*[`\w]|\bexecSync\(\s*`[^`]*\$\{": "command goes through a shell",
+          r"\b(pickle|cPickle|dill)\.loads?\(|yaml\.load\((?!.*(Safe|CSafe)Loader)|yaml\.unsafe_load": "loading this data can run code",
+          r"\bunserialize\(\s*\$|\bMarshal\.load\(": "loading this data can run code",
+      }, "No text is run as code", "Text is run as code or through a shell", extensions=(".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".php", ".rb"))
+test_cases:
+  - {name: Argument list, files: {run.py: "subprocess.run(['ls', path], check=True)\n"}, passes: true}
+  - {name: Regex exec is fine, files: {a.js: "const m = pattern.exec(text)\n"}, passes: true}
+  - {name: Shell, files: {run.py: "subprocess.run(f'ls {path}', shell=True)\n"}, passes: false}
+  - {name: Eval, files: {a.js: "const v = eval(input)\n"}, passes: false}
+  - {name: Pickle, files: {a.py: "obj = pickle.loads(body)\n"}, passes: false}

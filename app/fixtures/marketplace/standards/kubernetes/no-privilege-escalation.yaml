@@ -1,0 +1,24 @@
+name: No Privilege Escalation
+description: >
+  Containers set allowPrivilegeEscalation to false. It stops a program from
+  getting more rights than it started with, which is how a small hole becomes
+  a large one.
+fix: "Add `securityContext: {allowPrivilegeEscalation: false}` to each container."
+importance: major
+labels: [kubernetes, security, access-control]
+technologies: [Kubernetes]
+controls: {SOC 2: [CC6.3], ISO 27001: [A.8.2], Kubernetes PSS: [Restricted], CWE: [CWE-269]}
+references: [https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          context = container.get("securityContext") or {}
+          if templated(context) or context.get("allowPrivilegeEscalation") is False or templated(context.get("allowPrivilegeEscalation")):
+              return None
+          return "may gain more rights (allowPrivilegeEscalation is not false)"
+
+      return check_containers(project, problem, "No container can gain more rights", "Containers can gain more rights")
+test_cases:
+  - {name: Off, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', securityContext: {allowPrivilegeEscalation: false}}]\n"}, passes: true}
+  - {name: Not set, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: false}

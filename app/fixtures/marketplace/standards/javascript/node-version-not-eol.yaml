@@ -1,0 +1,203 @@
+name: Node.js Version Not EOL
+description: >
+  Checks that the project specifies a supported Node.js version that has not
+  reached End of Life. Detects versions from .nvmrc, .node-version,
+  package.json engines field, and .tool-versions. Running on an EOL Node.js
+  version means no security patches and potential compatibility issues.
+fix: "Move to an active LTS release, and change it in .nvmrc, `engines`, CI and the Dockerfile together."
+importance: required
+labels: [javascript, typescript, security, vulnerabilities]
+controls: {"SOC 2": ["CC7.1"], "ISO 27001": ["A.8.8"], "OWASP Top 10": ["A06:2021"], "CWE": ["CWE-1104"]}
+references: ["https://nodejs.org/en/about/previous-releases"]
+criteria:
+  events:
+    - push
+    - manual
+  languages:
+    - JavaScript
+    - TypeScript
+code: |
+  import re
+  from datetime import date
+
+  # Source: https://github.com/nodejs/release#release-schedule
+  # Update this map when new major versions are released
+  NODE_EOL_DATES = {
+      12: date(2022, 4, 30),
+      14: date(2023, 4, 30),
+      16: date(2023, 9, 11),
+      17: date(2022, 6, 1),
+      18: date(2025, 4, 30),
+      19: date(2023, 6, 1),
+      20: date(2026, 4, 30),
+      21: date(2024, 6, 1),
+      22: date(2027, 4, 30),
+      23: date(2025, 6, 1),
+      24: date(2028, 4, 30),
+  }
+
+  def _extract_major(version_str):
+      """Extract major version number from a version string."""
+      match = re.search(r"(\d+)", version_str.strip().lstrip("v"))
+      return int(match.group(1)) if match else None
+
+  def _text_lines(content):
+      """The first and last lines (from 1) of ``content`` that hold text."""
+      numbered = [n for n, line in enumerate(content.replace("\r\n", "\n").split("\n"), 1) if line.strip()]
+      return numbered[0], min(numbered[-1], numbered[0] + 199)
+
+  def _line_of(content, text, after):
+      """The number (from 1) of the first line holding ``text``, searching
+      from the first line holding ``after``; None when there is none."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      start = next((i for i, line in enumerate(lines) if after in line), None)
+      if start is None:
+          return None
+      return next((i + 1 for i in range(start, len(lines)) if text in lines[i]), None)
+
+  def evaluate(project, evidence):
+      files = project.list_files()
+      version_str = None
+      source = None
+      location = None  # (path, start line, end line) the version was read from
+
+      # Check .nvmrc
+      if ".nvmrc" in files:
+          content = project.get_file_content(".nvmrc")
+          if content and content.strip():
+              version_str = content.strip()
+              source = ".nvmrc"
+              location = (".nvmrc", *_text_lines(content))
+
+      # Check .node-version
+      if not version_str and ".node-version" in files:
+          content = project.get_file_content(".node-version")
+          if content and content.strip():
+              version_str = content.strip()
+              source = ".node-version"
+              location = (".node-version", *_text_lines(content))
+
+      # Check .tool-versions
+      if not version_str and ".tool-versions" in files:
+          content = project.get_file_content(".tool-versions")
+          if content:
+              for i, line in enumerate(content.splitlines(), 1):
+                  if line.strip().startswith("nodejs"):
+                      version_str = line.split()[-1] if len(line.split()) > 1 else None
+                      source = ".tool-versions"
+                      location = (".tool-versions", i, i)
+                      break
+
+      # Check package.json engines
+      if not version_str and "package.json" in files:
+          content = project.get_file_content("package.json")
+          if content:
+              try:
+                  import json
+                  pkg = json.loads(content)
+                  engines = pkg.get("engines", {}).get("node", "")
+                  if engines:
+                      version_str = engines
+                      source = "package.json (engines.node)"
+                      line = _line_of(content, json.dumps(engines), after='"engines"') if isinstance(engines, str) else None
+                      location = ("package.json", line, line) if line else ("package.json", None, None)
+              except Exception:
+                  pass
+
+      if not version_str:
+          for path in (".nvmrc", ".node-version", ".tool-versions"):
+              if path in files:
+                  evidence.present(path, claim=f"{path} gives no Node.js version", supports="fail")
+              else:
+                  evidence.absent(path, claim=f"No {path} is committed", supports="fail")
+          if "package.json" in files:
+              evidence.present("package.json", claim="package.json sets no Node.js version in engines.node", supports="fail")
+          else:
+              evidence.absent("package.json", claim="No package.json is committed", supports="fail")
+          return {
+              "passed": False,
+              "score": 30,
+              "message": "No Node.js version specified — cannot verify EOL status",
+              "details": {"checked": [".nvmrc", ".node-version", ".tool-versions", "package.json engines"]},
+          }
+
+      def cite(claim, supports):
+          path, start, end = location
+          if start:
+              evidence.quote(path, start, end, claim=claim, supports=supports)
+          else:
+              evidence.present(path, claim=claim, supports=supports)
+
+      major = _extract_major(version_str)
+      if major is None:
+          cite(f"{location[0]} sets the Node.js version to {version_str}, which has no major version to check", "pass")
+          return {
+              "passed": True,
+              "score": 70,
+              "message": f"Could not parse Node.js version from {source}: {version_str}",
+              "details": {"source": source, "raw": version_str},
+          }
+
+      eol_date = NODE_EOL_DATES.get(major)
+      today = date.today()
+
+      if eol_date and today > eol_date:
+          cite(f"{location[0]} pins Node.js {major}, which reached end of life on {eol_date.isoformat()}", "fail")
+          return {
+              "passed": False,
+              "score": 0,
+              "message": f"Node.js {major} reached EOL on {eol_date.isoformat()} — upgrade to a supported version",
+              "details": {"major": major, "eol_date": eol_date.isoformat(), "source": source},
+          }
+
+      if eol_date:
+          days_left = (eol_date - today).days
+          if days_left < 90:
+              cite(f"{location[0]} pins Node.js {major}, which reaches end of life on {eol_date.isoformat()}, in {days_left} days", "pass")
+              return {
+                  "passed": True,
+                  "score": 60,
+                  "message": f"Node.js {major} reaches EOL in {days_left} days ({eol_date.isoformat()}) — plan an upgrade",
+                  "details": {"major": major, "eol_date": eol_date.isoformat(), "days_left": days_left, "source": source},
+              }
+
+      if eol_date:
+          cite(f"{location[0]} pins Node.js {major}, supported until {eol_date.isoformat()}", "pass")
+      else:
+          cite(f"{location[0]} pins Node.js {major}, which is not in this check's end-of-life table", "pass")
+      return {
+          "passed": True,
+          "score": 100,
+          "message": f"Node.js {major} is supported (from {source})",
+          "details": {"major": major, "source": source, "eol_date": eol_date.isoformat() if eol_date else "unknown"},
+      }
+test_cases:
+  - name: Current LTS version
+    input:
+      list_files:
+        - .nvmrc
+        - package.json
+      get_file_content:
+        .nvmrc: "22"
+    expected:
+      passed: true
+      score: 100
+  - name: EOL version
+    input:
+      list_files:
+        - .nvmrc
+        - package.json
+      get_file_content:
+        .nvmrc: "16"
+    expected:
+      passed: false
+      score: 0
+  - name: No version specified
+    input:
+      list_files:
+        - package.json
+      get_file_content:
+        package.json: '{"name": "app"}'
+    expected:
+      passed: false
+      score: 30

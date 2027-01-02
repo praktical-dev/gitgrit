@@ -63,15 +63,16 @@ _STANDARDS = StepGuide(
     spots=(
         TourSpot(
             "marketplace_browse",
-            "[data-tour=pack-repo-hygiene], [data-tour^=pack-]",
-            "Start with a ready-made pack",
-            "Standards say how your team builds software. This pack fits any repository. Open it.",
+            "[data-tour=label-documentation], [data-tour^=label-]",
+            "Start with one topic",
+            "Standards say how your team builds software. These fit any repository. Open them.",
         ),
         TourSpot(
-            "marketplace_pack_detail",
-            "[data-tour=install-pack]",
-            "Install the pack",
-            "This copies its standards into your workspace, where you can change them. "
+            "marketplace_explore",
+            "[data-tour=install-standards]",
+            "Install a few",
+            "Tick the ones you want, then press <b>Install</b> above the list. "
+            "This copies them into your workspace, where you can change them. "
             "Nothing runs until you attach them to a project.",
         ),
         TourSpot(

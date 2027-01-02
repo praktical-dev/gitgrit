@@ -144,7 +144,8 @@ def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, use
         committed_at = parse_datetime(head["date"]) if head.get("date") else None
         if sha:
             target = f"{sha[:7]}, the latest commit on {branch}"
-    standards = StandardEngine().standards_for_branch(project, branch)
+    engine = StandardEngine()
+    standards = engine.standards_for_branch(project, branch)
     summary = enqueue_run(
         project,
         standards,
@@ -153,6 +154,7 @@ def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, use
         ref=branch,
         commit_sha=sha,
         committed_at=committed_at,
+        left_out=_left_out(engine, project, branch),
     )
     if summary is None:
         notice = f"No standards apply to {branch}."
@@ -163,6 +165,12 @@ def run_on_branch(project, branch: str, *, sha: str = "", committed_at=None, use
     else:
         notice = "Those standards are already running."
     return BranchRun(branch=branch, commit_sha=sha, summary=summary, notice=notice)
+
+
+def _left_out(engine: StandardEngine, project, branch: str) -> list:
+    """The standards a check of ``branch`` leaves to its job to decide
+    (``StandardEngine.left_out_by_project``)."""
+    return engine.left_out_by_project(project, project.standards.all(), ref=branch)
 
 
 # What a check requested through ``check_commit`` (CI's ``gitgrit check``)
@@ -258,7 +266,8 @@ def _check_commit(project, branch, sha, committed_at, target, user) -> BranchRun
                 notice=f"{sha[:7]} {'is already being checked' if going else 'was already checked'} on {branch}: following that check.",
                 reused=existing.check,
             )
-    applying = StandardEngine().standards_for_branch(project, branch)
+    engine = StandardEngine()
+    applying = engine.standards_for_branch(project, branch)
     plan = change_plan(project, applying, branch)
     standards = [s for s in applying if str(s.pk) in plan.run]
     summary = enqueue_run(
@@ -271,6 +280,7 @@ def _check_commit(project, branch, sha, committed_at, target, user) -> BranchRun
         committed_at=committed_at,
         skip_running=False,
         plan=plan,
+        left_out=_left_out(engine, project, branch),
     )
     if summary is None:
         notice = f"No standards apply to {branch}."

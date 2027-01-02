@@ -1,0 +1,26 @@
+name: Submodules Use Secure URLs
+description: >
+  Git submodules are fetched over HTTPS or SSH. The git:// and http://
+  protocols have no authentication, so anyone on the network path can replace
+  the code you build.
+fix: Change the url in .gitmodules to https:// or git@, then run `git submodule sync`.
+importance: required
+labels: [git, security, supply-chain]
+controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], CWE: [CWE-319]}
+references: [https://git-scm.com/docs/gitmodules]
+helpers: [common]
+code: |
+  import re
+
+  def evaluate(project):
+      looked_for(".gitmodules")
+      text = project.get_repository_file_content(".gitmodules")
+      if not text:
+          return not_applicable("no Git submodules")
+      urls = re.findall(r"^\s*url\s*=\s*(\S+)", text, re.M)
+      return verdict([u for u in urls if u.startswith(("git://", "http://"))], len(urls),
+                     "Every submodule uses a secure URL", "Submodules are fetched without encryption")
+test_cases:
+  - {name: HTTPS, files: {.gitmodules: "[submodule \"lib\"]\n  path = lib\n  url = https://example.com/lib.git\n"}, passes: true}
+  - {name: Plain git protocol, files: {.gitmodules: "[submodule \"lib\"]\n  url = git://example.com/lib.git\n"}, passes: false}
+  - {name: No submodules, files: {README.md: ""}, applies: false}

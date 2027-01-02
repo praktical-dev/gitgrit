@@ -1,0 +1,29 @@
+name: API Servers Use HTTPS
+description: >
+  Each server in the OpenAPI file has an https:// address. Generated clients
+  use these addresses as they are, and would send tokens in the clear.
+fix: "Change the address to https://. Localhost may stay http."
+importance: required
+labels: [api, security]
+technologies: [OpenAPI]
+controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], OWASP API: ["API8:2023"], CWE: [CWE-319]}
+references: [https://spec.openapis.org/oas/latest.html#server-object]
+helpers: [common, openapi]
+code: |
+  import re
+
+  def evaluate(project):
+      addresses = []
+      for path, doc in openapi_documents(project):
+          servers = doc.get("servers") if isinstance(doc.get("servers"), list) else []
+          addresses += [(path, str(s.get("url", ""))) for s in servers if isinstance(s, dict)]
+          if doc.get("host"):
+              addresses += [(path, f"{scheme}://{doc['host']}") for scheme in doc.get("schemes") or []]
+      if not addresses:
+          return not_applicable("no OpenAPI file names a server")
+      problems = [f"{p}: {url}" for p, url in addresses if url.startswith("http://") and not re.match(r"http://(localhost|127\.|0\.0\.0\.0|\[::1\]|[\w-]+(:\d+)?(/|$)|.*\.(local|test|internal))", url)]
+      return verdict(problems, len(addresses), "Every server uses HTTPS", "API servers without encryption")
+test_cases:
+  - {name: HTTPS, files: {openapi.yaml: "openapi: 3.1.0\nservers: [{url: 'https://api.example.com'}, {url: 'http://localhost:8000'}]\n"}, passes: true}
+  - {name: HTTP, files: {openapi.yaml: "openapi: 3.1.0\nservers: [{url: 'http://api.example.com'}]\n"}, passes: false}
+  - {name: No file, files: {README.md: ""}, applies: false}

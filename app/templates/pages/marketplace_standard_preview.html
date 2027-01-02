@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load label_tags static %}
 
 {% block title %}{{ mp_standard.name }} — Marketplace — GitGrit{% endblock %}
 
@@ -33,6 +33,8 @@
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
   <div class="lg:col-span-2 space-y-6">
+    {% include "partials/standard_guidance.html" with standard=mp_standard %}
+
     <div class="card bg-base-100 shadow-xl">
       <div class="card-body">
         <h2 class="card-title">Code</h2>
@@ -61,10 +63,18 @@
       <div class="card-body">
         <h2 class="card-title text-base">Details</h2>
         <div class="space-y-3 text-sm">
-          {% if mp_standard.description %}
+          <div>
+            <span class="opacity-70">Recommended importance</span>
+            <p class="flex items-center gap-1">{% include "partials/importance_icon.html" with value=mp_standard.recommended_importance %}{{ mp_standard.get_recommended_importance_display }}</p>
+          </div>
+          {% if mp_standard.controls %}
             <div>
-              <span class="opacity-70">Description</span>
-              <p>{{ mp_standard.description }}</p>
+              <span class="opacity-70">Gives evidence for</span>
+              <ul>
+                {% for framework, controls in mp_standard.controls.items %}
+                  <li><span class="font-medium">{{ framework }}</span>: {{ controls|join:", " }}</li>
+                {% endfor %}
+              </ul>
             </div>
           {% endif %}
           {% if mp_standard.suggested_labels %}
@@ -72,7 +82,7 @@
               <span class="opacity-70">Labels</span>
               <div class="flex flex-wrap gap-1 mt-1">
                 {% for label in mp_standard.suggested_labels %}
-                  <span class="badge badge-outline badge-sm">{{ label }}</span>
+                  {% label_chip label %}
                 {% endfor %}
               </div>
             </div>
@@ -113,14 +123,12 @@
               </div>
             </div>
           {% endif %}
-          {% if mp_standard.packs.all %}
+          {% if mp_standard.criteria.technologies %}
             <div>
-              <span class="opacity-70">Included in packs</span>
+              <span class="opacity-70">Technologies</span>
               <div class="flex flex-wrap gap-1 mt-1">
-                {% for pack in mp_standard.packs.all %}
-                  <a href="{% url 'marketplace_pack_detail' pack.slug %}" class="badge badge-outline badge-sm link link-hover">
-                    {% if pack.icon %}{{ pack.icon }} {% endif %}{{ pack.name }}
-                  </a>
+                {% for technology in mp_standard.criteria.technologies %}
+                  <span class="badge badge-outline badge-sm">{{ technology }}</span>
                 {% endfor %}
               </div>
             </div>

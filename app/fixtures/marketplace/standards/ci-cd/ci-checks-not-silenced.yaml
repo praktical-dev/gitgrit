@@ -1,0 +1,39 @@
+name: CI Checks Can Fail
+description: >
+  Test, lint and scan steps are allowed to fail the build. A check behind
+  `|| true` or continue-on-error stays green whatever it finds, which is worse
+  than no check: everyone believes it ran.
+fix: "Remove `|| true` and `continue-on-error`. If a check isn't ready to block, run it in its own job named for that."
+importance: major
+labels: [ci-cd, quality, security]
+controls: {SOC 2: [CC8.1, CC7.1], ISO 27001: [A.8.29], NIST SSDF: [PW.8]}
+references: [https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idstepscontinue-on-error]
+helpers: [common, workflows, ci]
+code: |
+  import re
+
+  CHECK = re.compile(r"\b(test|tests|pytest|lint|eslint|ruff|mypy|tsc|audit|trivy|grype|semgrep|bandit|gitleaks|trufflehog|checkov|tfsec|snyk|codeql|vitest|jest|clippy|govulncheck)\b", re.I)
+
+  def evaluate(project):
+      texts = ci_files(project)
+      if not texts:
+          return not_applicable("no CI pipeline")
+      problems = []
+      for path, text, doc in workflows(project):
+          for name, job in jobs_of(doc):
+              if job.get("continue-on-error") is True and CHECK.search(str(name)):
+                  problems.append(f"{path}: job {name} may fail without anyone knowing")
+              for step in steps_of(job):
+                  what = " ".join(str(step.get(k, "")) for k in ("name", "run", "uses"))
+                  if step.get("continue-on-error") is True and CHECK.search(what) and not step.get("id"):
+                      problems.append(f"{path}: \"{step.get('name') or what.strip().splitlines()[0][:60]}\" may fail without anyone knowing")
+      for path, text in texts.items():
+          for number, line in enumerate(without_comments(text).split("\n"), 1):
+              if re.search(r"\|\|\s*(true|:|exit 0|echo\b.*)\s*[\"']?\s*$", line) and CHECK.search(line.split("||")[0]) and not re.search(r"\b(if|grep|curl)\b|\[\[?\s|=\$\(", line):
+                  problems.append(f"{path}:{number}: {line.strip()[:80]}")
+      return verdict(problems, max(len(texts), len(problems)), "Every check can fail the build", "Checks that can't fail the build")
+test_cases:
+  - {name: Real checks, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - run: pytest\n"}, passes: true}
+  - {name: Or true, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - run: npm audit || true\n"}, passes: false}
+  - {name: continue-on-error, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - run: pytest\n        continue-on-error: true\n"}, passes: false}
+  - {name: Cleanup may fail, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - run: docker rm app || true\n"}, passes: true}

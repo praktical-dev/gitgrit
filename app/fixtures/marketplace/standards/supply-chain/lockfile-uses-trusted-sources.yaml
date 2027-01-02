@@ -1,0 +1,28 @@
+name: Lockfile Uses Encrypted Sources
+description: >
+  Every package in the lockfile is downloaded over HTTPS. An http:// address
+  in a lockfile is either an old mistake or a planted one: lockfiles are long,
+  and few reviewers read them.
+fix: Delete the entry and install the package again from your registry. Run lockfile-lint in CI to keep it that way.
+importance: major
+labels: [supply-chain, security]
+controls: {SOC 2: [CC6.7, CC6.8], ISO 27001: [A.5.21, A.8.24], CWE: [CWE-319, CWE-494]}
+references: [https://github.com/lirantal/lockfile-lint]
+helpers: [common]
+code: |
+  import re
+
+  def evaluate(project):
+      paths = find(own_files(project.list_files()), "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "pipfile.lock", "composer.lock", "gemfile.lock", "cargo.lock")
+      if not paths:
+          return not_applicable("no lockfile")
+      problems = []
+      for path, text in read_all(project.get_file_content, paths, limit=20).items():
+          for found in re.finditer(r"(resolved|tarball|url|remote|registry|source)[\"']?\s*[:=]?\s*[\"']?((?:registry\+)?http://[^\s\"',}]+)", text):
+              if not re.search(r"//(localhost|127\.0\.0\.1)", found.group(2)):
+                  problems.append(f"{path}:{line_of(text, found.group(0))}: {found.group(2)[:100]}")
+      return verdict(problems, max(len(paths), len(problems)), "Every locked package comes over HTTPS", "Packages are downloaded without encryption")
+test_cases:
+  - {name: HTTPS, files: {package-lock.json: '{"packages":{"node_modules/a":{"resolved":"https://registry.npmjs.org/a/-/a-1.0.0.tgz"}}}'}, passes: true}
+  - {name: HTTP, files: {package-lock.json: '{"packages":{"node_modules/a":{"resolved":"http://registry.example.com/a-1.0.0.tgz"}}}'}, passes: false}
+  - {name: No lockfile, files: {README.md: ""}, applies: false}

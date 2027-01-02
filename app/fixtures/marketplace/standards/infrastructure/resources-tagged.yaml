@@ -1,0 +1,23 @@
+name: Cloud Resources Tagged by Default
+description: >
+  The provider puts default tags, such as owner and environment, on everything
+  it makes. Then the bill can be split by team, and an unknown server has
+  somebody to ask.
+fix: "Add `default_tags { tags = { owner = ..., environment = ..., repository = ... } }` to the AWS provider (`default_labels` for Google)."
+importance: minor
+labels: [terraform, aws, gcp, compliance, cost, ownership]
+technologies: [Terraform]
+controls: {SOC 2: [CC6.1], ISO 27001: [A.5.9, A.5.12]}
+references: [https://docs.aws.amazon.com/whitepapers/latest/tagging-best-practices/tagging-best-practices.html, https://registry.terraform.io/providers/hashicorp/aws/latest/docs/guides/resource-tagging]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      blocks = terraform(project)
+      found = [b for b in blocks if b.kind == "provider" and b.labels and b.labels[0] in ("aws", "google", "google-beta") and not any(w in "/" + b.path for w in ("/examples/", "/tests/", "/modules/"))]
+      if not found:
+          return not_applicable("no AWS or Google provider here")
+      problems = [f"{b}: no default {'tags' if b.labels[0] == 'aws' else 'labels'}" for b in found if not b.has("default_tags") and not b.has("default_labels")]
+      return verdict(problems, len(found), "Everything gets default tags", "Resources nobody can trace to a team")
+test_cases:
+  - {name: Tags, files: {main.tf: "provider \"aws\" {\n  default_tags {\n    tags = { owner = \"platform\" }\n  }\n}\n"}, passes: true}
+  - {name: None, files: {main.tf: "provider \"aws\" {\n  region = \"eu-north-1\"\n}\n"}, passes: false}

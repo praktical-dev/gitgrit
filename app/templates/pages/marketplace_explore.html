@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}All standards — Marketplace — GitGrit{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <a href="{% url 'marketplace_browse' %}" class="text-sm opacity-70 hover:opacity-100">&larr; Marketplace</a>
+  <h1 class="text-3xl font-bold">All standards</h1>
+</div>
+{% include "partials/marketplace_table.html" %}
+{% endblock %}

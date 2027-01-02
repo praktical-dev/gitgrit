@@ -1,0 +1,25 @@
+name: Dependency Licenses Checked in CI
+description: >
+  CI checks the licenses of third-party packages against an allowed list. One
+  copyleft package in a product you ship can hold up a sale, a funding round
+  or an acquisition.
+fix: Run license-checker, pip-licenses, go-licenses, cargo-deny, Trivy or FOSSA in CI, with an allowed list, or set `allow-licenses` in GitHub's dependency-review-action.
+importance: major
+labels: [compliance, supply-chain, ci-cd]
+controls: {ISO 27001: [A.5.32, A.5.21], NIST SSDF: [PW.4]}
+references: [https://github.com/actions/dependency-review-action, https://trivy.dev/latest/docs/scanner/license/]
+helpers: [common, ci, source, applies]
+code: |
+  def evaluate(project):
+      if not has_dependencies(project):
+          return not_applicable("no dependencies")
+      return require_in_pipeline(project, "a license check", [
+          r"license-checker", r"licensee\b", r"pip-licenses", r"liccheck", r"go-licenses", r"cargo[- ]deny", r"fossa", r"license_finder",
+          r"(allow|deny)-licenses", r"scanners?:?.*license", r"licenses?-check", r"license-report", r"snyk.*license", r"scancode", r"ort analyze", r"license_scanning",
+          r"Dependency-Scanning.*yml",
+      ])
+test_cases:
+  - {name: Dependency review with a list, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - uses: actions/dependency-review-action@v4\n    with:\n      allow-licenses: MIT, Apache-2.0\n"}, passes: true}
+  - {name: Tests only, files: {package.json: "{}", .github/workflows/ci.yml: "steps:\n  - run: npm test\n"}, passes: false}
+  - {name: No pipeline, files: {package.json: "{}", README.md: ""}, passes: false}
+  - {name: No dependencies, files: {docs.md: "", .github/workflows/ci.yml: "on: push"}, applies: false}

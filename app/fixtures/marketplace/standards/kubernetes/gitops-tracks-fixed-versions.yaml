@@ -1,0 +1,30 @@
+name: Argo CD Installs Fixed Versions
+description: >
+  Argo CD applications that install someone else's chart name an exact version.
+  With a range or HEAD, the vendor's next release goes to your production
+  without a commit.
+fix: "Set `targetRevision` to an exact chart version, such as `1.16.2`. Renovate can propose updates."
+importance: major
+labels: [kubernetes, supply-chain, compliance]
+technologies: [Kubernetes]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32, A.5.21]}
+references: [https://argo-cd.readthedocs.io/en/stable/user-guide/tracking_strategies/]
+helpers: [common, kubernetes]
+code: |
+  import re
+
+  def evaluate(project):
+      found = []
+      for path, obj in of_kind(manifests(project), "Application", "ApplicationSet"):
+          if "argoproj.io" not in str(obj["apiVersion"]) or not isinstance(obj.get("spec"), dict):
+              continue
+          spec = ((obj["spec"].get("template") or {}).get("spec") or {}) if obj["kind"] == "ApplicationSet" else obj["spec"]
+          found += [(named(path, obj), s) for s in [spec.get("source"), *(spec.get("sources") or [])] if isinstance(s, dict) and s.get("chart")]
+      if not found:
+          return not_applicable("no Argo CD application installs a chart")
+      problems = [f"{where}: {s['chart']} {s.get('targetRevision', 'has no version')}" for where, s in found
+                  if not re.fullmatch(r"v?\d+\.\d+\.\d+([-+][\w.+-]+)?", str(s.get("targetRevision", ""))) and "{{" not in str(s.get("targetRevision")) and not templated(s.get("targetRevision"))]
+      return verdict(problems, len(found), "Every chart is an exact version", "Charts that update themselves")
+test_cases:
+  - {name: Exact, files: {argo/a.yaml: "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata: {name: a}\nspec: {source: {chart: redis, targetRevision: 20.1.0}}\n"}, passes: true}
+  - {name: Range, files: {argo/a.yaml: "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata: {name: a}\nspec: {source: {chart: redis, targetRevision: 20.*}}\n"}, passes: false}

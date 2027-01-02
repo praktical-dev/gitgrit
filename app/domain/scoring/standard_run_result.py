@@ -31,6 +31,12 @@ class StandardRunResult:
         return self.importance is Importance.REQUIRED and self.status == StandardRunStatus.FAILED
 
     @property
+    def applies(self) -> bool:
+        """It found something to check. One that did not is complete, and
+        counts neither for nor against the commit."""
+        return self.status != StandardRunStatus.SKIPPED
+
+    @property
     def errored(self) -> bool:
         """It produced no result: the commit has no score."""
         return self.status == StandardRunStatus.ERROR

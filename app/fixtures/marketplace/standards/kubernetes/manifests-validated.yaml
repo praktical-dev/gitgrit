@@ -1,0 +1,21 @@
+name: Manifests Validated in CI
+description: >
+  CI renders and validates the manifests. A wrong indent then fails the pull
+  request, not the deploy.
+fix: "Run `kubeconform`, `helm lint` with `helm template | kubeconform`, or kube-linter."
+importance: major
+labels: [kubernetes, ci-cd, quality]
+technologies: [Kubernetes]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29]}
+references: [https://github.com/yannh/kubeconform, https://docs.kubelinter.io/]
+helpers: [common, ci, kubernetes]
+code: |
+  def evaluate(project):
+      if not manifests(project) and not find(own_files(project.list_files()), "chart.yaml", "kustomization.y*ml"):
+          return not_applicable("no Kubernetes manifests")
+      return require_in_pipeline(project, "a check of the manifests", [
+          r"kubeconform", r"kubeval", r"kube-linter", r"kube-score", r"helm (lint|template|unittest)", r"chart-testing|\bct (lint|install)", r"polaris", r"datree", r"kubectl .*--dry-run", r"kustomize build", r"conftest", r"kyverno (apply|test)", r"trivy.*config", r"checkov", r"kubescape", r"pluto", r"argocd .*diff",
+      ])
+test_cases:
+  - {name: kubeconform, files: {k8s/a.yaml: "apiVersion: v1\nkind: Service\nmetadata: {name: a}\n", .github/workflows/ci.yml: "steps:\n  - run: kubeconform k8s/\n"}, passes: true}
+  - {name: Not checked, files: {k8s/a.yaml: "apiVersion: v1\nkind: Service\nmetadata: {name: a}\n", .github/workflows/ci.yml: "steps:\n  - run: make\n"}, passes: false}

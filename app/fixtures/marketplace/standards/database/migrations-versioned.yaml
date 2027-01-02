@@ -1,0 +1,30 @@
+name: Schema Changes Are Versioned
+description: >
+  Database changes are migration files in Git, applied by a tool. A change
+  typed into production by hand exists in no other environment, and nobody
+  can say who made it.
+fix: "Use your framework's migrations, or Alembic, Flyway, Liquibase, golang-migrate, Prisma Migrate or Atlas."
+importance: required
+labels: [database, compliance]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32, A.8.9]}
+references: [https://martinfowler.com/articles/evodb.html]
+helpers: [common, python_project, node]
+code: |
+  import re
+
+  ORMS = {"django", "sqlalchemy", "sqlmodel", "psycopg", "psycopg2", "psycopg2-binary", "asyncpg", "mysqlclient", "tortoise-orm", "peewee", "prisma", "@prisma/client", "typeorm", "sequelize", "knex", "drizzle-orm", "pg", "mysql2", "@mikro-orm/core"}
+  OTHER = re.compile(r"gorm\.io|jackc/pgx|lib/pq|jmoiron/sqlx|spring-boot-starter-(data-jpa|jdbc)|hibernate|activerecord|EntityFrameworkCore|diesel|sqlx", re.I)
+
+  def evaluate(project):
+      files = own_files(project.list_files())
+      found = [p for p in files if re.search(r"(^|/)(migrations?|migrate|alembic|versions|changelog|db/changesets)/.*\.(py|sql|ts|js|rb|cs|ya?ml|xml|php|kt|go|hcl)$|(^|/)V\d+[\w.]*__.*\.sql$|(^|/)(flyway\.conf|alembic\.ini|atlas\.hcl|liquibase\.properties)$", p, re.I) and not p.endswith("migrations/__init__.py")]
+      if not found:
+          deps = (every_dependency(packages(project)) | set(python_dependencies(project))) & ORMS
+          texts = read_all(project.get_file_content, find(files, "go.mod", "pom.xml", "build.gradle*", "gemfile", "*.csproj", "cargo.toml"), limit=20)
+          if not deps and not any(OTHER.search(t) for t in texts.values()):
+              return not_applicable("no SQL database library")
+      return require(found, f"{len(found)} migration files", "Uses a database, but has no migrations")
+test_cases:
+  - {name: Django, files: {requirements.txt: "django==5.2\n", shop/migrations/0001_initial.py: ""}, passes: true}
+  - {name: Driver without migrations, files: {package.json: '{"dependencies":{"pg":"^8"}}'}, passes: false}
+  - {name: No database, files: {package.json: '{"dependencies":{"react":"^19"}}'}, applies: false}

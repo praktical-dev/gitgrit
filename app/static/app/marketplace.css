@@ -1,0 +1,115 @@
+/* The Marketplace's pages, in the manner of the website's home page: a light
+   and bold headline, and an icon on each label. Every label with one fits on
+   one laptop screen. */
+.gg-market-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-bottom: 1.5rem;
+}
+
+.gg-market-head h1 {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 300;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.gg-market-head h1 b {
+  font-weight: 700;
+}
+
+.gg-market-search {
+  display: flex;
+  flex: 0 1 27rem;
+  gap: 0.5rem;
+}
+
+.gg-market-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 20 labels: five, four or two in a row leave no gap at the end. */
+.gg-market-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.gg-market-tile {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--gg-bg-300);
+  border-radius: var(--gg-radius);
+  background: linear-gradient(oklch(17% 0.02 264), oklch(14% 0.014 264));
+  transition: border-color 0.2s;
+}
+
+.gg-market-tile img {
+  height: 68%;
+  width: auto;
+  margin: 2.5% auto 0;
+  transition: transform 0.4s ease-out;
+}
+
+.gg-market-tile-name {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.875rem 0.625rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.gg-market-tile-count {
+  font-size: 0.875rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.gg-market-tile:hover,
+.gg-market-tile:focus-visible {
+  border-color: var(--gg-primary);
+}
+
+.gg-market-tile:hover img {
+  transform: scale(1.05);
+}
+
+.gg-market-tile:focus-visible {
+  outline: 2px solid var(--gg-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 64rem) {
+  .gg-market-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 48rem) {
+  .gg-market-search {
+    flex-basis: 100%;
+  }
+
+  .gg-market-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-market-tile img {
+    transition: none;
+  }
+
+  .gg-market-tile:hover img {
+    transform: none;
+  }
+}

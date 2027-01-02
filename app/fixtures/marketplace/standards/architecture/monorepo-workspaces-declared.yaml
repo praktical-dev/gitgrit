@@ -1,0 +1,36 @@
+name: Monorepo Packages Are Declared
+description: >
+  A repository with several packages of the same language declares them as a
+  workspace (npm, pnpm, uv, Cargo, Go). Shared code is then one version for
+  everyone, with one lockfile and one install.
+fix: "Add `workspaces` to the root package.json, a pnpm-workspace.yaml, `[tool.uv.workspace]`, a Cargo `[workspace]` or a go.work."
+importance: minor
+labels: [architecture, scaling]
+references: [https://pnpm.io/workspaces, https://docs.astral.sh/uv/concepts/projects/workspaces/]
+helpers: [common]
+code: |
+  KINDS = (
+      ("package.json", ("package.json", "pnpm-workspace.yaml", "lerna.json", "nx.json", "turbo.json", "rush.json"), ('"workspaces"', "packages:", '"packages"', "namedInputs", '"tasks"', '"pipeline"', '"projects"')),
+      ("pyproject.toml", ("pyproject.toml", "pants.toml", "workspace.bazel", "module.bazel"), ("tool.uv.workspace", "[GLOBAL]", "bazel_dep", "workspace(")),
+      ("Cargo.toml", ("Cargo.toml",), ("[workspace]",)),
+      ("go.mod", ("go.work",), ("use",)),
+  )
+
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      problems, checked = [], 0
+      for manifest, roots, marks in KINDS:
+          members = [p for p in find(files, manifest) if not any(w in p.lower() for w in ("example", "fixture", "template", "test", "docs/"))]
+          if len(members) < 3:
+              continue
+          checked += 1
+          texts = read_all(project.get_repository_file_content, [p for p in files if p.lower() in [r.lower() for r in roots]], limit=10)
+          if not any(mark in t for t in texts.values() for mark in marks):
+              problems.append(f"{len(members)} {manifest} files and no workspace at the root")
+      if not checked:
+          return not_applicable("not several packages of one language")
+      return verdict(problems, checked, "The packages form a workspace", "Packages are managed one by one")
+test_cases:
+  - {name: npm workspaces, files: {package.json: '{"workspaces":["packages/*"]}', packages/a/package.json: "{}", packages/b/package.json: "{}"}, passes: true}
+  - {name: Separate packages, files: {package.json: "{}", packages/a/package.json: "{}", packages/b/package.json: "{}"}, passes: false}
+  - {name: One package, files: {package.json: "{}"}, applies: false}

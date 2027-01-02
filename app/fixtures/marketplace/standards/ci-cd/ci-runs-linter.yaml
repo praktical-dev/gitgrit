@@ -1,0 +1,21 @@
+name: CI Runs the Linter
+description: >
+  The pipeline runs a linter, so style and common mistakes are settled by a
+  tool and reviewers can spend their time on the design.
+fix: Add a lint job (Ruff, ESLint, golangci-lint, ...) to the pipeline and make it required.
+importance: major
+labels: [ci-cd, quality]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.28], NIST SSDF: [PW.7]}
+references: [https://docs.astral.sh/ruff/integrations/, https://eslint.org/docs/latest/use/getting-started]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      return require_in_pipeline(project, "a linter", [
+          r"\blint\b", r"\bruff\b", r"\bflake8\b", r"\bpylint\b", r"\beslint\b", r"\bbiome\b", r"\boxlint\b", r"golangci", r"\bgo\s+vet\b", r"\bstaticcheck\b", r"\bclippy\b", r"\brubocop\b",
+          r"\bphpcs\b", r"\bphpstan\b", r"\bpint\b", r"\bcheckstyle\b", r"\bspotless", r"\bktlint\b", r"\bdetekt\b", r"dotnet\s+format", r"super-linter", r"megalinter", r"pre-commit(/action|\s+run)", r"\btflint\b",
+          r"terraform\s+(fmt|validate)", r"\bstandardrb\b", r"\bhadolint\b", r"\bansible-lint\b", r"\btrunk\b.*check", r"\bxo\b", r"reviewdog",
+      ])
+test_cases:
+  - {name: Ruff, files: {.github/workflows/ci.yml: "steps:\n  - run: ruff check .\n"}, passes: true}
+  - {name: Through a Makefile, files: {.github/workflows/ci.yml: "steps:\n  - run: make check\n", Makefile: "check:\n\teslint .\n"}, passes: true}
+  - {name: None, files: {.github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}

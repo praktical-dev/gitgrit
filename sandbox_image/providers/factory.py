@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from providers.base import BaseProvider
+from providers.downloaded import DownloadedProvider
 from providers.github import GitHubProvider
 from providers.gitlab import GitLabProvider
 from providers.mock import MockProvider
@@ -31,12 +32,8 @@ def create_provider(
         return ArtifactProvider(project_id, full_path=full_path, ref=ref)
     if access_token is None or platform == "mock":
         return MockProvider(project_id, data=mock_data)
-    if platform == "github":
-        return GitHubProvider(
-            project_id, access_token, base_url=base_url, full_path=full_path, ref=ref
-        )
-    if platform == "gitlab":
-        return GitLabProvider(
-            project_id, access_token, base_url=base_url, full_path=full_path, ref=ref
-        )
-    raise ValueError(f"Unknown platform: {platform}")
+    kinds = {"github": GitHubProvider, "gitlab": GitLabProvider}
+    if platform not in kinds:
+        raise ValueError(f"Unknown platform: {platform}")
+    provider = kinds[platform](project_id, access_token, base_url=base_url, full_path=full_path, ref=ref)
+    return DownloadedProvider(provider) if DownloadedProvider.is_there() else provider

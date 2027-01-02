@@ -47,7 +47,7 @@
    <ul id="answers"></ul>
   </div>
  </div>
- <p class="note">Example repos, shortened code. The full standards are in the <a href="{{ 'features/marketplace/' | url }}">Marketplace</a>, with packs for Node.js, Python, Docker, documentation and more. For rules that need judgment, <a href="{{ 'features/ai/' | url }}">an AI model you choose</a> can give the verdict.</p>
+ <p class="note">Example repos, shortened code. The full standards are in the <a href="{{ 'features/marketplace/' | url }}">Marketplace</a>, with over 200 for security, Kubernetes, Docker, Python, JavaScript and more. For rules that need judgment, <a href="{{ 'features/ai/' | url }}">an AI model you choose</a> can give the verdict.</p>
 </div></section>
 
 <section class="gate" id="gate">
@@ -83,7 +83,7 @@
    <img src="{{ 'images/tour/projects.webp' | url }}" width="2160" height="1350" loading="lazy" alt="The projects list with a grade, delivery speed and lead time for each repository">
    <img src="{{ 'images/tour/results.webp' | url }}" width="2160" height="1350" loading="lazy" alt="Results for a commit, with the reason for each failed and passed standard">
    <img src="{{ 'images/tour/standard-code.webp' | url }}" width="2160" height="1350" loading="lazy" alt="The CODEOWNERS File standard shown as a short Python function">
-   <img src="{{ 'images/tour/marketplace.webp' | url }}" width="2160" height="1350" loading="lazy" alt="The Standard Marketplace with eight packs">
+   <img src="{{ 'images/tour/marketplace.webp' | url }}" width="2160" height="1350" loading="lazy" alt="The Marketplace: ready-made standards by label">
    <img src="{{ 'images/tour/dashboard.webp' | url }}" width="2160" height="1350" loading="lazy" alt="GitGrit dashboard with a workspace health gauge, delivery speed and AI budget">
   </div></div>
  <div class="cap"><p class="lead" id="cap" aria-live="polite"></p><div class="row"><button type="button" class="arrow" id="prev" aria-label="Previous screen">&larr;</button><button type="button" class="arrow" id="next" aria-label="Next screen">&rarr;</button></div></div>
@@ -94,7 +94,7 @@
   <h2>First grade in <b>about 10 minutes.</b></h2>
   <ol>
    <li><h3>Connect GitHub or GitLab</h3><p>Pick the repos you want to try. One is enough.</p></li>
-   <li><h3>Choose your standards</h3><p>Install a ready-made pack, or write your own. Mark each one Required, Major or Minor.</p></li>
+   <li><h3>Choose your standards</h3><p>Install ready-made ones, or write your own. Mark each one Required, Major or Minor.</p></li>
    <li><h3>See the grade</h3><p>It shows up within a minute, and updates on every push.</p></li>
   </ol>
   <a href="{{ 'getting-started/quickstart/' | url }}" class="gg-btn gg-btn--primary">Open the quick start</a>
@@ -136,7 +136,7 @@ Grade <b class="c">C</b> · 3 passed, 2 failed, 0 errored
 <section class="gg-sec gg-faq" aria-labelledby="faq"><div class="wrap">
  <h2 id="faq">Common <b>questions</b></h2>
  <div>
-  <details open><summary><h3>What is GitGrit?</h3></summary><p>GitGrit is an open-source engineering standards platform. You write each standard as short, readable code, or pick a ready-made pack. GitGrit checks every GitHub and GitLab repo against them on every push, pull request and tag, and gives each repo a grade from A+ to F.</p></details>
+  <details open><summary><h3>What is GitGrit?</h3></summary><p>GitGrit is an open-source engineering standards platform. You write each standard as short, readable code, or pick ready-made ones. GitGrit checks every GitHub and GitLab repo against them on every push, pull request and tag, and gives each repo a grade from A+ to F.</p></details>
   <details><summary><h3>How is GitGrit different from an AI code reviewer like CodeRabbit?</h3></summary><p>An AI reviewer comments on one pull request at a time. GitGrit checks the whole repo against the same standards everywhere, including repos nobody is changing, and shows every grade on one screen. You can use both.</p></details>
   <details><summary><h3>How is GitGrit different from Port, OpsLevel or Backstage scorecards?</h3></summary><p>Developer portals grade services in a catalog that you first build and maintain. GitGrit works straight from your repos: connect GitHub or GitLab, pick standards, and see grades in minutes.</p></details>
   <details><summary><h3>Can AI coding agents use GitGrit?</h3></summary><p>Yes. Through the command line and the API, an agent can check where a repo stands before it opens a pull request. Its changes are then checked like everyone else's.</p></details>

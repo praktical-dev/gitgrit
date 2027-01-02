@@ -1,0 +1,29 @@
+name: Container Health Is Checked
+description: >
+  The image, or the platform it runs on, checks that the application answers.
+  A process can be running and stuck; without a check it keeps getting
+  traffic.
+fix: "Add a HEALTHCHECK to the Dockerfile, or a readiness probe in Kubernetes, `healthcheck:` in Compose, or a health path on your platform."
+importance: minor
+labels: [docker, reliability, observability]
+technologies: [Docker]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.16], CIS Docker: ["4.6"]}
+references: [https://docs.docker.com/reference/dockerfile/#healthcheck]
+helpers: [common, dockerfile, ci]
+code: |
+  def evaluate(project):
+      found = dockerfiles(project)
+      served = {p: steps for p, steps in found.items() if any(w == "EXPOSE" for _, w, _ in final_stage(steps))}
+      if not served:
+          return not_applicable("no image exposes a port")
+      evidence = [f"{p}:{line}" for p, steps in served.items() for line, w, args in steps if w == "HEALTHCHECK" and args.strip().upper() != "NONE"]
+      if not evidence:
+          paths = find(own_files(project.list_repository_files()), "*.y*ml", "*.tf", "fly.toml", "railway.*", "task*.json", "captain-definition", "app.json")
+          evidence = mentions(read_all(project.get_repository_file_content, [p for p in paths if ".github" not in p], limit=80),
+                              r"(readiness|liveness)Probe:", r"^\s*healthcheck:", r"healthCheck\b|health_check", r"healthCheckPath|healthcheckPath|health_check_path", r"http_checks|\[checks")
+      return require(evidence, "Health is checked", "Images serve a port, but nothing checks their health")
+test_cases:
+  - {name: HEALTHCHECK, files: {Dockerfile: "FROM node:24\nEXPOSE 3000\nHEALTHCHECK CMD curl -f http://localhost:3000/healthz\n"}, passes: true}
+  - {name: Kubernetes probe, files: {Dockerfile: "FROM node:24\nEXPOSE 3000\n", k8s/app.yaml: "containers:\n  - name: a\n    readinessProbe:\n      httpGet: {path: /}\n"}, passes: true}
+  - {name: Not checked, files: {Dockerfile: "FROM node:24\nEXPOSE 3000\n"}, passes: false}
+  - {name: No port, files: {Dockerfile: "FROM node:24\n"}, applies: false}

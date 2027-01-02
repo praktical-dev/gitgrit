@@ -1,0 +1,20 @@
+name: Checks Run Before Commit
+description: >
+  The repository sets up commit hooks (pre-commit, Husky, Lefthook), so
+  formatting, lint and secret checks run on the developer's machine, minutes
+  before CI would have found the same thing.
+fix: Add a .pre-commit-config.yaml, .husky/ or lefthook.yml, and mention the install step in the README.
+importance: minor
+labels: [git, quality]
+controls: {NIST SSDF: [PO.3]}
+references: [https://pre-commit.com/, https://lefthook.dev/]
+helpers: [common]
+code: |
+  def evaluate(project):
+      found = find(project.list_repository_files(), ".pre-commit-config.yaml", ".pre-commit-config.yml", "lefthook.yml", "lefthook.yaml",
+                   ".lefthook.yml", "*/.husky/pre-commit", "*/.husky/commit-msg", "*/.githooks/*", ".simple-git-hooks.*", ".overcommit.yml")
+      return require(found, "Commit hooks are set up", "No commit hooks (pre-commit, Husky or Lefthook)")
+test_cases:
+  - {name: pre-commit, files: {.pre-commit-config.yaml: "repos: []"}, passes: true}
+  - {name: Husky, files: {.husky/pre-commit: "npm test"}, passes: true}
+  - {name: None, files: {README.md: ""}, passes: false}

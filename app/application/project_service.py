@@ -78,6 +78,14 @@ bundle's single line, are first broken after `;`, `,`, braces or parentheses, so
 file can be read page by page. Each call returns at most about 5,000 characters. Meant for
 LLM standards, whose model reads files through it; `get_file_content` stays the raw file.
 
+### `project.list_repository_files() -> list[str]`
+Like `list_files`, for the whole repository: the same list, unless the project is one
+directory of a monorepo. Paths start at the repository's root.
+
+### `project.get_repository_file_content(path: str) -> str | None`
+Like `get_file_content`, for a file anywhere in the repository, such as a lockfile or a
+workflow at the root of a monorepo.
+
 ### `project.get_languages() -> dict[str, float]`
 Returns a dict mapping language names to their percentage in the repo.
 
@@ -148,7 +156,7 @@ list of dicts with the same fields (`kind`: `quote`, `file_present` or `file_abs
 
 ## Return Format
 
-Your `evaluate(project)` function must return a dict with exactly these keys:
+Your `evaluate(project)` function must return a dict with these keys:
 
 ```python
 {
@@ -158,6 +166,16 @@ Your `evaluate(project)` function must return a dict with exactly these keys:
     "details": dict,         # Any additional details (can be empty dict)
 }
 ```
+
+When the project holds nothing your standard is about (it uses Kubernetes, but has no
+CronJobs), say so instead of passing. The result then counts neither for nor against the score:
+
+```python
+{"applicable": False, "message": "No CronJobs here"}
+```
+
+Use the Languages and Technologies filters first: a project they leave out is never run at
+all. `applicable: False` is for what only the files can tell.
 
 ## Complete Example
 

@@ -80,9 +80,7 @@ Paths below are relative to `/api/v1/workspaces/{workspace_id}/`.
 | `GET` `PATCH` `DELETE` | `standards/{standard_id}/` | Read, edit or archive one |
 | `POST` | `standards/{standard_id}/enable/`, `…/disable/` | Turn a standard on or off |
 | `POST` | `standards/test/` | Run standard code against its test cases, without saving |
-| `GET` | `marketplace/` | Packs and standards, and which are installed |
-| `GET` | `marketplace/packs/{slug}/` | A pack's standards |
-| `POST` | `marketplace/packs/{slug}/install/` | Install a whole pack |
+| `GET` | `marketplace/` | Ready-made standards, and which are installed |
 | `POST` | `marketplace/standards/{slug}/install/`, `…/update/` | Install one standard, or update it to the latest version |
 
 ### Stacks

@@ -1,0 +1,28 @@
+name: EKS Control Plane Hardened
+description: >
+  EKS clusters send their audit logs, and their API isn't open to every
+  address on the internet. The API server is the key to everything in the
+  cluster.
+fix: "Set `enabled_cluster_log_types = [\"api\", \"audit\", \"authenticator\"]`, and turn off `endpoint_public_access` or list `public_access_cidrs`."
+importance: major
+labels: [terraform, aws, kubernetes, security, observability]
+technologies: [Terraform]
+controls: {SOC 2: [CC6.6, CC7.2], ISO 27001: [A.8.15, A.8.20]}
+references: [https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html, https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      def problem(block, blocks):
+          missing = []
+          if "audit" not in (block.get("enabled_cluster_log_types") or "") and not (block.get("enabled_cluster_log_types") or "").startswith(("var.", "local.")):
+              missing.append("no audit log")
+          network = block.nested("vpc_config")
+          ranges = network[0].get("public_access_cidrs") if network else None
+          if network and not is_false(network[0].get("endpoint_public_access")) and not (network[0].get("endpoint_public_access") or "").startswith(("var.", "local.")) and (ranges is None or "0.0.0.0/0" in ranges):
+              missing.append("API open to the internet")
+          return " and ".join(missing) or None
+
+      return check_resources(project, ("aws_eks_cluster",), problem, "Clusters are logged and closed", "Clusters with an open or silent API", "EKS clusters")
+test_cases:
+  - {name: Hardened, files: {eks.tf: "resource \"aws_eks_cluster\" \"a\" {\n  enabled_cluster_log_types = [\"api\", \"audit\"]\n  vpc_config {\n    endpoint_public_access = false\n  }\n}\n"}, passes: true}
+  - {name: Default, files: {eks.tf: "resource \"aws_eks_cluster\" \"a\" {\n  vpc_config {\n    subnet_ids = []\n  }\n}\n"}, passes: false}

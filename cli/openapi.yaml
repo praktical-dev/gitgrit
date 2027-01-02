@@ -773,7 +773,8 @@ paths:
   /api/v1/workspaces/{workspace_id}/marketplace/:
     get:
       operationId: get_marketplace
-      description: Every pack and standard, with this workspace's install state.
+      description: Every ready-made standard, with its labels and this workspace's
+        install state.
       summary: Browse the marketplace
       parameters:
       - in: path
@@ -794,67 +795,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Marketplace'
-          description: ''
-  /api/v1/workspaces/{workspace_id}/marketplace/packs/{slug}/:
-    get:
-      operationId: get_marketplace_pack
-      description: Each standard carries this workspace's install state.
-      summary: A pack and its standards
-      parameters:
-      - in: path
-        name: slug
-        schema:
-          type: string
-        required: true
-      - in: path
-        name: workspace_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - marketplace
-      security:
-      - bearerAuth: []
-      - oauth2:
-        - read
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MarketplacePack'
-          description: ''
-  /api/v1/workspaces/{workspace_id}/marketplace/packs/{slug}/install/:
-    post:
-      operationId: install_marketplace_pack
-      description: Standards the workspace already has are skipped. Installed standards
-        are enabled but attached to no project.
-      summary: Install every standard in a pack
-      parameters:
-      - in: path
-        name: slug
-        schema:
-          type: string
-        required: true
-      - in: path
-        name: workspace_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - marketplace
-      security:
-      - bearerAuth: []
-      - oauth2:
-        - write
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PackInstall'
           description: ''
   /api/v1/workspaces/{workspace_id}/marketplace/standards/{slug}/install/:
     post:
@@ -2255,6 +2195,10 @@ components:
           type: array
           items:
             type: string
+        technologies:
+          type: array
+          items:
+            type: string
         last_execution:
           allOf:
           - $ref: '#/components/schemas/LastExecution'
@@ -2270,6 +2214,7 @@ components:
       - last_execution
       - name
       - rules
+      - technologies
     AttachedStandard:
       type: object
       properties:
@@ -2561,7 +2506,7 @@ components:
         score:
           type: integer
           nullable: true
-          description: Null while running.
+          description: Null while running, and when the standard does not apply (skipped).
         message:
           type: string
         branch:
@@ -3170,37 +3115,11 @@ components:
     Marketplace:
       type: object
       properties:
-        packs:
-          type: array
-          items:
-            $ref: '#/components/schemas/MarketplacePack'
         standards:
           type: array
           items:
             $ref: '#/components/schemas/MarketplaceStandard'
       required:
-      - packs
-      - standards
-    MarketplacePack:
-      type: object
-      properties:
-        slug:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        icon:
-          type: string
-        standards:
-          type: array
-          items:
-            $ref: '#/components/schemas/MarketplaceStandard'
-      required:
-      - description
-      - icon
-      - name
-      - slug
       - standards
     MarketplaceStandard:
       type: object
@@ -3217,6 +3136,16 @@ components:
           type: array
           items:
             type: string
+        recommended_importance:
+          $ref: '#/components/schemas/ImportanceEnum'
+        remediation:
+          type: string
+          description: How to fix it, shown with a failed result.
+        references:
+          type: array
+          items:
+            type: string
+          description: 'Where to read more: web addresses.'
         installed_standard_id:
           type: string
           format: uuid
@@ -3229,6 +3158,9 @@ components:
       - installed_standard_id
       - labels
       - name
+      - recommended_importance
+      - references
+      - remediation
       - slug
       - update_available
       - version
@@ -3370,24 +3302,6 @@ components:
       - lights
       - needs_you
       - trend
-    PackInstall:
-      type: object
-      properties:
-        pack:
-          type: string
-        installed:
-          type: array
-          items:
-            $ref: '#/components/schemas/InstalledStandard'
-        skipped:
-          type: array
-          items:
-            $ref: '#/components/schemas/InstalledStandard'
-          description: Already in the workspace.
-      required:
-      - installed
-      - pack
-      - skipped
     PatchedBudgetUpdateRequest:
       type: object
       description: Only the fields sent change.
@@ -3491,6 +3405,15 @@ components:
           minLength: 1
         description:
           type: string
+        remediation:
+          type: string
+          description: How to fix it, shown with a failed result.
+        references:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 'Where to read more: web addresses.'
         events:
           type: array
           items:
@@ -3502,6 +3425,12 @@ components:
           items:
             type: string
             minLength: 1
+        technologies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TechnologiesEnum'
+          description: Only projects that use one of these (read from the project's
+            files). Empty matches all.
         labels:
           type: array
           items:
@@ -4488,6 +4417,16 @@ components:
         description:
           type: string
           default: ''
+        remediation:
+          type: string
+          default: ''
+          description: How to fix it, shown with a failed result.
+        references:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 'Where to read more: web addresses.'
         events:
           type: array
           items:
@@ -4501,6 +4440,12 @@ components:
           items:
             type: string
             minLength: 1
+        technologies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TechnologiesEnum'
+          description: Only projects that use one of these (read from the project's
+            files). Empty matches all.
         labels:
           type: array
           items:
@@ -4523,6 +4468,14 @@ components:
           type: string
         description:
           type: string
+        remediation:
+          type: string
+          description: How to fix it, shown with a failed result.
+        references:
+          type: array
+          items:
+            type: string
+          description: 'Where to read more: web addresses.'
         code:
           type: string
         enabled:
@@ -4558,6 +4511,8 @@ components:
       - labels
       - name
       - recent_executions
+      - references
+      - remediation
       - test_cases
       - updated_at
     StandardEnabled:
@@ -4644,6 +4599,10 @@ components:
           type: array
           items:
             type: string
+        technologies:
+          type: array
+          items:
+            type: string
         created_at:
           type: string
           format: date-time
@@ -4661,6 +4620,7 @@ components:
       - languages
       - name
       - ref_pattern
+      - technologies
       - updated_at
     StandardTestRequest:
       type: object
@@ -4687,11 +4647,12 @@ components:
         details:
           type: object
           additionalProperties: {}
+        applicable:
+          type: boolean
+          description: 'False when the standard found nothing to check: it then has
+            no passed or score.'
       required:
-      - details
       - message
-      - passed
-      - score
     StandardUsage:
       type: object
       properties:
@@ -4738,6 +4699,26 @@ components:
       required:
       - expected
       - finished
+    TechnologiesEnum:
+      enum:
+      - Django
+      - Docker
+      - Docker Compose
+      - GitHub Actions
+      - GitLab CI
+      - Kubernetes
+      - OpenAPI
+      - Terraform
+      type: string
+      description: |-
+        * `Django` - Django
+        * `Docker` - Docker
+        * `Docker Compose` - Docker Compose
+        * `GitHub Actions` - GitHub Actions
+        * `GitLab CI` - GitLab CI
+        * `Kubernetes` - Kubernetes
+        * `OpenAPI` - OpenAPI
+        * `Terraform` - Terraform
     TokenTypeEnum:
       enum:
       - oauth

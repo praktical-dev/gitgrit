@@ -1,0 +1,30 @@
+name: API Token Not Mounted by Default
+description: >
+  Pods that don't use the Kubernetes API switch off the mounted token. Most
+  applications never need it, and it is the first thing an attacker inside a
+  pod looks for.
+fix: "Add `automountServiceAccountToken: false` to the pod or its ServiceAccount. Controllers that use the API can name their own ServiceAccount."
+importance: minor
+labels: [kubernetes, security, access-control]
+technologies: [Kubernetes]
+controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2], CWE: [CWE-250]}
+references: [https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#opt-out-of-api-credential-automounting]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      objects = manifests(project)
+      accounts = {str(o["metadata"].get("name")) for _, o in of_kind(objects, "ServiceAccount") if isinstance(o.get("metadata"), dict) and o.get("automountServiceAccountToken") is False}
+      # An account with a role is there to use the API.
+      with_role = {str(s.get("name")) for _, o in of_kind(objects, "RoleBinding", "ClusterRoleBinding") for s in o.get("subjects") or [] if isinstance(s, dict)}
+
+      def problem(pod, workload):
+          account = str(pod.get("serviceAccountName", "default"))
+          if pod.get("automountServiceAccountToken") is not None or account in accounts or account in with_role or templated(pod):
+              return None
+          return "has an API token it may not need"
+
+      return check_pods(project, problem, "Only pods that need it have an API token", "Pods carry an API token")
+test_cases:
+  - {name: Off, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  automountServiceAccountToken: false\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
+  - {name: By default, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: false}
+  - {name: A controller, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  serviceAccountName: op\n  containers: [{name: a, image: 'x:1'}]\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata: {name: op}\nsubjects: [{kind: ServiceAccount, name: op}]\nroleRef: {kind: Role, name: op}\n"}, passes: true}

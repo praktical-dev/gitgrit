@@ -7,6 +7,17 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.37.0] - 2027-01-02
+
+- Marketplace: 230 ready-made standards instead of 26, for security, compliance, reliability, Kubernetes, Docker, Terraform, Python, Django, JavaScript, CI/CD and more, each checked on real repositories. Every one says why it matters, how to fix it, where to read more and how important we'd make it
+- Browse the Marketplace by label. Labels replace packs, also in the API (`marketplace/packs/…` is gone) and the command line: `gitgrit marketplace list --label docker`, `gitgrit marketplace install <standard>...`
+- Labels can wear a picture, from the library or your own
+- Your own standards can say how to fix a failure and where to read more, in the app and through the API
+- New filter **Technologies**: a standard for Kubernetes, Terraform, Docker and others runs only on projects that use it. Updating an installed Marketplace standard brings its filter along
+- New result **Does not apply**: a standard that finds nothing to check returns `{"applicable": False, "message": "…"}`, and is left out of the grade
+- A project's languages are read again on every push, not only when it is added. A project whose list was out of date may start or stop running some standards on its next push
+- From five standards on, a commit is downloaded once and shared by them all, instead of each reading it file by file: far fewer requests to GitHub and GitLab
+
 ## [0.36.0] - 2027-01-02
 
 - Roles: two new ones, **Maintainer** and **Viewer**. Maintainers decide what is enforced: they write, change and detach standards, remove projects, and manage stacks and reports. Members add projects, attach standards and run checks. Viewers only look. Everyone who was a member is now a maintainer, so nobody loses anything; new invitations start as Member

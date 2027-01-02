@@ -1,0 +1,25 @@
+name: EC2 Requires IMDSv2
+description: >
+  EC2 instances and launch templates accept only version 2 of the metadata
+  service. With version 1, a page that fetches any URL can be tricked into
+  handing out the instance's credentials, as at Capital One in 2019.
+fix: "Add `metadata_options { http_tokens = \"required\" }`."
+importance: major
+labels: [terraform, aws, security]
+technologies: [Terraform]
+controls: {SOC 2: [CC6.1, CC6.6], ISO 27001: [A.8.9], OWASP Top 10: ["A10:2021"], CWE: [CWE-918]}
+references: [https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      def problem(block, blocks):
+          if resources(blocks, "aws_ec2_instance_metadata_defaults"):
+              return None
+          options = block.nested("metadata_options")
+          value = options[0].get("http_tokens") if options else None
+          return None if value and value != "optional" else "still answers version 1"
+
+      return check_resources(project, ("aws_instance", "aws_launch_template"), problem, "Every instance requires version 2", "Instances that hand out credentials too easily", "EC2 instances")
+test_cases:
+  - {name: Required, files: {ec2.tf: "resource \"aws_instance\" \"a\" {\n  metadata_options {\n    http_tokens = \"required\"\n  }\n}\n"}, passes: true}
+  - {name: Not set, files: {ec2.tf: "resource \"aws_instance\" \"a\" {\n  ami = \"ami-1\"\n}\n"}, passes: false}

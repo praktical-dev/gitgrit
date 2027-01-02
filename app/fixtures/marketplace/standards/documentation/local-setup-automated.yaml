@@ -1,0 +1,22 @@
+name: Local Setup Is One Command
+description: >
+  The repository has a task runner, a dev container or a Compose file, so
+  starting the project is a command and not a page of instructions that has
+  drifted from the truth.
+fix: "Add a `make setup` / `make dev` target, a Taskfile or justfile, or a .devcontainer."
+importance: minor
+labels: [documentation]
+references: [https://containers.dev/, https://taskfile.dev/]
+helpers: [common]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      found = find(files, "makefile", "taskfile.y*ml", "justfile", "devcontainer.json", ".devcontainer.json", "docker-compose*.y*ml", "compose*.y*ml",
+                   "tiltfile", "skaffold.yaml", "flake.nix", "devenv.nix", "mise.toml", ".mise.toml", "*/bin/setup", "*/script/setup", "*/scripts/setup*",
+                   "*/script/bootstrap", "noxfile.py", "procfile.dev")
+      found += [f"{p} (dev script)" for p in find(files, "package.json")[:1] if '"dev"' in (project.get_repository_file_content(p) or "") or '"start"' in (project.get_repository_file_content(p) or "")]
+      return require(found, "Local setup is automated", "No task runner, dev container or Compose file for local setup")
+test_cases:
+  - {name: Makefile, files: {Makefile: "dev:\n\tgo run ."}, passes: true}
+  - {name: npm dev script, files: {package.json: '{"scripts":{"dev":"vite"}}'}, passes: true}
+  - {name: Nothing, files: {README.md: "First install these 12 things"}, passes: false}

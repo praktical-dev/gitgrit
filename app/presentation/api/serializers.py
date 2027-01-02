@@ -9,12 +9,17 @@ from rest_framework import serializers
 from app.domain import importance
 from app.domain.scoring import CommitScoreOutcome
 from app.domain.score_representation import ScoreTone
+from app.domain.technologies import Technology
 from app.presentation import importance_text
 
 EVENT_CHOICES = ["push", "pull_request", "tag"]
+TECHNOLOGY_CHOICES = [t.value for t in Technology]
 
 
 # --- Requests -------------------------------------------------------------
+
+IMPORTANCE_CHOICES = importance.choices()
+
 
 class StandardCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255)
@@ -23,6 +28,12 @@ class StandardCreateSerializer(serializers.Serializer):
         help_text="Python source defining evaluate(project).",
     )
     description = serializers.CharField(required=False, allow_blank=True, default="")
+    remediation = serializers.CharField(
+        required=False, allow_blank=True, default="", help_text="How to fix it, shown with a failed result."
+    )
+    references = serializers.ListField(
+        child=serializers.CharField(), required=False, default=list, help_text="Where to read more: web addresses."
+    )
     events = serializers.ListField(
         child=serializers.ChoiceField(choices=EVENT_CHOICES), required=False, default=list
     )
@@ -33,6 +44,10 @@ class StandardCreateSerializer(serializers.Serializer):
         help_text="Regex matched against the branch or tag. Empty matches all.",
     )
     languages = serializers.ListField(child=serializers.CharField(), required=False, default=list)
+    technologies = serializers.ListField(
+        child=serializers.ChoiceField(choices=TECHNOLOGY_CHOICES), required=False, default=list,
+        help_text="Only projects that use one of these (read from the project's files). Empty matches all.",
+    )
     labels = serializers.ListField(
         child=serializers.CharField(max_length=100), required=False, default=list
     )
@@ -45,11 +60,17 @@ class StandardUpdateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255, required=False)
     code = serializers.CharField(trim_whitespace=False, required=False)
     description = serializers.CharField(required=False, allow_blank=True)
+    remediation = serializers.CharField(required=False, allow_blank=True, help_text="How to fix it, shown with a failed result.")
+    references = serializers.ListField(child=serializers.CharField(), required=False, help_text="Where to read more: web addresses.")
     events = serializers.ListField(
         child=serializers.ChoiceField(choices=EVENT_CHOICES), required=False
     )
     ref_pattern = serializers.CharField(required=False, allow_blank=True)
     languages = serializers.ListField(child=serializers.CharField(), required=False)
+    technologies = serializers.ListField(
+        child=serializers.ChoiceField(choices=TECHNOLOGY_CHOICES), required=False,
+        help_text="Only projects that use one of these (read from the project's files). Empty matches all.",
+    )
     labels = serializers.ListField(child=serializers.CharField(max_length=100), required=False)
     draft = serializers.BooleanField(required=False)
     enabled = serializers.BooleanField(required=False)
@@ -187,6 +208,7 @@ class ActiveStandardSerializer(serializers.Serializer):
     draft = serializers.BooleanField()
     labels = serializers.ListField(child=serializers.CharField())
     languages = serializers.ListField(child=serializers.CharField())
+    technologies = serializers.ListField(child=serializers.CharField())
     last_execution = LastExecutionSerializer(allow_null=True)
 
 
@@ -200,6 +222,7 @@ class StandardSummarySerializer(serializers.Serializer):
     events = serializers.ListField(child=serializers.CharField())
     ref_pattern = serializers.CharField()
     languages = serializers.ListField(child=serializers.CharField())
+    technologies = serializers.ListField(child=serializers.CharField())
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
 
@@ -216,6 +239,8 @@ class StandardDetailSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
     description = serializers.CharField()
+    remediation = serializers.CharField(help_text="How to fix it, shown with a failed result.")
+    references = serializers.ListField(child=serializers.CharField(), help_text="Where to read more: web addresses.")
     code = serializers.CharField()
     enabled = serializers.BooleanField()
     draft = serializers.BooleanField()
@@ -244,10 +269,13 @@ class StandardMutationSerializer(serializers.Serializer):
 
 
 class StandardTestResultSerializer(serializers.Serializer):
-    passed = serializers.BooleanField()
-    score = serializers.IntegerField()
+    passed = serializers.BooleanField(required=False)
+    score = serializers.IntegerField(required=False)
     message = serializers.CharField()
-    details = serializers.DictField()
+    details = serializers.DictField(required=False)
+    applicable = serializers.BooleanField(
+        required=False, help_text="False when the standard found nothing to check: it then has no passed or score."
+    )
 
 
 class UserRefSerializer(serializers.Serializer):
@@ -300,7 +328,7 @@ class CheckResultSerializer(serializers.Serializer):
     standard_id = serializers.UUIDField(allow_null=True)
     standard_name = serializers.CharField()
     status = serializers.ChoiceField(choices=["running", "passed", "failed", "error", "skipped"])
-    score = serializers.IntegerField(allow_null=True, help_text="Null while running.")
+    score = serializers.IntegerField(allow_null=True, help_text="Null while running, and when the standard does not apply (skipped).")
     message = serializers.CharField()
     branch = serializers.CharField()
     commit_sha = serializers.CharField(help_text="Empty until the run is pinned to a commit.")
@@ -564,22 +592,16 @@ class MarketplaceStandardSerializer(serializers.Serializer):
     description = serializers.CharField()
     version = serializers.IntegerField()
     labels = serializers.ListField(child=serializers.CharField())
+    recommended_importance = serializers.ChoiceField(choices=IMPORTANCE_CHOICES)
+    remediation = serializers.CharField(help_text="How to fix it, shown with a failed result.")
+    references = serializers.ListField(child=serializers.CharField(), help_text="Where to read more: web addresses.")
     installed_standard_id = serializers.UUIDField(
         allow_null=True, help_text="This workspace's copy, when installed."
     )
     update_available = serializers.BooleanField()
 
 
-class MarketplacePackSerializer(serializers.Serializer):
-    slug = serializers.CharField()
-    name = serializers.CharField()
-    description = serializers.CharField()
-    icon = serializers.CharField(allow_blank=True)
-    standards = MarketplaceStandardSerializer(many=True)
-
-
 class MarketplaceSerializer(serializers.Serializer):
-    packs = MarketplacePackSerializer(many=True)
     standards = MarketplaceStandardSerializer(many=True)
 
 
@@ -587,12 +609,6 @@ class InstalledStandardSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
     created = serializers.BooleanField(help_text="False when the workspace already had it.")
-
-
-class PackInstallSerializer(serializers.Serializer):
-    pack = serializers.CharField()
-    installed = InstalledStandardSerializer(many=True)
-    skipped = InstalledStandardSerializer(many=True, help_text="Already in the workspace.")
 
 
 class MarketplaceUpdateSerializer(serializers.Serializer):

@@ -1,0 +1,26 @@
+name: CI Runs Before Merge
+description: >
+  The pipeline runs on pull or merge requests, not only after merging.
+  Otherwise the main branch is where problems are found, and everyone pulls
+  them.
+fix: "Add `on: pull_request` (GitHub) or a rule for `merge_request_event` (GitLab), and make the check required on the main branch."
+importance: required
+labels: [ci-cd, quality, compliance]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29, A.8.32], NIST SSDF: [PW.8], OpenSSF Scorecard: [CI-Tests]}
+references: [https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request]
+helpers: [common, ci, workflows]
+code: |
+  def evaluate(project):
+      texts = ci_files(project)
+      if not texts:
+          return lacking("No CI pipeline")
+      found = [p for p, _, d in workflows(project) if {"pull_request", "merge_group"} & set(triggers_of(d))]
+      others = {p: t for p, t in texts.items() if not p.startswith(".github/")}
+      found += mentions(others, r"merge_request_event", r"merge_requests", r"pull-requests:", r"^\s*pr:", r"changeRequest\(\)", r"pull_request", r"Workflows/MergeRequest-Pipelines", r"MergeRequest-Pipelines")
+      # These build every branch on their own, so they build the request's branch too.
+      found += [p for p in others if p.startswith((".circleci/", ".travis", "Jenkinsfile", ".buildkite/")) or (p == ".gitlab-ci.yml" and "only:" not in others[p] and "workflow:" not in others[p])]
+      return require(found, "CI runs before merge", "The pipeline runs only after merging")
+test_cases:
+  - {name: On pull requests, files: {.github/workflows/ci.yml: "on: [pull_request]\njobs: {}\n"}, passes: true}
+  - {name: Only on main, files: {.github/workflows/ci.yml: "on:\n  push: {branches: [main]}\njobs: {}\n"}, passes: false}
+  - {name: GitLab branches, files: {.gitlab-ci.yml: "test:\n  script: make test\n"}, passes: true}

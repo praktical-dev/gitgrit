@@ -14,7 +14,7 @@
   <div class="flex flex-wrap items-center gap-x-3 gap-y-2 mt-2">
     <h1 class="text-3xl font-bold">{{ execution.standard_name }}</h1>
     {% include "partials/execution_status_badge.html" with execution=execution %}
-    {% if execution.status != 'running' %}
+    {% if execution.status != 'running' and execution.status != 'skipped' %}
       <span class="text-sm opacity-70">Score: {% standard_result_score execution.score size="sm" toned=False %}</span>
     {% endif %}
   </div>
@@ -26,14 +26,15 @@
   {% endif %}
 </div>
 
-{% if execution.status != 'running' %}
+{# A run ended for the project's technologies never looked at anything: its message says it all. #}
+{% if execution.status != 'running' and not execution.status == 'skipped' or evidence_items %}
 <div class="card bg-base-100 shadow-xl mb-6 scroll-mt-20" id="evidence">
   <div class="card-body">
     <div class="flex flex-wrap items-center gap-3">
       <h2 class="card-title">Evidence</h2>
       {% include "partials/evidence_standing_badge.html" with summary=evidence_summary %}
     </div>
-    <p class="text-sm opacity-70">Why this {% if execution.status == 'passed' %}passed{% elif execution.status == 'failed' %}failed{% else %}result stands{% endif %}{% if evidence_items %}, at exact locations in commit <code>{{ evidence_items.0.row.revision|slice:":12" }}</code>. GitGrit re-read each one itself after the run.{% else %}.{% endif %}</p>
+    <p class="text-sm opacity-70">Why this {% if execution.status == 'passed' %}passed{% elif execution.status == 'failed' %}failed{% elif execution.status == 'skipped' %}does not apply{% else %}result stands{% endif %}{% if evidence_items %}, at exact locations in commit <code>{{ evidence_items.0.row.revision|slice:":12" }}</code>. GitGrit re-read each one itself after the run.{% else %}.{% endif %}</p>
 
     {% if evidence_items %}
       <div class="mt-2">{% include "partials/evidence_list.html" with items=evidence_items one_commit=True %}</div>

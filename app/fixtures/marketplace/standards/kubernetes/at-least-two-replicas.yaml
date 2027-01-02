@@ -1,0 +1,31 @@
+name: At Least Two Replicas
+description: >
+  Each Deployment that serves a port runs two or more pods, or has an
+  autoscaler that keeps two. With one, every node upgrade is an outage.
+fix: "Set `replicas: 2`, or an autoscaler with `minReplicas: 2`. In a file for development only, leave this standard off."
+importance: major
+labels: [kubernetes, reliability, scaling]
+technologies: [Kubernetes]
+controls: {SOC 2: [A1.1, A1.2], ISO 27001: [A.8.14]}
+references: [https://kubernetes.io/docs/concepts/workloads/controllers/deployment/, https://kubernetes.io/docs/concepts/workloads/pods/disruptions/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      objects = manifests(project)
+      scaled = {str((o["spec"].get("scaleTargetRef") or {}).get("name")): o["spec"].get("minReplicas", o["spec"].get("minReplicaCount", 1))
+                for _, o in of_kind(objects, "HorizontalPodAutoscaler", "ScaledObject") if isinstance(o.get("spec"), dict)}
+      serving = [(where, w) for where, w, pod in workloads(objects) if w["kind"] in ("Deployment", "Rollout") and any(c.get("ports") for c in containers_of(pod, init=False))]
+      if not serving:
+          return not_applicable("no Deployment serves a port")
+      problems = []
+      for where, workload in serving:
+          count = scaled.get(str((workload.get("metadata") or {}).get("name")), workload["spec"].get("replicas", 1))
+          # Recreate says that two at once would be wrong.
+          alone = (workload["spec"].get("strategy") or {}).get("type") == "Recreate" if isinstance(workload["spec"].get("strategy"), dict) else False
+          if not templated(count) and not alone and isinstance(count, int) and count < 2 and "HELM_TEMPLATED" not in str(workload["spec"].get("replicas")) and not templated(workload["spec"]):
+              problems.append(f"{where}: {count} replica")
+      return verdict(problems, len(serving), "Every serving Deployment survives losing a pod", "Deployments with a single pod")
+test_cases:
+  - {name: Three, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1', ports: [{containerPort: 80}]}]\n"}, passes: true}
+  - {name: One by default, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1', ports: [{containerPort: 80}]}]\n"}, passes: false}
+  - {name: Autoscaled, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1', ports: [{containerPort: 80}]}]\n---\napiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata: {name: a}\nspec: {minReplicas: 2, maxReplicas: 9, scaleTargetRef: {kind: Deployment, name: a}}\n"}, passes: true}

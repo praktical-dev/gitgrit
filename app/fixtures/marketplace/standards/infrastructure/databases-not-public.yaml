@@ -1,0 +1,29 @@
+name: Databases Have No Public Address
+description: >
+  Managed databases can't be reached from the internet. A strong password
+  isn't enough: the next hole in the database engine may not ask for one.
+fix: "AWS: `publicly_accessible = false`. Google Cloud: `ipv4_enabled = false` with a private network. Azure: `public_network_access_enabled = false`."
+importance: required
+labels: [terraform, aws, gcp, security, database]
+technologies: [Terraform]
+controls: {SOC 2: [CC6.6], ISO 27001: [A.8.20, A.8.22], CWE: [CWE-668]}
+references: [https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_BestPractices.Security.html, https://cloud.google.com/sql/docs/postgres/private-ip]
+helpers: [common, terraform]
+code: |
+  import re
+
+  TYPES = ("aws_db_instance", "aws_rds_cluster_instance", "aws_redshift_cluster", "aws_dms_replication_instance", "google_sql_database_instance", "azurerm_mssql_server", "azurerm_mysql_flexible_server", "azurerm_postgresql_flexible_server", "azurerm_cosmosdb_account")
+
+  def evaluate(project):
+      def problem(block, blocks):
+          if block.get("publicly_accessible") == "true":
+              return "publicly_accessible is on"
+          if block.labels[0] == "google_sql_database_instance" and re.search(r"value\s*=\s*\"0\.0\.0\.0/0\"", block.body):
+              return "accepts every address on the internet"
+          if block.labels[0].startswith("azurerm") and block.get("public_network_access_enabled") == "true":
+              return "public_network_access_enabled is on"
+
+      return check_resources(project, TYPES, problem, "No database is on the internet", "Databases on the internet", "managed databases")
+test_cases:
+  - {name: Private, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  publicly_accessible = false\n}\n"}, passes: true}
+  - {name: Public, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  publicly_accessible = true\n}\n"}, passes: false}

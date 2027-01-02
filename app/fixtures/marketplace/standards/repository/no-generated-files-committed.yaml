@@ -1,0 +1,29 @@
+name: No Generated Files Committed
+description: >
+  Installed packages, compiled code and caches are not in Git. They bloat every
+  clone, cause merge conflicts nobody can resolve, and can hide code that no
+  one reviewed.
+fix: Add the folder to .gitignore, then `git rm -r --cached <folder>` and commit.
+importance: major
+labels: [git]
+controls: {ISO 27001: [A.8.4], NIST SSDF: [PS.1]}
+references: [https://git-scm.com/docs/gitignore]
+helpers: [common]
+code: |
+  import re
+
+  GENERATED = re.compile(
+      r"(^|/)(node_modules|bower_components|__pycache__|\.venv|venv|\.terraform|\.next|\.nuxt|\.gradle|\.pytest_cache|"
+      r"\.mypy_cache|\.ruff_cache|\.tox|\.nyc_output|htmlcov|[^/]+\.egg-info)/|\.(pyc|pyo|class|o)$"
+  )
+
+  def evaluate(project):
+      looked_for("*/node_modules/*", "*/__pycache__/*", "*/.venv/*", "*/venv/*", "*/.terraform/*", "*/.next/*", "*.pyc", "*.class", "*.o")
+      files = project.list_files()
+      # One line per generated folder, not one per file in it.
+      found = sorted({m.string[: m.end()] for m in map(GENERATED.search, files) if m})
+      return verdict(found, max(len(found), 1), "No generated files in Git", "Generated files are committed")
+test_cases:
+  - {name: Clean, files: {src/app.py: "", .gitignore: "node_modules/"}, passes: true}
+  - {name: node_modules committed, files: {node_modules/a/index.js: "", node_modules/b/index.js: ""}, passes: false}
+  - {name: Bytecode, files: {app/__pycache__/x.cpython-313.pyc: ""}, passes: false}

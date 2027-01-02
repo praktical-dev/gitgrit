@@ -1,0 +1,27 @@
+name: CPU and Memory Requested
+description: >
+  Every container says how much CPU and memory it needs. The scheduler places
+  pods by these numbers, and autoscaling divides by them; without them nodes
+  fill up by chance, and the wrong pods get evicted first.
+fix: "Add `resources: {requests: {cpu: 100m, memory: 256Mi}}`, taken from a week of real use."
+importance: required
+labels: [kubernetes, reliability, scaling, cost]
+technologies: [Kubernetes]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.6]}
+references: [https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          resources = container.get("resources") or {}
+          asked = resources.get("requests") or {} if isinstance(resources, dict) else resources
+          if templated(resources) or templated(asked):
+              return None
+          limits = resources.get("limits") or {}
+          missing = [k for k in ("cpu", "memory") if k not in asked and k not in limits]
+          return f"requests no {' or '.join(missing)}" if missing else None
+
+      return check_containers(project, problem, "Every container requests CPU and memory", "Containers don't say what they need", init=False)
+test_cases:
+  - {name: Both, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', resources: {requests: {cpu: 100m, memory: 128Mi}}}]\n"}, passes: true}
+  - {name: Memory only, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', resources: {requests: {memory: 128Mi}}}]\n"}, passes: false}

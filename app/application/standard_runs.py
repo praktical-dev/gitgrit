@@ -27,12 +27,13 @@ from app.application.changed_paths import ChangedPaths
 from app.application import workspace_limits
 from app.application.event_bus import publish
 from app.application.scoring import branch_head, expected_standards, score_checks
-from app.application.standard_engine import StandardEngine, bare_ref, literal_ref
+from app.application.standard_engine import StandardEngine
 from app.application.standard_service import version_to_run
 from app.domain.events import DomainEvent, RepositoryPushed, StandardRunsQueued, StandardRunsTimedOut
 from app.domain import scoring
 from app.domain.identity import resolve_user
-from app.domain.models import CommitCheck, Project, ProjectStandard, Standard, StandardExecution
+from app.domain.models import CommitCheck, Project, ProjectStandard, Standard, StandardExecution, User
+from app.domain.standards import BranchFilter, FilterSubject
 from app.tasks import run_standards
 
 logger = logging.getLogger(__name__)
@@ -131,7 +132,7 @@ def queue_summary_message(
 def _branch(project: Project, ref: str) -> str:
     """The branch a run reads: its ref without the refs/heads/ prefix, or the
     project's default branch when it has none."""
-    return bare_ref(ref) or project.default_branch
+    return BranchFilter.name_of(ref) or project.default_branch
 
 
 def enqueue_run(
@@ -147,6 +148,7 @@ def enqueue_run(
     skip_running: bool = True,
     expected=None,
     plan: scoring.CheckPlan | None = None,
+    left_out=(),
 ) -> dict | None:
     """Queue ``standards`` to run on ``project`` in the background.
 
@@ -167,6 +169,11 @@ def enqueue_run(
     its standard's importance on the project. A ``plan``
     (``scoring.CheckPlan``) says it instead, with the standards the check
     carries from earlier runs rather than running them.
+
+    ``left_out`` are the standards not queued only because the project did not
+    have their languages or technologies when last looked at: the check
+    remembers them, and its job runs the ones the commit turns out to need
+    (``app.application.project_contents``).
 
     With ``skip_running`` (manual and coverage-change runs), standards that
     already have an in-flight execution on this project are left alone and
@@ -209,7 +216,7 @@ def enqueue_run(
     def _ref(standard: Standard) -> str:
         if ref is not None:
             return ref
-        return literal_ref((standard.criteria or {}).get("ref"))
+        return standard.filters.branch.one_branch
 
     executions: list[StandardExecution] = []
     if to_run:
@@ -236,32 +243,11 @@ def enqueue_run(
                         else expected_standards(project, branch)
                     ),
                     carried_standard_ids=list(plan.carried) if plan is not None else [],
+                    left_out_standard_ids=[str(s.pk) for s in left_out if _branch(project, _ref(s)) == branch],
                 )
-            importances = dict(
-                ProjectStandard.objects.filter(project=project).values_list("standard_id", "importance")
+            executions = _create_runs(
+                project, [(s, _ref(s), checks[_branch(project, _ref(s))]) for s in to_run]
             )
-            executions = StandardExecution.objects.bulk_create(
-                [
-                    StandardExecution(
-                        project=project,
-                        standard=standard,
-                        standard_name=standard.name,
-                        event_type=event_type,
-                        status=StandardExecution.Status.RUNNING,
-                        triggered_by=triggered_by,
-                        triggered_by_user=user,
-                        ref=_ref(standard),
-                        commit_check=checks[_branch(project, _ref(standard))],
-                        standard_version=version_to_run(standard),
-                        importance=importances.get(standard.pk, StandardExecution._meta.get_field("importance").default),
-                    )
-                    for standard in to_run
-                ]
-            )
-            publish(StandardRunsQueued(
-                project_id=str(project.pk), tenant_id=str(project.tenant_id),
-                trigger=event_type, count=len(executions),
-            ))
             run_standards.configure(lock=f"standards:{project.pk}").defer(
                 project_id=str(project.pk),
                 execution_ids=[str(e.pk) for e in executions],
@@ -287,6 +273,55 @@ def enqueue_run(
     }
 
 
+def _create_runs(project: Project, runs) -> list[StandardExecution]:
+    """RUNNING executions for ``runs`` ((standard, ref, its check) each), and
+    the announcement that they are queued."""
+    importances = dict(
+        ProjectStandard.objects.filter(project=project).values_list("standard_id", "importance")
+    )
+    executions = StandardExecution.objects.bulk_create(
+        [
+            StandardExecution(
+                project=project,
+                standard=standard,
+                standard_name=standard.name,
+                event_type=check.event_type,
+                status=StandardExecution.Status.RUNNING,
+                triggered_by=check.triggered_by,
+                triggered_by_user=check.triggered_by_user,
+                ref=ref,
+                commit_check=check,
+                standard_version=version_to_run(standard),
+                importance=importances.get(standard.pk, StandardExecution._meta.get_field("importance").default),
+            )
+            for standard, ref, check in runs
+        ]
+    )
+    if executions:
+        publish(StandardRunsQueued(
+            project_id=str(project.pk), tenant_id=str(project.tenant_id),
+            trigger=executions[0].event_type, count=len(executions),
+        ))
+    return executions
+
+
+def add_to_check(check: CommitCheck, standards) -> list[StandardExecution]:
+    """Make ``standards``, left out when ``check`` was queued, part of it
+    after all. Called by the check's own job, which then runs them. None when
+    the workspace has no runs left this month."""
+    project = check.project
+    if not workspace_limits.allow_runs(project.tenant, len(standards)):
+        return []
+    joining = [str(s.pk) for s in standards]
+    with transaction.atomic():
+        sibling = check.executions.order_by("created_at").first()
+        ref = sibling.ref if sibling else check.branch
+        check.expected_standard_ids = list(dict.fromkeys([*check.expected_standard_ids, *joining]))
+        check.left_out_standard_ids = [i for i in check.left_out_standard_ids if i not in joining]
+        check.save(update_fields=["expected_standard_ids", "left_out_standard_ids"])
+        return _create_runs(project, [(s, ref, check) for s in standards])
+
+
 def enqueue_manual_run(
     project: Project,
     standards,
@@ -299,10 +334,13 @@ def enqueue_manual_run(
     subscribers do. None when nothing is eligible."""
     if project.is_artifact and not project.artifact_commits.exists():
         return None  # nothing uploaded yet: no files to check
-    runnable = StandardEngine().runnable_standards(project, list(standards))
+    standards = list(standards)
+    engine = StandardEngine()
+    runnable = engine.runnable_standards(project, standards)
     if not runnable:
         return None
-    return enqueue_run(project, runnable, triggered_by=triggered_by, user=user)
+    left_out = engine.left_out_by_project(project, standards)
+    return enqueue_run(project, runnable, triggered_by=triggered_by, user=user, left_out=left_out)
 
 
 def _tell_delivery(event: DomainEvent, projects) -> None:
@@ -377,72 +415,98 @@ def enqueue_for_event(
                 )
             )
 
-        standards = engine.get_standards_for_project(
+        summary = queue_change(
             project,
-            event.event_type,
-            ref=event.ref,
-            target_ref=event.target_ref,
+            event_type=event.event_type,
+            ref=event.ref or "",
+            target_ref=event.target_ref or "",
+            commit_sha=event.commit_sha or "",
+            committed_at=event.committed_at or "",
+            triggered_by=event.actor or "",
+            user_id=str(actor_user.pk) if actor_user else "",
         )
-
-        if not standards:
-            logger.info(
-                "No standards matched event_type=%s ref=%s target_ref=%s "
-                "for project=%s (tenant=%s)",
-                event.event_type,
-                event.ref,
-                event.target_ref,
-                project.name,
-                project.tenant.name,
-            )
-            continue
-
-        # A standard that runs only on its schedule never runs on a change;
-        # on the default branch its newest result is carried instead.
-        plan = change_plan(project, standards, event.ref or "")
-        standards = [s for s in standards if str(s.pk) in plan.run]
-        if not standards:
-            logger.info("Only scheduled standards matched %s on project=%s", event.event_type, project.name)
-            continue
-
-        # Under the project's lock, so CI asking for the same commit
-        # (``commit_checks.check_commit``) and this event decide one at a time.
-        with checking_commits_of(project):
-            if change_check_answers(project, event.commit_sha, _branch(project, event.ref or ""), plan.expected):
-                # CI, or the commit's push or pull request, already started a
-                # check that covers what this event would run: running it
-                # again would run (and count) the same standards twice.
-                logger.info(
-                    "Commit %s on project=%s is already checked for this change; not running it again (event=%s)",
-                    event.commit_sha[:7],
-                    project.name,
-                    event.event_type,
-                )
-                continue
-            logger.info(
-                "Queueing %d standard(s) for project '%s' (event=%s)",
-                len(standards),
-                project.name,
-                event.event_type,
-            )
-            # Every event gets its own run — a push while the previous push's run
-            # is still in flight must not be dropped (skip_running=False); the
-            # per-project job lock serializes them instead.
-            summary = enqueue_run(
-                project,
-                standards,
-                event_type=event.event_type,
-                triggered_by=event.actor or "",
-                user=actor_user,
-                ref=event.ref or "",
-                commit_sha=event.commit_sha,
-                committed_at=parse_datetime(event.committed_at) if event.committed_at else None,
-                skip_running=False,
-                plan=plan,
-            )
         if summary:
             queued.extend(summary["executions"])
 
     return queued
+
+
+def queue_change(
+    project: Project,
+    *,
+    event_type: str,
+    ref: str,
+    target_ref: str = "",
+    commit_sha: str = "",
+    committed_at: str = "",
+    triggered_by: str = "",
+    user_id: str = "",
+    contents: FilterSubject | None = None,
+) -> dict | None:
+    """Queue what a push or pull request runs on ``project``; the enqueue
+    summary, None when nothing runs. Plain values only: a change whose only
+    standards are for languages or technologies the project did not have goes
+    to the background to be looked at (``ContentsLookout``), unless it just
+    was and ``contents`` is what it holds."""
+    from app.application.project_contents import ContentsLookout
+
+    engine = StandardEngine()
+    standards = engine.get_standards_for_project(
+        project, event_type, ref=ref, target_ref=target_ref, contents=contents
+    )
+    scheduled_only = _scheduled_only_ids(project)
+    left_out = [
+        s
+        for s in engine.left_out_by_project(
+            project, project.standards.all(), event_type, ref=ref, target_ref=target_ref, contents=contents
+        )
+        if str(s.pk) not in scheduled_only
+    ]
+    # A standard that runs only on its schedule never runs on a change;
+    # on the default branch its newest result is carried instead.
+    plan = change_plan(project, standards, ref)
+    standards = [s for s in standards if str(s.pk) in plan.run]
+    if not standards:
+        logger.info(
+            "No standards matched event_type=%s ref=%s target_ref=%s for project=%s (tenant=%s)",
+            event_type, ref, target_ref, project.name, project.tenant.name,
+        )
+        if left_out and contents is None:
+            ContentsLookout(project).ask({
+                "event_type": event_type, "ref": ref, "target_ref": target_ref, "commit_sha": commit_sha,
+                "committed_at": committed_at, "triggered_by": triggered_by, "user_id": user_id,
+            })
+        return None
+
+    # Under the project's lock, so CI asking for the same commit
+    # (``commit_checks.check_commit``) and this event decide one at a time.
+    with checking_commits_of(project):
+        if change_check_answers(project, commit_sha, _branch(project, ref), plan.expected):
+            # CI, or the commit's push or pull request, already started a
+            # check that covers what this event would run: running it
+            # again would run (and count) the same standards twice.
+            logger.info(
+                "Commit %s on project=%s is already checked for this change; not running it again (event=%s)",
+                commit_sha[:7], project.name, event_type,
+            )
+            return None
+        logger.info("Queueing %d standard(s) for project '%s' (event=%s)", len(standards), project.name, event_type)
+        # Every event gets its own run — a push while the previous push's run
+        # is still in flight must not be dropped (skip_running=False); the
+        # per-project job lock serializes them instead.
+        return enqueue_run(
+            project,
+            standards,
+            event_type=event_type,
+            triggered_by=triggered_by,
+            user=User.objects.filter(pk=user_id).first() if user_id else None,
+            ref=ref,
+            commit_sha=commit_sha,
+            committed_at=parse_datetime(committed_at) if committed_at else None,
+            skip_running=False,
+            plan=plan,
+            left_out=left_out,
+        )
 
 
 def _scheduled_only_ids(project: Project) -> set[str]:

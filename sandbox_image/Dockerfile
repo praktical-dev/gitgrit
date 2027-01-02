@@ -20,6 +20,7 @@ COPY providers/ /providers/
 COPY project_context.py /project_context.py
 COPY standard_log.py /standard_log.py
 COPY evidence.py /evidence.py
+COPY named_evidence.py /named_evidence.py
 COPY llm_client/ /llm_client/
 COPY llm.py /llm.py
 COPY entrypoint.py /entrypoint.py

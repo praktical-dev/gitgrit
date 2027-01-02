@@ -1,0 +1,110 @@
+{% load filter_search_tags label_tags smart_table_tags %}
+{% comment %}The Marketplace's standards as one smart table. Needs ``rows``
+(MarketplaceRow).{% endcomment %}
+{# A smart table: filtered by the filter search, sorted and grouped in place, bulk-installed (app.presentation.smart_table). #}
+<div class="card bg-base-100 shadow-xl" data-filter-scope data-smart-list>
+  <div class="card-body">
+    {% marketplace_filter_search rows as list_filter_search %}
+    {% filter_search list_filter_search label="Filter the Marketplace" query=request.GET.q %}
+    {% marketplace_smart_table as table %}
+    <div data-smart-table data-tour="install-standards">
+      {% smart_table_toolbar table %}
+      <div class="overflow-x-auto lg:overflow-visible">
+        <table class="table gg-smart-table">
+          <thead>
+            <tr data-bulk-header>
+              {% if can.manage_standards %}{% include "partials/bulk_select_cell.html" with noun="standard" %}{% else %}<th class="gg-smart-select"></th>{% endif %}
+              <th data-smart-sort="name">Name</th>
+              <th data-smart-sort="importance">Importance</th>
+              <th>Labels</th>
+              <th data-smart-sort="version">Version</th>
+              <th data-smart-sort="status" class="text-right">Installed</th>
+            </tr>
+            {# Replaces the header row while any standard is selected (bulk install). #}
+            {% if can.manage_standards %}
+            <tr class="hidden gg-bulk-bar" data-bulk-bar>
+              {% include "partials/bulk_select_cell.html" with noun="standard" %}
+              <th colspan="5">
+                {% url 'bulk_install_marketplace' as bulk_url %}
+                <div class="flex flex-wrap items-center gap-2 font-normal normal-case text-sm">
+                  <span class="mr-2 font-semibold"><span data-selected-count></span> selected</span>
+                  <button type="button" class="gg-filter-menu-button" hx-post="{{ bulk_url }}" hx-swap="none" hx-vals='{"action": "install"}'>Install</button>
+                  <button type="button" class="gg-filter-menu-button" hx-post="{{ bulk_url }}" hx-swap="none" hx-vals='{"action": "update"}'
+                          title="Update the installed ones that have a newer version">Update</button>
+                  <button type="button" class="link link-hover ml-auto opacity-70" data-bulk-clear>Clear selection</button>
+                </div>
+              </th>
+            </tr>
+            {% endif %}
+          </thead>
+          <tbody data-smart-table-body>
+            {% for row in rows %}
+              {% with mp=row.standard %}
+              <tr class="gg-smart-row" data-marketplace-row
+                  data-filter-row data-smart-row data-smart-id="{{ mp.pk }}"
+                  data-filter-is="{{ row.status }}"
+                  data-filter-importance="{{ mp.recommended_importance }}"
+                  data-filter-framework="{{ row.framework_names|lower }}"
+                  data-filter-label="{{ row.label_names|lower }}"
+                  data-filter-author="{{ row.author|lower }}"
+                  data-filter-event="{{ row.event_values }}"
+                  data-filter-name="{{ mp.name|lower }}"
+                  data-filter-description="{{ mp.description|lower }}"
+                  data-sort-name="{{ mp.name|lower }}"
+                  data-sort-importance="{{ row.sort_importance }}"
+                  data-sort-status="{{ row.sort_status }}"
+                  data-sort-author="{{ row.author|lower }}"
+                  data-sort-version="{{ mp.version }}"
+                  data-sort-updated="{{ mp.updated_at|date:'U' }}"
+                  data-group-importance="{{ mp.recommended_importance }}"
+                  data-group-framework="{{ row.framework_names }}"
+                  data-group-label="{{ row.label_names }}"
+                  data-group-author="{{ row.author }}"
+                  data-group-status="{{ row.status }}">
+                <td class="gg-smart-select">{% if can.manage_standards %}<input type="checkbox" class="checkbox checkbox-sm" data-row-select value="{{ mp.pk }}" aria-label="Select {{ mp.name }}">{% endif %}</td>
+                <td class="max-w-xs">
+                  <a href="{% url 'marketplace_standard_preview' mp.slug %}" class="link link-hover font-medium">{{ mp.name }}</a>
+                  {% if mp.description %}
+                    <p class="text-xs opacity-60 truncate">{{ mp.description }}</p>
+                  {% endif %}
+                </td>
+                <td class="text-sm whitespace-nowrap">
+                  <button type="button" class="inline-flex items-center gap-1 link link-hover" title="Recommended importance. Filter by it"
+                          data-filter-toggle="importance" data-filter-value="{{ mp.recommended_importance }}">
+                    {% include "partials/importance_icon.html" with value=mp.recommended_importance %}{{ mp.get_recommended_importance_display }}</button>
+                </td>
+                <td>
+                  <div class="flex flex-wrap gap-1">
+                    {% for label in mp.suggested_labels %}
+                      {% label_chip label filters=True %}
+                    {% endfor %}
+                  </div>
+                </td>
+                <td><span class="badge badge-ghost badge-sm">v{{ mp.version }}</span></td>
+                <td class="text-right whitespace-nowrap">
+                  {% if row.status == "update" %}
+                    {% if can.manage_standards %}<form method="post" action="{% url 'update_marketplace_standard' mp.slug %}" class="inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-warning btn-xs" title="Installed v{{ row.installed.source_version }}">Update to v{{ mp.version }}</button>
+                    </form>{% endif %}
+                  {% elif row.status == "installed" %}
+                    <a href="{% url 'standard_detail' row.installed.pk %}" class="badge badge-success badge-sm link-hover">Installed</a>
+                  {% else %}
+                    {% if can.manage_standards %}<form method="post" action="{% url 'install_marketplace_standard' mp.slug %}" class="inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-primary btn-xs">Install</button>
+                    </form>{% endif %}
+                  {% endif %}
+                </td>
+              </tr>
+              {% endwith %}
+            {% endfor %}
+            <tr class="hidden" data-filter-empty>
+              <td colspan="6"><p class="text-sm opacity-70">No standards match these filters.</p></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

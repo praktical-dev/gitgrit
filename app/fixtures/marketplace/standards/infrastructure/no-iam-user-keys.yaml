@@ -1,0 +1,22 @@
+name: No IAM Users With Access Keys
+description: >
+  Terraform creates no IAM access keys. They never expire, and Terraform also
+  writes them to the state in plain text. Workloads take a role, and people
+  sign in with SSO.
+fix: Replace the user with a role (OIDC for CI, IRSA or Pod Identity for EKS, an instance profile for EC2), then delete the key.
+importance: major
+labels: [terraform, aws, security, secrets, access-control]
+technologies: [Terraform]
+controls: {SOC 2: [CC6.1], ISO 27001: [A.5.16, A.5.17], CWE: [CWE-798]}
+references: [https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#bp-workloads-use-roles]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      blocks = terraform(project)
+      if not any(b.kind == "resource" and b.labels[:1] and b.labels[0].startswith("aws_") for b in blocks):
+          return not_applicable("no AWS resources in Terraform")
+      found = resources(blocks, "aws_iam_access_key", "aws_iam_user_login_profile")
+      return verdict([f"{b}: a credential that never expires" for b in found], max(len(found), 1), "No long-lived AWS credentials", "Long-lived AWS credentials")
+test_cases:
+  - {name: A role, files: {iam.tf: "resource \"aws_iam_role\" \"a\" {\n}\n"}, passes: true}
+  - {name: A key, files: {iam.tf: "resource \"aws_iam_access_key\" \"a\" {\n  user = \"ci\"\n}\n"}, passes: false}

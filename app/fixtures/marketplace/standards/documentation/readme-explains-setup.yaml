@@ -1,0 +1,31 @@
+name: README Explains Setup and Use
+description: >
+  The README says how to install or run the project, and how to use it. A new
+  engineer should get from clone to running without asking anyone.
+fix: Add "Getting started" and "Usage" sections with commands that can be copied.
+importance: major
+labels: [documentation]
+controls: {ISO 27001: [A.5.37]}
+references: [https://www.makeareadme.com/]
+helpers: [common]
+code: |
+  import re
+
+  TOPICS = {
+      "how to set it up": r"install|set.?up|getting started|quick.?start|prerequisites|requirements|run(ning)? (it|locally)|local development|development",
+      "how to use it": r"usage|how to|examples?|quick.?start|getting started|commands|api\b|configuration|tutorial|documentation|running|deploy",
+  }
+
+  def evaluate(project):
+      readme = [p for p in project.list_files() if re.match(r"readme(\.\w+)?$", p, re.I)]
+      text = project.get_file_content(readme[0]) if readme else None
+      if not text:
+          return lacking("No README to read")
+      headings = " | ".join(re.findall(r"^(?:#+|=+)\s*(.+)$", text, re.M) + re.findall(r"^(.+)\n[=\-~]{3,}\s*$", text, re.M)
+                            + re.findall(r"<h\d[^>]*>(.*?)</h\d>", text, re.I | re.S))
+      missing = [f"{readme[0]}: no section on {topic}" for topic, words in TOPICS.items() if not re.search(words, headings, re.I)]
+      return verdict(missing, len(TOPICS), "The README covers setup and use", "The README leaves out the basics")
+test_cases:
+  - {name: Both sections, files: {README.md: "# App\n## Installation\n`make`\n## Usage\n`app run`\n"}, passes: true}
+  - {name: Title only, files: {README.md: "# App\nAn app.\n"}, passes: false, score: 0}
+  - {name: Setup only, files: {README.md: "# App\n## Install\n`make`\n"}, passes: false, score: 50}

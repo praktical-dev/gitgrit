@@ -20,7 +20,7 @@ const SENTENCE =
 const FAQ = [
   [
     "What is GitGrit?",
-    "GitGrit is an open-source engineering standards platform. You write each standard as short, readable code, or pick a ready-made pack. GitGrit checks every GitHub and GitLab repo against them on every push, pull request and tag, and gives each repo a grade from A+ to F.",
+    "GitGrit is an open-source engineering standards platform. You write each standard as short, readable code, or pick ready-made ones. GitGrit checks every GitHub and GitLab repo against them on every push, pull request and tag, and gives each repo a grade from A+ to F.",
   ],
   [
     "How is GitGrit different from an AI code reviewer like CodeRabbit?",
@@ -51,9 +51,9 @@ const LLMS_TXT = `# GitGrit
 GitGrit is not an AI code reviewer. AI reviewers such as CodeRabbit comment on one pull request at a time. GitGrit checks the whole repository against the same standards everywhere, including repositories nobody is changing, and shows every repository's grade on one screen.
 
 ## Start here
-- [Quick Start](https://gitgrit.dev/getting-started/quickstart/): connect GitHub or GitLab, install a standards pack, see your first grade in about 10 minutes
+- [Quick Start](https://gitgrit.dev/getting-started/quickstart/): connect GitHub or GitLab, install ready-made standards, see your first grade in about 10 minutes
 - [Writing Standards](https://gitgrit.dev/getting-started/standards/): standards are short Python functions, or an LLM check when a rule needs judgment
-- [Standard Marketplace](https://gitgrit.dev/features/marketplace/): ready-made packs (Repository Hygiene, Documentation Standards, Git Hygiene, Security Essentials, Agentic Standards, Node.js, Python, Docker)
+- [Standard Marketplace](https://gitgrit.dev/features/marketplace/): over 200 ready-made standards by label: security, compliance, Kubernetes, Docker, Python, JavaScript, CI/CD and more
 - [Adding Projects](https://gitgrit.dev/getting-started/projects/): connect a platform, add repositories, how the A+ to F grade is calculated
 - [Command Line](https://gitgrit.dev/getting-started/cli/): the \`gitgrit\` CLI, and a CI gate with \`gitgrit check --wait\`
 - [Self-hosting](https://gitgrit.dev/self-hosting/)
@@ -101,9 +101,9 @@ GitGrit is not an AI code reviewer. AI reviewers such as CodeRabbit comment on o
 ${FAQ_PLAIN}
 
 ## Start here
-- [Quick Start](https://gitgrit.dev/getting-started/quickstart/): connect GitHub or GitLab, install a standards pack, see your first grade in about 10 minutes
+- [Quick Start](https://gitgrit.dev/getting-started/quickstart/): connect GitHub or GitLab, install ready-made standards, see your first grade in about 10 minutes
 - [Writing Standards](https://gitgrit.dev/getting-started/standards/): standards are short Python functions, or an LLM check when a rule needs judgment
-- [Standard Marketplace](https://gitgrit.dev/features/marketplace/): ready-made packs (Repository Hygiene, Documentation Standards, Git Hygiene, Security Essentials, Agentic Standards, Node.js, Python, Docker)
+- [Standard Marketplace](https://gitgrit.dev/features/marketplace/): over 200 ready-made standards by label: security, compliance, Kubernetes, Docker, Python, JavaScript, CI/CD and more
 - [Adding Projects](https://gitgrit.dev/getting-started/projects/): connect a platform, add repositories, how the A+ to F grade is calculated
 - [Command Line](https://gitgrit.dev/getting-started/cli/): the \`gitgrit\` CLI, and a CI gate with \`gitgrit check --wait\`
 - [Self-hosting](https://gitgrit.dev/self-hosting/)

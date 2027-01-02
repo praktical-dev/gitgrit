@@ -1,0 +1,43 @@
+name: Base Image Still Gets Security Fixes
+description: >
+  The base image's system or language version hasn't reached its end of life.
+  After that date no fixes come, so every new hole in it stays open in your
+  image.
+fix: Move to a supported release; the result names the date support ended.
+importance: required
+labels: [docker, security, vulnerabilities]
+technologies: [Docker]
+controls: {SOC 2: [CC7.1], ISO 27001: [A.8.8], OWASP Top 10: ["A06:2021"], CWE: [CWE-1104]}
+references: [https://endoflife.date/]
+helpers: [common, dockerfile, end_of_life]
+code: |
+  import re
+
+  DEBIAN = {"trixie": "13", "bookworm": "12", "bullseye": "11", "buster": "10", "stretch": "9"}
+  UBUNTU = {"noble": "24.04", "jammy": "22.04", "focal": "20.04", "bionic": "18.04"}
+  LANGUAGES = {"node": "node", "python": "python", "golang": "go", "ruby": "ruby", "php": "php", "postgres": "postgresql"}
+
+  def evaluate(project):
+      def problems(steps):
+          for line, image in external_images(steps):
+              name, _, tag = image.split("@")[0].rpartition(":") if ":" in image.split("@")[0].rsplit("/", 1)[-1] else (image, "", "")
+              name = name.rsplit("/", 1)[-1]
+              parts = []
+              if name in LANGUAGES and re.match(r"\d", tag):
+                  parts.append((LANGUAGES[name], tag.split("-")[0]))
+              if name in ("debian", "ubuntu", "alpine") and re.match(r"\d", tag):
+                  parts.append((name, tag.split("-")[0]))
+              parts += [("debian", v) for k, v in DEBIAN.items() if k in tag] + [("ubuntu", v) for k, v in UBUNTU.items() if k in tag]
+              parts += [("alpine", v) for v in re.findall(r"alpine(\d+\.\d+)", tag)]
+              if name == "centos":
+                  yield line, f"{image}: CentOS Linux gets no security fixes any more"
+              for product, version in parts:
+                  known = end_of_life(product, version)
+                  if known and known[1] < date.today():
+                      yield line, f"{image}: {product} {known[0]} support ended on {known[1]}"
+
+      return check_dockerfiles(project, problems, "Every base image is still supported", "Base images past their end of life")
+test_cases:
+  - {name: Supported, files: {Dockerfile: "FROM debian:13-slim\n"}, passes: true}
+  - {name: Old Node, files: {Dockerfile: "FROM node:16-alpine\n"}, passes: false}
+  - {name: Old Debian by name, files: {Dockerfile: "FROM python:3.14-slim-buster\n"}, passes: false}

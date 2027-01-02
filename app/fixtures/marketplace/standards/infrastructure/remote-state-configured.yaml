@@ -1,0 +1,34 @@
+name: Remote State Configured
+description: >
+  Terraform keeps its state in a shared, encrypted backend with locking. With
+  state on a laptop, only one person can change production, until that laptop
+  is lost.
+fix: "Add a backend: S3 with `use_lockfile = true` and `encrypt = true`, GCS, azurerm, or HCP Terraform."
+importance: required
+labels: [terraform]
+technologies: [Terraform]
+controls: {SOC 2: [CC6.1, A1.2], ISO 27001: [A.8.13, A.8.24]}
+references: [https://developer.hashicorp.com/terraform/language/backend, https://developer.hashicorp.com/terraform/language/backend/s3#state-locking]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      blocks = terraform(project)
+      roots = {b.path.rpartition("/")[0] for b in blocks if b.kind == "provider"}
+      roots = {r for r in roots if not any(w in f"/{r}/" for w in ("/modules/", "/examples/", "/example/", "/test/", "/tests/"))}
+      if not roots:
+          return not_applicable("only reusable modules here")
+      if find(project.list_repository_files(), "terragrunt.hcl", "root.hcl"):
+          return require(["Terragrunt"], "State is remote", "")
+      backends = {b.path.rpartition("/")[0]: n for b in blocks if b.kind == "terraform" for n in b.nested("backend") + b.nested("cloud")}
+      problems = []
+      for folder in sorted(roots):
+          backend = backends.get(folder)
+          if backend is None or (backend.labels and backend.labels[0] == "local"):
+              problems.append(f"{folder or '.'}: state stays on one machine")
+          elif backend.labels and backend.labels[0] == "s3" and backend.body.strip() and not (backend.has("use_lockfile") or backend.has("dynamodb_table")):
+              problems.append(f"{folder or '.'}: two people can change the state at once (no locking)")
+      return verdict(problems, len(roots), "State is remote and locked", "State isn't shared safely")
+test_cases:
+  - {name: S3 with locking, files: {main.tf: "terraform {\n  backend \"s3\" {\n    bucket = \"s\"\n    use_lockfile = true\n  }\n}\nprovider \"aws\" {\n}\n"}, passes: true}
+  - {name: No backend, files: {main.tf: "provider \"aws\" {\n}\n"}, passes: false}
+  - {name: A module, files: {modules/a/main.tf: "provider \"aws\" {\n}\n"}, applies: false}

@@ -1,0 +1,24 @@
+name: Terraform Variables Documented
+description: >
+  Each variable has a type and a description. Together they are the module's
+  manual, and the type stops a wrong value before the plan.
+fix: "Add `type` and `description`. terraform-docs turns them into the README, and tflint can require them."
+importance: minor
+labels: [terraform, documentation, quality]
+technologies: [Terraform]
+references: [https://developer.hashicorp.com/terraform/language/style#variables, https://terraform-docs.io/]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      found = [b for b in terraform(project) if b.kind == "variable"]
+      if not found:
+          return not_applicable("no Terraform variables")
+      problems = []
+      for block in found:
+          missing = [k for k in ("type", "description") if not block.has(k)]
+          if missing:
+              problems.append(f"{block}: no {' or '.join(missing)}")
+      return verdict(problems, len(found), "Every variable has a type and a description", "Variables nobody explained")
+test_cases:
+  - {name: Documented, files: {variables.tf: "variable \"region\" {\n  type        = string\n  description = \"Where it runs\"\n}\n"}, passes: true}
+  - {name: Bare, files: {variables.tf: "variable \"region\" {}\n"}, passes: false}

@@ -1,0 +1,30 @@
+name: README Links Resolve
+description: >
+  Every relative link and image in the README points at a file that exists.
+  Broken links are the first sign that the documentation is not maintained.
+fix: Correct the path, or remove the link.
+importance: minor
+labels: [documentation]
+references: [https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes]
+helpers: [common]
+code: |
+  import posixpath
+  import re
+  from urllib.parse import unquote
+
+  def evaluate(project):
+      files = project.list_files()
+      readme = [p for p in files if re.match(r"readme\.(md|markdown)$", p, re.I)]
+      if not readme:
+          return not_applicable("no Markdown README")
+      text = re.sub(r"```.*?```|`[^`\n]*`", lambda m: "\n" * m.group(0).count("\n"), project.get_file_content(readme[0]) or "", flags=re.S)
+      known = set(files) | {p[:i] for p in files for i, c in enumerate(p) if c == "/"}
+      links = re.findall(r"\]\(\s*<?([^)\s>]+)", text)
+      local = [l for l in links if not re.match(r"[a-z][a-z0-9+.-]*:|#|//|/|\.\./", l, re.I) and "{" not in l]
+      broken = [f"{readme[0]}:{line_of(text, l)}: {l}" for l in local
+                if posixpath.normpath(unquote(re.split(r"[#?]", l)[0])) not in known | {"."}]
+      return verdict(broken, max(len(local), 1), f"All {len(local)} relative links resolve" if local else "No relative links to check", "Links point at files that don't exist")
+test_cases:
+  - {name: Good links, files: {README.md: "[Guide](docs/guide.md#top) [Site](https://example.com) ![](docs/)", docs/guide.md: ""}, passes: true}
+  - {name: Broken link, files: {README.md: "[Guide](docs/gone.md)"}, passes: false}
+  - {name: Link inside code, files: {README.md: "```\n[x](gone.md)\n```"}, passes: true}

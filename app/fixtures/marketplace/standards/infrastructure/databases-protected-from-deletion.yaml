@@ -1,0 +1,28 @@
+name: Databases Protected From Deletion
+description: >
+  Databases have deletion protection. One wrong `terraform destroy`, or a
+  renamed resource, then ends in an error and not in an empty company.
+fix: "Set `deletion_protection = true` (DynamoDB: `deletion_protection_enabled`), or `lifecycle { prevent_destroy = true }`."
+importance: major
+labels: [terraform, aws, gcp, reliability, database]
+technologies: [Terraform]
+controls: {SOC 2: [A1.2, CC8.1], ISO 27001: [A.8.13, A.8.32]}
+references: [https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle, https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html]
+helpers: [common, terraform]
+code: |
+  def evaluate(project):
+      def problem(block, blocks):
+          if block.get("replicate_source_db") or any(l.get("prevent_destroy") == "true" for l in block.nested("lifecycle")):
+              return None
+          value = block.get("deletion_protection_enabled" if block.labels[0] == "aws_dynamodb_table" else "deletion_protection")
+          # Google's provider protects unless it is told not to.
+          if value is None and block.labels[0].startswith("google"):
+              return None
+          return "one command can delete it" if value is None or is_false(value) else None
+
+      return check_resources(project, ("aws_db_instance", "aws_rds_cluster", "aws_docdb_cluster", "aws_dynamodb_table", "google_sql_database_instance"), problem,
+                             "Every database is protected", "Databases one command can delete", "managed databases")
+test_cases:
+  - {name: Protected, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  deletion_protection = true\n}\n"}, passes: true}
+  - {name: By lifecycle, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n  lifecycle {\n    prevent_destroy = true\n  }\n}\n"}, passes: true}
+  - {name: Not protected, files: {db.tf: "resource \"aws_db_instance\" \"a\" {\n}\n"}, passes: false}

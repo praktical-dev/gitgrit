@@ -1,0 +1,33 @@
+name: One Lockfile per Package
+description: >
+  A JavaScript or Python package has one lockfile, not two. With both
+  package-lock.json and yarn.lock, people test different versions depending on
+  the tool they use, and updates fix only one of them.
+fix: Choose one package manager, delete the other lockfile, and name the choice in package.json's packageManager.
+importance: major
+labels: [supply-chain]
+controls: {ISO 27001: [A.8.9]}
+references: [https://nodejs.org/api/packages.html#packagemanager]
+helpers: [common]
+code: |
+  from collections import defaultdict
+
+  FAMILIES = ({"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock", "npm-shrinkwrap.json"}, {"poetry.lock", "uv.lock", "pdm.lock", "pipfile.lock"})
+  SAME_TOOL = ({"bun.lockb", "bun.lock"}, {"package-lock.json", "npm-shrinkwrap.json"})
+
+  def evaluate(project):
+      looked_for("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock", "poetry.lock", "pipfile.lock")
+      folders = defaultdict(set)
+      for path in own_files(project.list_files()):
+          folder, _, name = path.rpartition("/")
+          if any(name.lower() in f for f in FAMILIES):
+              folders[folder].add(name.lower())
+      if not folders:
+          return not_applicable("no JavaScript or Python lockfile")
+      problems = [f"{folder or 'root'}: {' and '.join(sorted(names & family))}" for folder, names in folders.items() for family in FAMILIES
+                  if len(names & family) > 1 and (names & family) not in SAME_TOOL]
+      return verdict(problems, len(folders), "One lockfile per package", "Two package managers lock the same package")
+test_cases:
+  - {name: One, files: {package.json: "{}", pnpm-lock.yaml: ""}, passes: true}
+  - {name: Two, files: {package.json: "{}", package-lock.json: "{}", yarn.lock: ""}, passes: false}
+  - {name: None, files: {main.go: ""}, applies: false}

@@ -1,0 +1,24 @@
+name: Django Cache Is Shared
+description: >
+  The cache lives in Redis, Memcached or the database. Django's default is the
+  memory of each process, so with four workers there are four different
+  caches, and rate limits count to four times the number.
+fix: "Set `CACHES` to `django.core.cache.backends.redis.RedisCache`; the database backend works too, with no new server."
+importance: minor
+labels: [django, python, scaling]
+technologies: [Django]
+controls: {SOC 2: [A1.1]}
+references: [https://docs.djangoproject.com/en/stable/topics/cache/]
+helpers: [common, django_settings]
+code: |
+  import re
+
+  def evaluate(project):
+      settings = django_settings(project)
+      if not settings:
+          return not_applicable("no Django settings")
+      found = [f"{where}: {m.group(0)}" for where, node in assigned(settings, "CACHES") for m in [re.search(r"redis|memcached|DatabaseCache|valkey|cache_url|env\.cache|dynamodb|diskcache", __import__("ast").unparse(node), re.I)] if m]
+      return require(found, "All workers share one cache", "Each worker has its own cache in memory")
+test_cases:
+  - {name: Redis, files: {manage.py: "", app/settings.py: "CACHES = {'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache'}}\n"}, passes: true}
+  - {name: Default, files: {manage.py: "", app/settings.py: "DEBUG = False\n"}, passes: false}

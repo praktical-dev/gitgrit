@@ -206,8 +206,6 @@ class TestMarketplace(ManageAPITestCase):
             "app.MarketplaceStandard", slug="license-file", name="License File",
             code="def evaluate(project):\n    return {}\n", version=1, suggested_labels=[],
         )
-        self.pack = baker.make("app.MarketplacePack", slug="repo-hygiene", name="Repository Hygiene")
-        self.pack.standards.set([self.mp_readme, self.mp_license])
 
     def test_browsing_shows_what_this_workspace_installed(self):
         self.send("post", f"{self.ws}/marketplace/standards/readme-exists/install/")
@@ -217,17 +215,20 @@ class TestMarketplace(ManageAPITestCase):
         assert r.status_code == 200
         state = {x["slug"]: x["installed_standard_id"] is not None for x in r.json()["standards"]}
         assert state == {"readme-exists": True, "license-file": False}
-        assert [p["slug"] for p in r.json()["packs"]] == ["repo-hygiene"]
+        readme = r.json()["standards"][1]
+        assert readme["labels"] == ["docs"] and readme["recommended_importance"] == "major"
 
-    def test_a_pack_installs_what_is_missing(self):
-        self.send("post", f"{self.ws}/marketplace/standards/readme-exists/install/")
-
-        r = self.send("post", f"{self.ws}/marketplace/packs/repo-hygiene/install/")
-
-        assert r.status_code == 200
-        assert [x["name"] for x in r.json()["installed"]] == ["License File"]
-        assert [x["name"] for x in r.json()["skipped"]] == ["README Exists"]
-        assert Standard.objects.filter(tenant=self.tenant, source_marketplace_standard__isnull=False).count() == 2
+    def test_guidance_is_written_read_and_checked(self):
+        body = {"name": "Uses TLS", "code": "def evaluate(project):\n    return {}\n", "remediation": "Turn it on.",
+                "references": ["https://example.com/tls"]}
+        made = self.send("post", f"{self.ws}/standards/", body)
+        assert made.status_code == 201, made.content
+        url = f"{self.ws}/standards/{made.json()['id']}/"
+        assert self.get(url).json()["remediation"] == "Turn it on."
+        assert self.send("patch", url, {"references": ["javascript:alert(1)"]}).status_code == 400
+        assert self.send("patch", url, {"remediation": "Use 1.3."}).status_code == 200
+        saved = self.get(url).json()
+        assert (saved["remediation"], saved["references"]) == ("Use 1.3.", ["https://example.com/tls"])
 
     def test_installing_twice_returns_the_existing_copy(self):
         first = self.send("post", f"{self.ws}/marketplace/standards/readme-exists/install/").json()
@@ -241,13 +242,41 @@ class TestMarketplace(ManageAPITestCase):
         self.mp_readme.version = 2
         self.mp_readme.save()
 
-        pack = self.get(f"{self.ws}/marketplace/packs/repo-hygiene/").json()
-        assert {x["slug"]: x["update_available"] for x in pack["standards"]}["readme-exists"]
+        listed = self.get(f"{self.ws}/marketplace/").json()
+        assert {x["slug"]: x["update_available"] for x in listed["standards"]}["readme-exists"]
         r = self.send("post", f"{self.ws}/marketplace/standards/readme-exists/update/")
 
         assert r.status_code == 200 and r.json()["version"] == 2
 
     def test_unknown_slugs_are_404(self):
-        assert self.get(f"{self.ws}/marketplace/packs/nope/").status_code == 404
         assert self.send("post", f"{self.ws}/marketplace/standards/nope/install/").status_code == 404
         assert self.send("post", f"{self.ws}/marketplace/standards/license-file/update/").status_code == 404
+
+
+class TestStandardTechnologies(ManageAPITestCase):
+    CODE = "def evaluate(project):\n    return {'passed': True, 'score': 100, 'message': 'ok', 'details': {}}\n"
+
+    def create(self, **more):
+        return self.send("post", f"{self.ws}/standards/", {"name": "Limits set", "code": self.CODE, **more})
+
+    def test_are_set_read_and_changed(self):
+        made = self.create(events=["push"], technologies=["Kubernetes"])
+        assert made.status_code == 201, made.content
+        standard = Standard.objects.get(name="Limits set")
+        assert standard.filters.technology.technologies == ("Kubernetes",)
+
+        listed = {s["name"]: s["technologies"] for s in self.get(f"{self.ws}/standards/").json()}
+        assert listed == {"Limits set": ["Kubernetes"], "README Exists": []}
+
+        self.send("patch", f"{self.ws}/standards/{standard.pk}/", {"technologies": ["Docker"]})
+        standard.refresh_from_db()
+        assert standard.filters.technology.technologies == ("Docker",)
+        assert standard.filters.event.events == ("push",)
+
+    def test_an_unknown_one_is_refused(self):
+        assert self.create(technologies=["Kubernets"]).status_code == 400
+
+    def test_code_that_breaks_a_rule_is_refused_with_the_reason(self):
+        r = self.create(code="def evaluate(project, database):\n    return {}\n")
+        assert r.status_code == 400
+        assert "asks for “database”" in r.content.decode()

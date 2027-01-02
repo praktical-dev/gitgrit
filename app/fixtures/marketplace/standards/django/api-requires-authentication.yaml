@@ -1,0 +1,27 @@
+name: Django REST API Is Closed by Default
+description: >
+  Django REST framework requires a signed-in user unless a view says
+  otherwise. Its own default is open to everyone, so each new view is public
+  until someone remembers.
+fix: "Set `REST_FRAMEWORK = {\"DEFAULT_PERMISSION_CLASSES\": [\"rest_framework.permissions.IsAuthenticated\"]}`, and open public views one by one."
+importance: required
+labels: [django, python, api, security, access-control]
+technologies: [Django]
+controls: {SOC 2: [CC6.1], ISO 27001: [A.8.3, A.8.5], OWASP API: ["API2:2023", "API5:2023"], OWASP Top 10: ["A01:2021"], CWE: [CWE-862]}
+references: [https://www.django-rest-framework.org/api-guide/permissions/#setting-the-permission-policy]
+helpers: [common, django_settings]
+code: |
+  import ast
+  import re
+
+  def evaluate(project):
+      settings = django_settings(project)
+      if not re.search(r"['\"]rest_framework['\"]", written(settings)):
+          return not_applicable("Django REST framework isn't used")
+      rules = [(where, re.search(r"DEFAULT_PERMISSION_CLASSES'?:\s*([\[(].*?[\])])", ast.unparse(node), re.S)) for where, node in assigned(settings, "REST_FRAMEWORK")]
+      found = [f"{where}: {' '.join(m.group(1).split())[:100]}" for where, m in rules if m and "AllowAny" not in m.group(1) and m.group(1).strip("[]() ")]
+      return require(found, "Views need a signed-in user by default", "New API views are open to everyone by default")
+test_cases:
+  - {name: Closed, files: {manage.py: "", app/settings.py: "INSTALLED_APPS = ['rest_framework']\nREST_FRAMEWORK = {'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated']}\n"}, passes: true}
+  - {name: Default, files: {manage.py: "", app/settings.py: "INSTALLED_APPS = ['rest_framework']\n"}, passes: false}
+  - {name: AllowAny, files: {manage.py: "", app/settings.py: "INSTALLED_APPS = ['rest_framework']\nREST_FRAMEWORK = {'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny']}\n"}, passes: false}

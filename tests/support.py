@@ -43,12 +43,36 @@ class TmpPathMixin:
         self.tmp_path = Path(tmp.name)
 
 
-def head_commit_patch(head: dict | None = None):
-    """Stub the Git platform lookup the run job makes to pin a check queued
-    without a commit (a manual run) to its branch's head. Tests that run the
-    job must never reach the network; ``head`` ({sha, date}) is what the
-    "platform" says, nothing by default."""
-    return mock.patch("app.application.commit_checks.resolve_head_commit", return_value=head or {})
+class head_commit_patch:
+    """Stub the Git platform lookups the run job makes: pinning a check queued
+    without a commit (a manual run) to its branch's head, and reading the
+    repository's languages. Tests that run the job must never reach the
+    network; ``head`` ({sha, date}) is what the "platform" says, nothing by
+    default. ``languages`` is what it lists, none (unknown) by default."""
+
+    def __init__(self, head: dict | None = None, languages=()):
+        self.platform = mock.Mock()
+        self.platform.get_languages.return_value = list(languages)
+        self._patches = (
+            mock.patch("app.application.commit_checks.resolve_head_commit", return_value=head or {}),
+            mock.patch(
+                "app.application.project_contents.contents_scan.get_platform_client", return_value=self.platform
+            ),
+        )
+
+    def start(self):
+        for patch in self._patches:
+            patch.start()
+        return self
+
+    def stop(self):
+        for patch in reversed(self._patches):
+            patch.stop()
+
+    __enter__ = start
+
+    def __exit__(self, *_exc):
+        self.stop()
 
 
 class NoPlatformLookupsMixin:
@@ -90,10 +114,17 @@ def queued_standards_run_inline():
         stub.defer.side_effect = _run_now
         return stub
 
+    def _look_now(**_options):
+        stub = mock.Mock()
+        stub.defer.side_effect = tasks.look_at_project_contents.func
+        return stub
+
     with mock.patch(
         "app.application.standard_runs.run_standards.configure",
         side_effect=_configure,
-    ) as configure, head_commit_patch():
+    ) as configure, mock.patch(
+        "app.tasks.look_at_project_contents.configure", side_effect=_look_now,
+    ), head_commit_patch():
         yield configure
 
 

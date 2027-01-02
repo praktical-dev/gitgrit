@@ -1,0 +1,27 @@
+name: Security Policy Present
+description: >
+  SECURITY.md tells people how to report a vulnerability in private. Without
+  it, a researcher who finds a hole opens a public issue, or gives up.
+fix: Add a SECURITY.md with a private contact, the supported versions and how fast you answer.
+importance: major
+labels: [security, documentation, vulnerabilities]
+controls: {SOC 2: [CC2.3, CC7.4], ISO 27001: [A.5.24], NIST SSDF: [RV.1], OpenSSF Scorecard: [Security-Policy]}
+references: [https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/adding-a-security-policy-to-your-repository, https://github.com/ossf/scorecard/blob/main/docs/checks.md#security-policy]
+helpers: [common]
+code: |
+  import re
+
+  def evaluate(project):
+      paths = find(project.list_repository_files(), "security.md", "security.rst", "security.adoc", "security.txt")
+      paths = [p for p in paths if p.count("/") <= 2]
+      if not paths:
+          return lacking("No SECURITY.md says how to report a vulnerability")
+      text = project.get_repository_file_content(paths[0]) or ""
+      contact = re.search(r"[\w.+-]+@[\w-]+\.\w+|https?://|security advisor|private(ly)? (report|vulnerability)|report a vulnerability|contact:", text, re.I)
+      if contact:
+          return outcome(True, 100, f"{paths[0]} says how to report a vulnerability", {}, [paths[0]])
+      return outcome(False, 40, f"{paths[0]} names no contact or reporting address", {}, [paths[0]])
+test_cases:
+  - {name: With a contact, files: {SECURITY.md: "Write to security@example.com. We answer in 2 days."}, passes: true}
+  - {name: No contact, files: {SECURITY.md: "We take security seriously."}, passes: false, score: 40}
+  - {name: No file, files: {README.md: ""}, passes: false, score: 0}

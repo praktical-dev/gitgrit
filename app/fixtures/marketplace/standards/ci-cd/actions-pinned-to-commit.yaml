@@ -1,0 +1,39 @@
+name: Actions Pinned to a Commit
+description: >
+  Third-party GitHub Actions are pinned to a full commit SHA. A tag such as
+  @v4 can be moved to new code at any time; that is how the tj-actions attack
+  in March 2025 leaked the secrets of thousands of repositories.
+fix: "Use `uses: owner/action@<40-character sha> # v4.2.1`. Renovate and Dependabot keep pinned SHAs up to date."
+importance: major
+labels: [ci-cd, security, supply-chain]
+technologies: [GitHub Actions]
+controls: {SOC 2: [CC6.8, CC8.1], ISO 27001: [A.5.21, A.8.28], NIST SSDF: [PW.4], OWASP CI/CD: [CICD-SEC-3], OpenSSF Scorecard: [Pinned-Dependencies], CWE: [CWE-829]}
+references: [https://docs.github.com/en/actions/reference/security/secure-use, https://github.com/advisories/GHSA-mrrh-fwg8-r2c3]
+helpers: [common, ci]
+code: |
+  import re
+
+  # GitHub's own actions are held to the same trust as the runner itself; ./ and $/ are this repository.
+  TRUSTED = ("actions/", "github/", "./", "$/")
+
+  def evaluate(project):
+      texts = {p: t for p, t in ci_files(project).items() if p.startswith(".github/")}
+      if not texts:
+          return not_applicable("no GitHub Actions")
+      problems, checked = [], 0
+      for path, text in texts.items():
+          for number, line in enumerate(text.splitlines(), 1):
+              used = re.match(r"\s*(?:-\s*)?uses:\s*[\"']?([^\s\"'#]+)", line)
+              if not used or used.group(1).startswith(TRUSTED):
+                  continue
+              checked += 1
+              name, _, ref = used.group(1).partition("@")
+              pinned = re.fullmatch(r"[0-9a-f]{40}", ref) or (name.startswith("docker://") and "sha256:" in used.group(1))
+              if not pinned:
+                  problems.append(f"{path}:{number}: {used.group(1)}")
+      return verdict(problems, checked, "Every third-party action is pinned to a commit", "Actions can change without a commit here")
+test_cases:
+  - {name: Pinned, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - uses: acme/deploy@1234567890123456789012345678901234567890 # v2\n      - uses: actions/checkout@v5\n"}, passes: true}
+  - {name: Tag, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - uses: acme/deploy@v2\n"}, passes: false}
+  - {name: No Actions, files: {.gitlab-ci.yml: "test:\n  script: make"}, applies: false}
+  - {name: This repository's own action, files: {.github/workflows/ci.yml: "jobs:\n  a:\n    steps:\n      - uses: $/.github/actions/setup\n"}, passes: true}

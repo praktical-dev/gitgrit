@@ -216,6 +216,7 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     from app.application.run_pool import RunPool
     from app.application.scoring import score_checks
     from app.application.standard_engine import StandardEngine
+    from app.application.project_contents import CheckContents, ContentsScan
     from app.domain.events import StandardRunFinished
     from app.domain.models import Project, StandardExecution
 
@@ -268,14 +269,21 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
         )
         return
 
-    executions = (
-        StandardExecution.objects.filter(pk__in=execution_ids, project=project)
-        .select_related("standard", "project", "commit_check", "standard_version")
-        .order_by("created_at")
-    )
+    def _rows_to_run(ids):
+        return (
+            StandardExecution.objects.filter(pk__in=ids, project=project)
+            .select_related("standard", "project", "commit_check", "standard_version")
+            .order_by("created_at")
+        )
+
+    executions = _rows_to_run(execution_ids)
     engine = StandardEngine()
     try:
         pin_head_commits(project, executions)
+        # What each commit holds decides what runs on it, before any sandbox.
+        scan = ContentsScan(project, lambda revision: engine.files_at(project, revision))
+        execution_ids = CheckContents(project, scan).settle(execution_ids)
+        executions = _rows_to_run(execution_ids)
         input_config = engine.build_input_config(project)
         to_run = []
         for execution in executions:
@@ -289,6 +297,7 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
                 )
                 continue
             to_run.append(execution)
+        engine.download_commits(project, to_run)
         # Several at once, each waiting for its memory limit to fit in the
         # worker's sandbox budget (``RunPool``, ``SandboxMemoryGate``).
         RunPool(settings.SANDBOX["RUNS_PER_JOB"]).run(
@@ -303,6 +312,20 @@ def run_standards(project_id: str, execution_ids: list[str]) -> None:
     finally:
         engine.close()
     _publish_finished()
+
+
+@app.task(queue="standards", name="look_at_project_contents")
+@fresh_db_connection
+def look_at_project_contents(project_id: str, change: dict) -> None:
+    """Look at a change no standard ran on, because none was for the
+    project's languages and technologies, and check it if it brings one in
+    (``ContentsLookout``)."""
+    from app.application.project_contents import ContentsLookout
+    from app.domain.models import Project
+
+    project = Project.objects.select_related("platform_connection", "tenant").filter(pk=project_id).first()
+    if project is not None:
+        ContentsLookout(project).look(change)
 
 
 # The core worker serves standards and notifications and takes jobs by

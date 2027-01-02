@@ -1,0 +1,18 @@
+name: Dates Have a Time Zone
+description: >
+  Code doesn't use datetime.utcnow() or utcfromtimestamp(). They return a time
+  without a zone, which Python then treats as local time; both are deprecated
+  since Python 3.12.
+fix: "Use `datetime.now(timezone.utc)`, or `django.utils.timezone.now()`. Ruff's DTZ rules keep it that way."
+importance: minor
+labels: [python, quality]
+languages: [Python]
+references: [https://docs.python.org/3/library/datetime.html#datetime.datetime.utcnow, https://docs.astral.sh/ruff/rules/#flake8-datetimez-dtz]
+helpers: [common, source]
+code: |
+  def evaluate(project):
+      return scan(project, {r"\.utcnow\(\)": "utcnow() has no time zone", r"\.utcfromtimestamp\(": "utcfromtimestamp() has no time zone"},
+                  "Dates have a time zone", "Dates without a time zone", extensions=(".py",))
+test_cases:
+  - {name: With a zone, files: {app/a.py: "now = datetime.now(timezone.utc)\n"}, passes: true}
+  - {name: Without, files: {app/a.py: "now = datetime.utcnow()\n"}, passes: false}

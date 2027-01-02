@@ -1,0 +1,56 @@
+name: License File
+description: >
+  Checks that the repository includes a LICENSE or LICENCE file. Open source
+  projects require a license for legal clarity; internal projects benefit
+  from explicit licensing too.
+fix: "Add a LICENSE file. For private code, one line saying that all rights are reserved is enough."
+importance: major
+labels: [compliance]
+controls: {"ISO 27001": ["A.5.32"]}
+references: ["https://choosealicense.com/"]
+criteria:
+  events:
+    - push
+    - manual
+code: |
+  def evaluate(project, evidence):
+      files = project.list_files()
+      license_files = [
+          f for f in files
+          if f.lower().startswith("license") or f.lower().startswith("licence")
+      ]
+
+      if license_files:
+          evidence.present(license_files[0], claim=f"{license_files[0]} is the project's license", supports="pass")
+          return {
+              "passed": True,
+              "score": 100,
+              "message": f"License found: {license_files[0]}",
+              "details": {"license_files": license_files},
+          }
+
+      evidence.absent("[Ll][Ii][Cc][Ee][Nn][Ss][Ee]*", claim="No LICENSE file (any case or extension) is committed", supports="fail")
+      evidence.absent("[Ll][Ii][Cc][Ee][Nn][Cc][Ee]*", claim="No LICENCE file (any case or extension) is committed", supports="fail")
+      return {
+          "passed": False,
+          "score": 0,
+          "message": "No LICENSE file found in repository",
+          "details": {},
+      }
+test_cases:
+  - name: Has LICENSE
+    input:
+      list_files:
+        - LICENSE
+        - README.md
+    expected:
+      passed: true
+      score: 100
+  - name: No license
+    input:
+      list_files:
+        - README.md
+        - src/main.py
+    expected:
+      passed: false
+      score: 0

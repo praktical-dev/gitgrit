@@ -1,0 +1,24 @@
+name: Code Complexity Has a Limit
+description: >
+  The linter fails functions that are too complex. They hold most of the bugs,
+  and nobody dares to change them; a limit stops new ones today and lets you
+  take the old ones one at a time.
+fix: "Ruff: add `C90` and `max-complexity = 10`. ESLint: `complexity: [\"error\", 15]`. golangci-lint: `gocyclo` or `cyclop`."
+importance: minor
+labels: [quality]
+controls: {ISO 27001: [A.8.28], CWE: [CWE-1121]}
+references: [https://docs.astral.sh/ruff/rules/complex-structure/, https://eslint.org/docs/latest/rules/complexity]
+helpers: [common, ci, source]
+code: |
+  def evaluate(project):
+      if not source_files(project):
+          return not_applicable("no source code")
+      files = own_files(project.list_repository_files())
+      paths = find(files, "pyproject.toml", "ruff.toml", ".ruff.toml", ".flake8", "setup.cfg", "tox.ini", ".eslintrc*", "eslint.config.*", "package.json", "biome.json*", ".golangci.y*ml", ".golangci.toml", "checkstyle*.xml", "pmd*.xml", ".rubocop.yml", "phpmd.xml", "detekt.y*ml", "clippy.toml", "sonar-project.properties", ".codeclimate.yml", ".pylintrc", "qodana.yaml")
+      found = mentions(read_all(project.get_repository_file_content, paths, limit=40), r"mccabe|max-complexity|[\"']C90\d*[\"']|[\"']C[\"']\s*[,\]]", r"\bcomplexity[\"']?\s*:", r"gocyclo|cyclop|gocognit", r"sonarjs|cognitive-complexity|noExcessiveCognitiveComplexity", r"CyclomaticComplexity|NPathComplexity", r"^Metrics", r"ComplexMethod|ComplexCondition", r"sonar\.", r"max-branches", r"select\s*=\s*\[\s*[\"']ALL")
+      return require(found, "Complexity is limited", "Nothing limits how complex a function may get")
+test_cases:
+  - {name: Ruff, files: {app/main.py: "", ruff.toml: "[lint]\nselect = [\"E\", \"C90\"]\n"}, passes: true}
+  - {name: ESLint, files: {app/main.py: "", eslint.config.js: "export default [{ rules: { complexity: ['error', 15] } }]"}, passes: true}
+  - {name: None, files: {app/main.py: "", ruff.toml: "line-length = 100\n"}, passes: false}
+  - {name: No code, files: {docs.md: "", app/values.yaml: "a: 1"}, applies: false}

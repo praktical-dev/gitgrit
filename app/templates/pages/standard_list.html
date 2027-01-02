@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load filter_search_tags smart_table_tags time_tags %}
+{% load filter_search_tags label_tags smart_table_tags time_tags %}
 
 {% block title %}Standards — GitGrit{% endblock %}
 
@@ -7,6 +7,8 @@
 <div class="flex flex-wrap gap-3 justify-between items-center mb-6">
   <h1 class="text-3xl font-bold">Standards</h1>
   <div class="flex gap-2">
+    {% if can.manage_standards %}<button type="button" class="btn btn-ghost btn-sm" onclick="label_pictures_modal.showModal()"
+            hx-get="{% url 'label_pictures' %}" hx-target="#label-pictures">Labels</button>{% endif %}
     <a href="{% url 'marketplace_browse' %}" class="btn btn-ghost btn-sm">Browse Marketplace</a>
     {% if can.manage_standards %}<a href="{% url 'create_standard' %}" class="btn btn-primary btn-sm" data-tour="new-standard">New Standard</a>{% endif %}
   </div>
@@ -50,7 +52,7 @@
                       <p class="gg-filter-menu-title">Add a label</p>
                       {% for label in labels %}
                         <button type="button" class="gg-filter-option" role="menuitem" hx-post="{{ bulk_url }}" hx-swap="none"
-                                hx-vals='{"action": "add_label"}' name="value" value="{{ label.name }}">{{ label.name }}</button>
+                                hx-vals='{"action": "add_label"}' name="value" value="{{ label.name }}">{% label_picture label %}{{ label.name }}</button>
                       {% endfor %}
                       <form class="flex gap-1 p-2" hx-post="{{ bulk_url }}" hx-swap="none">
                         <input type="hidden" name="action" value="add_label">
@@ -62,7 +64,7 @@
                           <p class="gg-filter-menu-title">Remove a label</p>
                           {% for label in labels %}
                             <button type="button" class="gg-filter-option" role="menuitem" hx-post="{{ bulk_url }}" hx-swap="none"
-                                    hx-vals='{"action": "remove_label"}' name="value" value="{{ label.name }}">{{ label.name }}</button>
+                                    hx-vals='{"action": "remove_label"}' name="value" value="{{ label.name }}">{% label_picture label %}{{ label.name }}</button>
                           {% endfor %}
                         </div>
                       {% endif %}
@@ -112,8 +114,7 @@
                   <td>
                     <div class="flex flex-wrap gap-1">
                       {% for label in standard.labels.all %}
-                        <button type="button" class="badge badge-outline badge-sm cursor-pointer" title="Filter by this label"
-                                data-filter-toggle="label" data-filter-value="{{ label.name|lower }}">{{ label.name }}</button>
+                        {% label_chip label filters=True %}
                       {% empty %}
                         <span class="text-sm opacity-40">—</span>
                       {% endfor %}
@@ -131,10 +132,11 @@
                   </td>
                   <td class="text-right tabular-nums">{{ row.projects }}</td>
                   <td class="text-sm whitespace-nowrap">
-                    {% if row.passing or row.failing %}
+                    {% if row.passing or row.failing or row.not_applying %}
                       <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
                         {% if row.failing %}<span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full gg-tone-bg-failed"></span><b>{{ row.failing }}</b> failing</span>{% endif %}
                         {% if row.passing %}<span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full gg-tone-bg-healthy"></span><b>{{ row.passing }}</b> passing</span>{% endif %}
+                        {% if row.not_applying %}<span class="opacity-50">{{ row.not_applying }} not applying</span>{% endif %}
                         {% if row.unchecked %}<span class="opacity-50">{{ row.unchecked }} not run</span>{% endif %}
                       </span>
                     {% elif row.projects %}
@@ -215,4 +217,16 @@
     row.dispatchEvent(new CustomEvent('smart-table:row-changed', { bubbles: true }));
   });
 </script>
+
+{% if can.manage_standards %}
+<dialog id="label_pictures_modal" class="modal" aria-labelledby="label-pictures-title">
+  <div class="modal-box max-w-2xl">
+    <h2 id="label-pictures-title" class="text-lg font-bold">Labels</h2>
+    <p class="mb-4 text-sm opacity-70">Pick a picture for a label. It shows wherever the label does, for everyone in the workspace.</p>
+    <div id="label-pictures"><p class="text-sm opacity-60">Loading labels…</p></div>
+    <form method="dialog" class="modal-action"><button class="btn btn-sm">Done</button></form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endif %}
 {% endblock %}

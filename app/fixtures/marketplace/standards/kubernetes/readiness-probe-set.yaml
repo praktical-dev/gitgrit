@@ -1,0 +1,24 @@
+name: Readiness Probes Set
+description: >
+  Each container that serves a port has a readiness probe. Without it,
+  Kubernetes sends traffic to a new pod before the application has started,
+  and every deploy returns errors.
+fix: "Add `readinessProbe: {httpGet: {path: /readyz, port: http}}`."
+importance: required
+labels: [kubernetes, reliability, deployment]
+technologies: [Kubernetes]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.14]}
+references: [https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          if not container.get("ports") or templated(container) or container.get("readinessProbe"):
+              return None
+          return "gets traffic before it is ready"
+
+      return check_containers(project, problem, "Every serving container has a readiness probe", "No readiness probe", init=False, kinds={"Deployment", "StatefulSet", "Rollout", "ReplicaSet"})
+test_cases:
+  - {name: Set, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1', ports: [{containerPort: 80}], readinessProbe: {httpGet: {path: /, port: 80}}}]\n"}, passes: true}
+  - {name: Missing, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1', ports: [{containerPort: 80}]}]\n"}, passes: false}
+  - {name: A worker, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      containers: [{name: a, image: 'x:1'}]\n"}, passes: true}

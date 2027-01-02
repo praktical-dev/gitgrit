@@ -19,7 +19,7 @@ from pathlib import Path
 import docker
 from django.conf import settings
 
-from app.domain.standard_runner import StandardRunner
+from app.domain.standards import StandardRunner
 from app.infrastructure.sandbox.docker_environment import DockerEnvironment
 from app.infrastructure.sandbox.limits_in_force import limits_in_force
 from app.infrastructure.vertex_sign_in import VertexSignIn
@@ -41,6 +41,8 @@ CUSTOM_CA_MOUNT_PATH = "/etc/ssl/certs/custom-ca.pem"
 # Where an artifact project's files appear inside the sandbox; the sandbox's
 # artifact provider reads them from here.
 PROJECT_MOUNT_PATH = "/project"
+# And where a GitHub or GitLab commit downloaded for the job does.
+REPOSITORY_MOUNT_PATH = "/repository"
 
 
 class SandboxRunner(StandardRunner):
@@ -59,7 +61,8 @@ class SandboxRunner(StandardRunner):
             self.client.networks.create(network_name, driver="bridge")
 
     def run(
-        self, standard_code: str, input_config: dict, project_dir: str | None = None
+        self, standard_code: str, input_config: dict, project_dir: str | None = None,
+        repository_dir: str | None = None,
     ) -> dict:
         """Run a standard script in a sandboxed container.
 
@@ -70,6 +73,8 @@ class SandboxRunner(StandardRunner):
             project_dir: Host directory of an artifact project's files, mounted
                 read-only at /project (under SANDBOX_TMP, so the host sees the
                 same path the web container wrote).
+            repository_dir: Host directory of a repository's downloaded commit
+                (``commit_files.DownloadedCommit``), mounted the same way.
 
         Returns:
             Standard result dict with passed, score, message, details.
@@ -106,6 +111,8 @@ class SandboxRunner(StandardRunner):
             }
             if project_dir:
                 volumes[project_dir] = {"bind": PROJECT_MOUNT_PATH, "mode": "ro"}
+            if repository_dir:
+                volumes[repository_dir] = {"bind": REPOSITORY_MOUNT_PATH, "mode": "ro"}
             # Air-gap only: mount the operator-supplied CA bundle and
             # propagate SSL_CERT_FILE so the sandbox's TLS clients can verify
             # an internal self-hosted GitLab. No-op for cloud (path is None).

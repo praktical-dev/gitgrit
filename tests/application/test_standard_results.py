@@ -176,12 +176,13 @@ class OutcomeCountsTests(TestCase):
                 self._run(Status.ERROR, "minor"),
                 self._run(Status.PASSED, "required"),
                 self._run(Status.PASSED, "minor"),
+                self._run(Status.SKIPPED, "required"),
             ]
         )
 
-        assert counts == {"required_failed": 1, "passed": 2, "failed": 1, "errored": 2, "failures": 2, "total": 6}
+        assert counts == {"required_failed": 1, "passed": 2, "failed": 1, "errored": 2, "failures": 2, "total": 6, "not_applying": 1}
 
     def test_nothing_counts_nothing(self):
         from app.application.standard_results import outcome_counts
 
-        assert outcome_counts([]) == {"required_failed": 0, "passed": 0, "failed": 0, "errored": 0, "failures": 0, "total": 0}
+        assert outcome_counts([]) == {"required_failed": 0, "passed": 0, "failed": 0, "errored": 0, "failures": 0, "total": 0, "not_applying": 0}

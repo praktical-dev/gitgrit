@@ -25,7 +25,7 @@ Governance that only exists on paper isn't governance. It's a suggestion.
 
 ### Your standards, in one place, as code
 
-Every standard is a **short, readable Python function** that checks the repository and returns pass or fail with a reason. Start from [ready-made packs in the marketplace](../features/marketplace.md), adapt them, or [write your own](../getting-started/standards.md).
+Every standard is a **short, readable Python function** that checks the repository and returns pass or fail with a reason. Start from [ready-made standards in the marketplace](../features/marketplace.md), adapt them, or [write your own](../getting-started/standards.md).
 
 ```python
 def evaluate(project):
@@ -70,7 +70,7 @@ No. GitGrit governs **how your code is built**: repository setup, CI, dependenci
 Yes. You choose the standards and their importance per project, and you can group projects into stacks.
 
 ### Do I have to write code to use it?
-No. Most teams start with ready-made packs and write their own standards later.
+No. Most teams start with ready-made standards and write their own standards later.
 
 ## Related
 

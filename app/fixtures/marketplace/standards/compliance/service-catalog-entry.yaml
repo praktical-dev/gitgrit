@@ -1,0 +1,36 @@
+name: Service Catalog Entry
+description: >
+  The repository describes itself in a catalog file: what it is, who owns it,
+  and how critical it is. During an incident that answers "whose is this?" in
+  seconds, and it is the asset inventory auditors ask for.
+fix: "Add a catalog-info.yaml (Backstage) with `spec.type`, `spec.lifecycle` and `spec.owner`."
+importance: major
+labels: [compliance, ownership]
+controls: {SOC 2: [CC6.1], ISO 27001: [A.5.9]}
+references: [https://backstage.io/docs/features/software-catalog/descriptor-format/]
+helpers: [common]
+code: |
+  import yaml
+
+  def evaluate(project):
+      files = project.list_files()
+      others = find(files, "opslevel.yml", "cortex.yaml", "service.datadog.yaml", "port.yml", "port.yaml", "compass.yml", "compass.yaml")
+      paths = find(files, "catalog-info.yaml", "catalog-info.yml")
+      if not paths:
+          return require(others, "The service is in a catalog", "No catalog file (catalog-info.yaml) says what this is and who owns it")
+      try:
+          docs = [d for d in yaml.safe_load_all(project.get_file_content(paths[0]) or "") if isinstance(d, dict)]
+      except yaml.YAMLError:
+          return outcome(False, 0, f"{paths[0]} is not valid YAML", {}, [paths[0]])
+      parts = [d for d in docs if d.get("kind") in ("Component", "API", "Resource", "System")]
+      problems = [f"{paths[0]}: {d['kind']} has no spec.{key}" for d in parts for key in
+                  (("owner",) if d["kind"] in ("Resource", "System") else ("type", "lifecycle", "owner")) if not (d.get("spec") or {}).get(key)]
+      if not parts and not any(d.get("kind") == "Location" for d in docs):
+          problems = [f"{paths[0]}: describes no Component"]
+      return verdict(problems, max(len(parts) * 3, 1), "The catalog says what this is and who owns it", "The catalog entry is incomplete")
+test_cases:
+  - name: Complete
+    files: {catalog-info.yaml: "apiVersion: backstage.io/v1alpha1\nkind: Component\nmetadata: {name: orders}\nspec: {type: service, lifecycle: production, owner: team-orders}\n"}
+    passes: true
+  - {name: No owner, files: {catalog-info.yaml: "apiVersion: backstage.io/v1alpha1\nkind: Component\nmetadata: {name: orders}\nspec: {type: service, lifecycle: production}\n"}, passes: false}
+  - {name: No catalog, files: {README.md: ""}, passes: false}

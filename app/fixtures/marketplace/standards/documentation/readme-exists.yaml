@@ -1,0 +1,52 @@
+name: README Exists
+description: >
+  Checks that the repository contains a README file. A well-maintained README
+  is essential for onboarding contributors and documenting project purpose.
+fix: "Add a README.md: what the project does, how to run it, and who owns it."
+importance: required
+labels: [documentation]
+controls: {"SOC 2": ["CC2.2"]}
+references: ["https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes"]
+criteria:
+  events:
+    - push
+    - manual
+code: |
+  def evaluate(project, evidence):
+      files = project.list_files()
+      readme_files = [f for f in files if f.lower().startswith("readme")]
+
+      if readme_files:
+          evidence.present(readme_files[0], claim=f"{readme_files[0]} is the project's README", supports="pass")
+          return {
+              "passed": True,
+              "score": 100,
+              "message": f"README found: {readme_files[0]}",
+              "details": {"readme_files": readme_files},
+          }
+
+      evidence.absent("[Rr][Ee][Aa][Dd][Mm][Ee]*", claim="No README file (any case or extension) is committed", supports="fail")
+      return {
+          "passed": False,
+          "score": 0,
+          "message": "No README file found in repository root",
+          "details": {"files_checked": len(files)},
+      }
+test_cases:
+  - name: Has README.md
+    input:
+      list_files:
+        - README.md
+        - src/main.py
+        - requirements.txt
+    expected:
+      passed: true
+      score: 100
+  - name: No README
+    input:
+      list_files:
+        - src/main.py
+        - requirements.txt
+    expected:
+      passed: false
+      score: 0

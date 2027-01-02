@@ -16,7 +16,7 @@ Expects `r` (presentation.compliance.ReportRow) with `c` its control; `opened` s
     </span>
     {% if r.has_result %}
       <span class="hidden sm:inline shrink-0">{% include "partials/evidence_standing_badge.html" with summary=c.evidence size="badge-sm" %}</span>
-      <span class="w-12 text-right text-sm font-semibold shrink-0">{% if c.status == "error" %}<span class="text-xs font-normal opacity-60">error</span>{% else %}{% standard_result_score c.score size="sm" toned=False %}{% endif %}</span>
+      <span class="w-12 text-right text-sm font-semibold shrink-0">{% if c.status == "error" %}<span class="text-xs font-normal opacity-60">error</span>{% elif c.status == "skipped" %}<span class="text-xs font-normal opacity-60">—</span>{% else %}{% standard_result_score c.score size="sm" toned=False %}{% endif %}</span>
     {% endif %}
   </summary>
   {% if r.has_result %}

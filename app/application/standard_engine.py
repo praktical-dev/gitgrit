@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 from django.db.models import QuerySet
@@ -18,14 +19,15 @@ from app.domain.models import (
     Standard,
     StandardExecution,
 )
-from app.domain.standard_criteria import applies, bare_ref, literal_ref  # noqa: F401 (re-exported)
+from app.domain.standards import BranchFilter, FilterSubject, StandardCode, StandardResult
 from app.infrastructure import archives, upload_storage
+from app.infrastructure.commit_files import CommitDownload, DownloadedCommit
+from app.infrastructure.platform_client import get_platform_client
 from app.infrastructure.runtimes.worker_registry import WorkerRegistry
 from app.infrastructure.sandbox.runner import SANDBOX_TMP, SandboxRunner
 from app.application.ai_usage import BudgetWatch, UsageRecorder
 from app.application.evidence import EvidenceCollector, EvidenceSources
 from app.application.event_bus import publish
-from app.domain.llm_standard import asks_for_llm
 from app.domain.sandbox_runs import SandboxInput
 from app.infrastructure.sandbox.limits_in_force import limits_in_force
 from app.infrastructure.sandbox.memory_gate import SandboxMemoryGate
@@ -63,6 +65,9 @@ class StandardEngine:
         # Artifact projects: commit SHA -> host directory holding that commit's
         # extracted files, shared by every run of the job (see close()).
         self._commit_dirs: dict[str, str] = {}
+        # GitHub and GitLab projects: (project id, commit SHA) -> the commit
+        # downloaded for the job (see download_commits).
+        self._downloads: dict[tuple, DownloadedCommit] = {}
         self._evidence_sources = EvidenceSources()
         # A job's runs may go at once (``run_standards``): one extracts a
         # commit's files while the others wait for them.
@@ -103,21 +108,14 @@ class StandardEngine:
         event_type: str,
         ref: str | None = None,
         target_ref: str | None = None,
+        contents: FilterSubject | None = None,
     ) -> list[Standard]:
         """Return the project's attached, enabled, non-draft standards whose
         criteria match the event. ``target_ref`` is a pull request's target
-        branch; when given, the Branch/Tag Filter matches it instead of ``ref``."""
-        standards = project.standards.filter(
-            enabled=True,
-            draft=False,
-        )
-        return [
-            p
-            for p in standards
-            if self._matches_criteria(
-                p, event_type, ref, project, target_ref=target_ref
-            )
-        ]
+        branch; when given, the Branch/Tag Filter matches it instead of ``ref``.
+        ``contents``: see ``Project.filter_subject``."""
+        subject = project.filter_subject(event_type, ref, target_ref, contents)
+        return [s for s in project.standards.filter(enabled=True, draft=False) if s.filters.let_through(subject)]
 
     def runnable_standards(
         self, project: Project, standards: list[Standard]
@@ -125,45 +123,29 @@ class StandardEngine:
         """Filter to the standards that would run on a manual check of this
         project: enabled, non-draft, and criteria-matching (event check
         skipped, like manual runs)."""
-        return [
-            s
-            for s in standards
-            if s.enabled
-            and not s.draft
-            and self._matches_criteria(
-                s, "manual", ref=None, project=project, skip_event_check=True
-            )
-        ]
+        subject = project.filter_subject()
+        return [s for s in standards if s.enabled and not s.draft and s.filters.let_through(subject)]
 
     def standards_for_branch(self, project: Project, branch: str) -> list[Standard]:
         """The project's current runnable standards that apply to ``branch``:
         attached, enabled, non-draft, matching its languages, and whose
         Branch/Tag Filter (if any) matches the branch. What a manual run on a
         branch or one of its commits runs."""
-        return [
-            s
-            for s in project.standards.filter(enabled=True, draft=False)
-            if self._matches_criteria(s, "manual", ref=branch, project=project, skip_event_check=True)
-        ]
+        subject = project.filter_subject(ref=branch)
+        return [s for s in project.standards.filter(enabled=True, draft=False) if s.filters.let_through(subject)]
 
-    def _matches_criteria(
-        self,
-        standard: Standard,
-        event_type: str,
-        ref: str | None,
-        project: Project,
-        skip_event_check: bool = False,
-        target_ref: str | None = None,
-    ) -> bool:
-        """``app.domain.standard_criteria.applies`` for one standard."""
-        return applies(
-            standard.criteria,
-            project_languages=project.languages,
-            event_type=event_type,
-            ref=ref,
-            target_ref=target_ref,
-            skip_event_check=skip_event_check,
-        )
+    def left_out_by_project(
+        self, project: Project, standards, event_type: str | None = None, ref: str | None = None,
+        target_ref: str | None = None, contents: FilterSubject | None = None,
+    ) -> list[Standard]:
+        """Of ``standards``, the active ones that would run but for not being
+        for the project, by the languages and technologies it was last seen to
+        have. The job looks again (``CheckContents``). No ``event_type`` for a
+        run someone asked for."""
+        subject = project.filter_subject(event_type, ref, target_ref, contents)
+        return [
+            s for s in standards if s.enabled and not s.draft and s.filters.only_miss_the_project(subject)
+        ]
 
     @staticmethod
     def _artifact_commit(project: Project, read_at: str):
@@ -190,15 +172,46 @@ class StandardEngine:
             target = Path(tempfile.mkdtemp(prefix="commit-", dir=SANDBOX_TMP))
             target.chmod(0o755)  # the sandbox's user must be able to read it
             try:
-                archives.extract(upload_storage.read_archive(commit.archive_key), target)
+                archives.extract(upload_storage.read_file(commit.archive_key), target)
             except Exception:
                 shutil.rmtree(target, ignore_errors=True)
                 raise
             self._commit_dirs[commit.sha] = str(target)
         return self._commit_dirs[commit.sha]
 
+    def files_at(self, project: Project, revision: str) -> dict:
+        """The project's and its repository's files at ``revision``, as the
+        host reads them (``EvidenceSources.for_run``)."""
+        commit_dir = self._commit_dir(project, revision) if project.is_artifact else None
+        return self._evidence_sources.for_run(project, revision, commit_dir)
+
+    # Below this many runs of a commit, reading the few files they need is
+    # quicker than downloading all of them.
+    WORTH_DOWNLOADING = 5
+
+    def download_commits(self, project: Project, executions) -> None:
+        """Download each commit that enough of these runs read, before they
+        start: hundreds of standards reading file by file would use up the
+        platform's hourly limit. Without one, a run reads through the API."""
+        if project.is_artifact:
+            return
+        runs = Counter(e.commit_check.commit_sha for e in executions if e.commit_check)
+        for sha, count in runs.items():
+            if not sha or count < self.WORTH_DOWNLOADING:
+                continue
+            try:
+                client = get_platform_client(project.platform_connection)
+            except Exception:
+                logger.warning("No platform client to download %s", project.name, exc_info=True)
+                return
+            if commit := CommitDownload(SANDBOX_TMP).fetch(client, project.full_path, sha):
+                self._downloads[project.pk, sha] = commit
+
     def close(self) -> None:
-        """Remove the commit files extracted for this job's runs."""
+        """Remove the commit files kept for this job's runs."""
+        for commit in self._downloads.values():
+            commit.remove()
+        self._downloads.clear()
         for path in self._commit_dirs.values():
             shutil.rmtree(path, ignore_errors=True)
         self._commit_dirs.clear()
@@ -216,7 +229,7 @@ class StandardEngine:
             "full_path": project.full_path,
             # A project inside a monorepo reads its files from here.
             "root_path": project.root_path,
-            "ref": bare_ref(ref),
+            "ref": BranchFilter.name_of(ref),
         }
         # An artifact project's files are mounted into the sandbox (see
         # run_execution): no platform to call, no token to call it with.
@@ -239,7 +252,7 @@ class StandardEngine:
         only a standard that asks for the ``llm`` spends tokens, and it is
         held back when any of the workspace's role models has no budget, or
         a stop-at-limit budget that is used up."""
-        if not llm_roles or not asks_for_llm(code):
+        if not llm_roles or not StandardCode(code).uses_llm:
             return None
         for role in llm_roles.values():
             refused = BudgetWatch.refusal(project.tenant, role.get("provider_id"), role.get("model_name"))
@@ -284,7 +297,8 @@ class StandardEngine:
         examined = result.pop("examined", None) or {}
         try:
             commit_dir = self._commit_dir(project, read_at) if project.is_artifact and raw else None
-            sources = self._evidence_sources.for_run(project, revision, commit_dir) if raw else {}
+            downloaded = self._downloads.get((project.pk, revision))
+            sources = self._evidence_sources.for_run(project, revision, commit_dir, downloaded) if raw else {}
             EvidenceCollector().record(execution, raw, examined, sources, revision)
         except Exception:
             logger.exception("Recording the evidence of execution %s", execution.pk)
@@ -297,9 +311,8 @@ class StandardEngine:
         standard of a check reads the same code; a run with no pinned commit
         reads ``execution.ref``: the event's branch for webhook runs, the
         branch the Branch/Tag Filter names for manual runs, or "" for the
-        default branch. Fills in status
-        (error beats passed, so each result lands in exactly one bucket),
-        score, message, details and logs, then returns the runner's result
+        default branch. Fills in status, score, message and details (as
+        ``StandardResult`` reads them) and logs, then returns the runner's result
         enriched with the standard/execution/project identity.
         """
         standard = execution.standard
@@ -312,7 +325,7 @@ class StandardEngine:
             execution.event_type,
         )
         check = execution.commit_check
-        read_at = (check.commit_sha if check else "") or bare_ref(execution.ref)
+        read_at = (check.commit_sha if check else "") or BranchFilter.name_of(execution.ref)
         # The snapshot recorded when the run was queued, so a standard edited
         # in between does not run code other than the one on record.
         version = execution.standard_version
@@ -325,25 +338,26 @@ class StandardEngine:
         refused = self._budget_refusal(project, code, input_config.get("llm_roles") or {})
         if refused:
             result = {"passed": False, "score": 0, "message": refused, "details": {"error": True, "ai_budget": True}}
+        elif downloaded := self._downloads.get((project.pk, read_at)):
+            result = self._timed(
+                execution, given, lambda: self.runner.run(code, config, repository_dir=str(downloaded.directory))
+            )
         elif not project.is_artifact:
             result = self._timed(execution, given, lambda: self.runner.run(code, config))
         elif project_dir := self._commit_dir(project, read_at):
             result = self._timed(execution, given, lambda: self.runner.run(code, config, project_dir=project_dir))
         else:
-            branch = bare_ref(execution.ref) or project.default_branch
+            branch = BranchFilter.name_of(execution.ref) or project.default_branch
             message = f"No commit of {project.name} has been uploaded to {branch} yet."
             result = {"passed": False, "score": 0, "message": message, "details": {"error": True}}
 
-        if result.get("details", {}).get("error"):
-            execution.status = StandardExecution.Status.ERROR
-        elif result.get("passed"):
-            execution.status = StandardExecution.Status.PASSED
-        else:
-            execution.status = StandardExecution.Status.FAILED
-
-        execution.score = result.get("score", 0)
-        execution.message = result.get("message", "")
-        execution.details = result.get("details", {})
+        answer = StandardResult.of(result)
+        if not isinstance(result, dict):
+            result = {"passed": False, "score": 0, "message": answer.message, "details": answer.details}
+        execution.status = answer.status
+        execution.score = answer.score
+        execution.message = answer.message
+        execution.details = answer.details
         execution.logs = result.get("logs", [])
         resources = result.pop("resources", None) or {}
         execution.peak_memory_kb = resources.get("peak_memory_kb")

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from app.presentation.filter_search.filter_field import FilterField
 from app.presentation.filter_search.filter_value import FilterValue
+from app.presentation.label_picture_url import label_picture_url
 
 
 class StandardFilterFields:
@@ -12,11 +13,14 @@ class StandardFilterFields:
         self.standards = list(standards)
 
     def label(self) -> FilterField:
-        names = sorted({label.name for s in self.standards for label in s.labels.all()}, key=str.lower)
+        pictures = {label.name: label_picture_url(label) for s in self.standards for label in s.labels.all()}
         return FilterField(
             key="label",
             label="Label",
-            values=tuple(FilterValue(name.lower(), name) for name in names),
+            values=tuple(
+                FilterValue(name.lower(), name, pictures[name])
+                for name in sorted(pictures, key=str.lower)
+            ),
             has_menu=True,
             searched_by_words=True,
         )

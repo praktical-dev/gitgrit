@@ -9,9 +9,11 @@ class StandardRunStatus(StrEnum):
     PASSED = "passed"
     FAILED = "failed"
     ERROR = "error"
+    # It found nothing in the project it is about: no result to weigh.
     SKIPPED = "skipped"
 
     @property
     def is_finished(self) -> bool:
-        """The run is over with an outcome: it passed, failed or errored."""
-        return self in (StandardRunStatus.PASSED, StandardRunStatus.FAILED, StandardRunStatus.ERROR)
+        """The run is over with an outcome: it passed, failed, errored, or
+        found that the standard does not apply."""
+        return self is not StandardRunStatus.RUNNING

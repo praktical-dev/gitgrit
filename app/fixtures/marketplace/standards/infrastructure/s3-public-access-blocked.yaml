@@ -1,0 +1,31 @@
+name: S3 Buckets Block Public Access
+description: >
+  Every S3 bucket has all four public access blocks on. Public buckets are
+  behind many of the best-known data leaks, and most were opened by mistake.
+fix: "Add `aws_s3_bucket_public_access_block` for each bucket with all four settings true, or block it for the whole account."
+importance: required
+labels: [terraform, aws, security]
+technologies: [Terraform]
+controls: {SOC 2: [CC6.1, CC6.6, C1.1], ISO 27001: [A.8.3, A.8.12], CWE: [CWE-732]}
+references: [https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html]
+helpers: [common, terraform]
+code: |
+  FOUR = ("block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets")
+
+  def evaluate(project):
+      blocks = terraform(project)
+      if resources(blocks, "aws_s3_account_public_access_block"):
+          return require(["aws_s3_account_public_access_block"], "Public access is blocked for the account", "")
+      guards = resources(blocks, "aws_s3_bucket_public_access_block")
+      problems = [f"{g}: {', '.join(k for k in FOUR if g.get(k) is None or is_false(g.get(k)))} off" for g in guards if any(g.get(k) is None or is_false(g.get(k)) for k in FOUR)]
+      buckets = resources(blocks, "aws_s3_bucket")
+      if not buckets and not guards:
+          return not_applicable("no S3 buckets in Terraform")
+      # A guard names its bucket; one written with for_each guards them all.
+      guarded = " ".join(g.get("bucket") or "" for g in guards)
+      problems += [f"{b}: no public access block" for b in buckets if f"aws_s3_bucket.{b.labels[1]}" not in guarded and "each." not in guarded]
+      return verdict(problems, max(len(buckets), len(problems), 1), "Every bucket blocks public access", "Buckets that could become public")
+test_cases:
+  - {name: Blocked, files: {s3.tf: "resource \"aws_s3_bucket\" \"a\" {\n}\nresource \"aws_s3_bucket_public_access_block\" \"a\" {\n  bucket = aws_s3_bucket.a.id\n  block_public_acls = true\n  block_public_policy = true\n  ignore_public_acls = true\n  restrict_public_buckets = true\n}\n"}, passes: true}
+  - {name: No block, files: {s3.tf: "resource \"aws_s3_bucket\" \"a\" {\n}\n"}, passes: false}
+  - {name: Half on, files: {s3.tf: "resource \"aws_s3_bucket_public_access_block\" \"a\" {\n  bucket = aws_s3_bucket.a.id\n  block_public_acls = true\n  block_public_policy = false\n}\n"}, passes: false}

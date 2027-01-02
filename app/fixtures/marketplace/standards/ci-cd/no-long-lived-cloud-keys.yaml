@@ -1,0 +1,25 @@
+name: No Long-Lived Cloud Keys in CI
+description: >
+  Pipelines sign in to the cloud with short-lived tokens (OIDC), not stored
+  access keys. A stored key works from anywhere until someone rotates it; an
+  OIDC token is useless after the job ends.
+fix: Create an OIDC trust between your CI and the cloud, give it a role per environment, then delete the stored keys.
+importance: major
+labels: [ci-cd, security, secrets, aws, gcp]
+controls: {SOC 2: [CC6.1], ISO 27001: [A.5.17, A.8.5], OWASP CI/CD: [CICD-SEC-6], CWE: [CWE-798]}
+references: [https://docs.github.com/en/actions/concepts/security/openid-connect, https://docs.gitlab.com/ci/cloud_services/]
+helpers: [common, ci]
+code: |
+  def evaluate(project):
+      texts = ci_files(project)
+      if not texts:
+          return not_applicable("no CI pipeline")
+      # A session token next to the key means the key was issued for this job.
+      texts = {p: t for p, t in texts.items() if "AWS_SESSION_TOKEN" not in t}
+      found = mentions(texts, r"aws[-_]secret[-_]access[-_]key\s*[:=]", r"credentials_json\s*:", r"GOOGLE_CREDENTIALS\s*[:=]",
+                       r"AZURE_CLIENT_SECRET\s*[:=]", r"ARM_CLIENT_SECRET\s*[:=]", r"secrets\.\w*AWS_SECRET\w*", r"secrets\.AZURE_CREDENTIALS", r"secrets\.GCP_SA_KEY")
+      return verdict([f"{f}: uses a stored cloud key" for f in found], max(len(ci_files(project)), 1), "No stored cloud keys in the pipelines", "Pipelines use stored cloud keys")
+test_cases:
+  - {name: OIDC, files: {.github/workflows/deploy.yml: "permissions: {id-token: write}\njobs:\n  a:\n    steps:\n      - uses: aws-actions/configure-aws-credentials@v5\n        with: {role-to-assume: 'arn:aws:iam::123456789012:role/deploy'}\n"}, passes: true}
+  - {name: Stored AWS key, files: {.github/workflows/deploy.yml: "env:\n  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n"}, passes: false}
+  - {name: No pipeline, files: {README.md: ""}, applies: false}

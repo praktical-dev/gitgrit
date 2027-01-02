@@ -18,18 +18,16 @@ from __future__ import annotations
 
 from django.db.models import Q
 
-from app.application.standard_engine import literal_ref
-from app.domain.standard_criteria import bare_ref
+from app.domain.standards import BranchFilter
 from app.domain.models import Project, ProjectStandard, StandardExecution
 
 Status = StandardExecution.Status
-FINISHED = (Status.PASSED, Status.FAILED, Status.ERROR)
+FINISHED = (Status.PASSED, Status.FAILED, Status.ERROR, Status.SKIPPED)
 
 
 def home_branch(project, standard) -> str:
     """The branch a standard's results count on for ``project``."""
-    criteria = standard.criteria or {}
-    return literal_ref(criteria.get("ref")) or project.default_branch
+    return standard.filters.branch.one_branch or project.default_branch
 
 
 def current_results(projects, statuses=FINISHED, exclude_execution_ids=(), branch=None):
@@ -45,6 +43,9 @@ def current_results(projects, statuses=FINISHED, exclude_execution_ids=(), branc
     )
     on_home_branch = Q()
     for pair in pairs:
+        # What it read while the project still was what it is for is history.
+        if not pair.project.takes(pair.standard):
+            continue
         home = branch if branch is not None else home_branch(pair.project, pair.standard)
         refs = Q(ref=home) | Q(ref=f"refs/heads/{home}")
         if home == pair.project.default_branch:
@@ -83,7 +84,7 @@ def results_at(projects, standards, moment) -> dict:
         pair = (project_id, standard_id)
         home = homes[pair]
         # A run without a ref read the default branch.
-        if (bare_ref(ref) if ref.startswith("refs/heads/") else ref or defaults[project_id]) != home:
+        if (BranchFilter.name_of(ref) if ref.startswith("refs/heads/") else ref or defaults[project_id]) != home:
             continue
         if pair not in newest or ran_at > newest[pair][1]:
             newest[pair] = (pk, ran_at)
@@ -112,6 +113,8 @@ def outcome_counts(results) -> dict:
         **breakdown(others),
         "errored": sum(1 for r in results if r.status == Status.ERROR),
         "passed": sum(1 for r in results if r.status == Status.PASSED),
+        # Beside the total, not in it: these have no result to weigh.
+        "not_applying": sum(1 for r in results if r.status == Status.SKIPPED),
     }
     # Every failure, Required ones included, and every result.
     counts["failures"] = counts["required_failed"] + counts["failed"]
@@ -122,5 +125,5 @@ def outcome_counts(results) -> dict:
 def project_score(results) -> int | None:
     """The average score of a set of current results, rounded; None when
     there are none."""
-    scores = [r.score for r in results if r.score is not None]
+    scores = [r.score for r in results if r.score is not None and r.status != Status.SKIPPED]
     return round(sum(scores) / len(scores)) if scores else None

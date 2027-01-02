@@ -1,0 +1,35 @@
+name: No Two Migrations Share a Number
+description: >
+  Each migration has its own number. When two branches both add 0042, the
+  order they run in depends on the tool, or the deploy stops half way.
+fix: Renumber the newer one, or create a merge migration (`manage.py makemigrations --merge`).
+importance: major
+labels: [database, quality]
+controls: {SOC 2: [CC8.1]}
+references: [https://docs.djangoproject.com/en/stable/topics/migrations/#version-control]
+helpers: [common]
+code: |
+  import re
+  from collections import defaultdict
+
+  def evaluate(project):
+      looked_for("*/migrations/*", "*/migrate/*", "*/versions/*")
+      numbered = defaultdict(list)
+      for path in own_files(project.list_files()):
+          found = re.search(r"^(.*(?:migrations?|migrate|versions|sql))/(V?\d{1,14}(?:[._]\d+)*)[-_]+([^/]+)\.(py|sql|ts|js)$", path)
+          if found:
+              # 001_x.up.sql and 001_x.down.sql are one migration.
+              numbered[(found.group(1), found.group(2))].append(re.sub(r"[._-](up|down)$", "", found.group(3)).replace("-", "_").lower())
+      if not numbered:
+          return not_applicable("no numbered migrations")
+      names = [name for group in numbered.values() for name in group]
+      # Django joins two branches with a migration named merge_...: that settles them.
+      merged = {folder for (folder, _), group in numbered.items() if any("merge" in n for n in group)}
+      problems = [f"{folder}: {number} is used by {' and '.join(sorted(set(group)))}" for (folder, number), group in numbered.items()
+                  if len(set(group)) > 1 and folder not in merged]
+      return verdict(problems, len(numbered), f"Every migration has its own number ({len(numbered)} checked)", "Migrations share a number", files=len(names))
+test_cases:
+  - {name: Unique, files: {shop/migrations/0001_initial.py: "", shop/migrations/0002_price.py: ""}, passes: true}
+  - {name: Clash, files: {shop/migrations/0002_price.py: "", shop/migrations/0002_stock.py: ""}, passes: false}
+  - {name: Up and down, files: {migrations/001_users.up.sql: "", migrations/001_users.down.sql: ""}, passes: true}
+  - {name: Up and down with other separators, files: {db/migrations/0001_create-users_down.sql: "", db/migrations/0001_create_users.sql: ""}, passes: true}

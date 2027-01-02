@@ -1,0 +1,34 @@
+name: Compose Databases Stay on This Machine
+description: >
+  Databases in Compose are published on 127.0.0.1, or not at all. `5432:5432`
+  opens the port to the whole network, and Docker does it past the host's
+  firewall; bots find such databases within hours.
+fix: "Write `127.0.0.1:5432:5432`. Other services reach the database by its name and need no port."
+importance: major
+labels: [docker, security, database]
+technologies: [Docker Compose]
+controls: {SOC 2: [CC6.6], ISO 27001: [A.8.20], CIS Docker: ["5.14"], CWE: [CWE-668]}
+references: [https://docs.docker.com/engine/network/packet-filtering-firewalls/, https://docs.docker.com/engine/network/port-publishing/]
+helpers: [common, compose]
+code: |
+  import re
+
+  PORTS = {"5432": "Postgres", "3306": "MySQL", "27017": "MongoDB", "6379": "Redis", "9200": "Elasticsearch", "1433": "SQL Server", "11211": "Memcached", "5672": "RabbitMQ", "9092": "Kafka", "2379": "etcd", "8123": "ClickHouse"}
+
+  def evaluate(project):
+      def problem(name, service):
+          for port in service.get("ports") or []:
+              if isinstance(port, dict):
+                  inside, outside, host = str(port.get("target")), port.get("published"), str(port.get("host_ip", ""))
+              else:
+                  text = re.sub(r"\$\{[^}]*?(?::?-([^}]*))?\}", lambda m: m.group(1) or "1", str(port)).split("/")[0]
+                  parts = text.rsplit(":", 2)
+                  inside, outside, host = parts[-1], parts[-2] if len(parts) > 1 else None, parts[0] if len(parts) > 2 else ""
+              if inside in PORTS and outside and host.strip("[]") not in ("127.0.0.1", "localhost", "::1"):
+                  return f"{PORTS[inside]} is open to the network ({port})"
+
+      return check_services(project, problem, "No database is open to the network", "Databases are open to the network")
+test_cases:
+  - {name: This machine only, files: {docker-compose.yml: "services:\n  db: {image: 'postgres:17', ports: ['127.0.0.1:5432:5432']}\n"}, passes: true}
+  - {name: Open, files: {docker-compose.yml: "services:\n  db: {image: 'postgres:17', ports: ['5432:5432']}\n"}, passes: false}
+  - {name: A web server may be open, files: {docker-compose.yml: "services:\n  web: {image: 'nginx:1.29', ports: ['80:80']}\n"}, passes: true}

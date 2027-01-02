@@ -1,0 +1,18 @@
+name: No OS or Editor Junk
+description: >
+  Files left by operating systems and editors (.DS_Store, Thumbs.db, swap
+  files) are not in Git. They add noise to every change, and .DS_Store can
+  reveal the names of files that were never meant to be published.
+fix: Delete them with `git rm --cached` and add them to .gitignore.
+importance: minor
+labels: [git]
+references: [https://git-scm.com/docs/gitignore]
+helpers: [common]
+code: |
+  def evaluate(project):
+      files = project.list_files()
+      junk = find(files, ".ds_store", "thumbs.db", "desktop.ini", "*.swp", "*.swo", "*~", "*.orig", "*.rej", "npm-debug.log*", "yarn-error.log")
+      return verdict(junk, max(len(junk), 1), "No OS or editor files in Git", "OS or editor files are committed")
+test_cases:
+  - {name: Clean, files: {src/app.py: ""}, passes: true}
+  - {name: Mac and vim files, files: {.DS_Store: "", src/.app.py.swp: ""}, passes: false}

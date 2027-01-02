@@ -12,9 +12,7 @@ from app.domain.models import (
     Tenant,
     User,
 )
-from app.domain.standard_criteria import language_matches
-from app.domain.standard_extractor import extract_rules, to_dict
-from app.domain.standard_validator import validate_standard_code
+from app.domain.standards import LocalRules, StandardCode, StandardFilters, StandardReferences
 
 _DEFAULT_CODE = 'def evaluate(project):\n    return {"passed": True, "score": 100, "message": "OK", "details": {}}\n'
 
@@ -41,6 +39,8 @@ def create_standard_version(standard: Standard, user: User, summary: str) -> dic
         version=version_num,
         code=standard.code,
         description=standard.description,
+        remediation=standard.remediation,
+        references=standard.references,
         criteria=standard.criteria,
         test_cases=standard.test_cases,
         labels_snapshot=list(standard.labels.values_list("name", flat=True)),
@@ -73,6 +73,8 @@ def version_to_run(standard: Standard) -> StandardVersion:
         version=(latest.version if latest else 0) + 1,
         code=standard.code,
         description=standard.description,
+        remediation=standard.remediation,
+        references=standard.references,
         criteria=standard.criteria,
         test_cases=standard.test_cases,
         labels_snapshot=list(standard.labels.values_list("name", flat=True)),
@@ -93,6 +95,7 @@ class StandardService:
                 "events": p.criteria.get("events", []),
                 "ref_pattern": p.criteria.get("ref", ""),
                 "languages": p.criteria.get("languages", []),
+                "technologies": p.criteria.get("technologies", []),
                 "created_at": p.created_at.isoformat(),
                 "updated_at": p.updated_at.isoformat(),
             }
@@ -112,6 +115,8 @@ class StandardService:
             "id": str(p.id),
             "name": p.name,
             "description": p.description,
+            "remediation": p.remediation,
+            "references": p.references,
             "code": p.code,
             "enabled": p.enabled,
             "draft": p.draft,
@@ -133,21 +138,24 @@ class StandardService:
         }
 
     def create_standard(self, tenant: Tenant, user: User, data: dict) -> dict:
-        validate_standard_code(data.get("code", _DEFAULT_CODE))
+        StandardCode(data.get("code", _DEFAULT_CODE)).check()
+        filters = StandardFilters.of(
+            data.get("events"), data.get("ref_pattern"), data.get("languages"), data.get("technologies")
+        )
+        filters.check()
+        references = StandardReferences.of(data.get("references", []))
         label_names = data.get("labels", [])
         standard = Standard.objects.create(
             tenant=tenant,
             name=data["name"],
             code=data.get("code", _DEFAULT_CODE),
             description=data.get("description", ""),
+            remediation=data.get("remediation", ""),
+            references=references.to_list(),
             draft=data.get("draft", False),
             # Drafts never run, so a draft can only be disabled.
             enabled=not data.get("draft", False),
-            criteria={
-                "events": data.get("events", []),
-                "ref": data.get("ref_pattern", ""),
-                "languages": data.get("languages", []),
-            },
+            criteria=filters.to_criteria(),
         )
         labels = []
         for name in label_names:
@@ -174,12 +182,18 @@ class StandardService:
             standard.name = data["name"]
             update_fields.append("name")
         if "code" in data:
-            validate_standard_code(data["code"])
+            StandardCode(data["code"]).check()
             standard.code = data["code"]
             update_fields.append("code")
         if "description" in data:
             standard.description = data["description"]
             update_fields.append("description")
+        if "remediation" in data:
+            standard.remediation = data["remediation"]
+            update_fields.append("remediation")
+        if "references" in data:
+            standard.references = StandardReferences.of(data["references"]).to_list()
+            update_fields.append("references")
         if "enabled" in data:
             standard.enabled = data["enabled"]
             update_fields.append("enabled")
@@ -203,7 +217,11 @@ class StandardService:
         if "languages" in data:
             criteria["languages"] = data["languages"]
             criteria_changed = True
+        if "technologies" in data:
+            criteria["technologies"] = data["technologies"]
+            criteria_changed = True
         if criteria_changed:
+            StandardFilters.from_criteria(criteria).check()
             standard.criteria = criteria
             update_fields.append("criteria")
 
@@ -257,13 +275,13 @@ class StandardService:
         standard that is not attached does not apply, no matter its criteria.
 
         Shape is tailored for client-side enforcement: each standard carries a
-        ``rules`` block produced by :func:`app.domain.standard_extractor.extract_rules`
+        ``rules`` block produced by :class:`app.domain.standards.LocalRules`
         (watched files, kind-tagged forbidden patterns, a local-enforceability
         flag, and per-dimension completeness flags). Raw source is not shipped.
 
         Event and ref-pattern criteria are intentionally ignored — those are
-        webhook-time filters. Language match is the only applicability gate
-        within the attached set.
+        webhook-time filters. Languages and technologies are the only
+        applicability gates within the attached set.
         """
         try:
             project = Project.objects.get(tenant=tenant, id=project_id)
@@ -278,11 +296,10 @@ class StandardService:
         )
 
         result = []
+        subject = project.filter_subject()
         for standard in standards:
             criteria = standard.criteria or {}
-            if not language_matches(
-                criteria.get("languages", []), project.languages or []
-            ):
+            if not standard.filters.are_for_project(subject):
                 continue
 
             # Latest *finished* run: a queued/in-flight row scores 0 and would
@@ -300,11 +317,12 @@ class StandardService:
                     "name": standard.name,
                     "description": standard.description,
                     "importance": importances[standard.id],
-                    "rules": to_dict(extract_rules(standard.code)),
+                    "rules": LocalRules.of(standard.code).to_dict(),
                     "enabled": standard.enabled,
                     "draft": standard.draft,
                     "labels": [lbl.name for lbl in standard.labels.all()],
                     "languages": criteria.get("languages", []),
+                    "technologies": criteria.get("technologies", []),
                     "last_execution": {
                         "score": last_exec.score,
                         "status": last_exec.status,

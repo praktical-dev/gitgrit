@@ -1,0 +1,28 @@
+name: Dependencies Come From a Registry
+description: >
+  Packages come from a package registry, not from a Git branch or a raw URL.
+  A branch can change under you, scanners can't match it to known
+  vulnerabilities, and it disappears when the repository does.
+fix: Publish the fork to your registry, or pin the Git dependency to a full commit SHA.
+importance: major
+labels: [supply-chain]
+controls: {ISO 27001: [A.5.21], NIST SSDF: [PW.4], CWE: [CWE-829]}
+references: [https://docs.npmjs.com/cli/v11/configuring-npm/package-json#git-urls-as-dependencies, https://packaging.python.org/en/latest/specifications/version-specifiers/#direct-references]
+helpers: [common, node, python_project]
+code: |
+  import re
+
+  OUTSIDE = re.compile(r"(git\+|git://|github:|gitlab:|bitbucket:|https?://|@\s*git|ssh://)|^[\w.-]+/[\w.-]+(#.*)?$")
+
+  def evaluate(project):
+      pkgs, python = packages(project), python_dependencies(project)
+      every = [(path, name, v) for path, p in pkgs for name, v in dependencies(p).items()] + [("Python", n, v) for n, v in python.items()]
+      if not every:
+          return not_applicable("no JavaScript or Python dependencies")
+      problems = [f"{path}: {name} comes from {v[:100]}" for path, name, v in every if OUTSIDE.search(v) and not re.search(r"[0-9a-f]{40}", v)]
+      return verdict(problems, len(every), "Every dependency comes from a registry", "Dependencies come from a moving address")
+test_cases:
+  - {name: Registry, files: {package.json: '{"dependencies":{"react":"^19.0.0"}}'}, passes: true}
+  - {name: Git branch, files: {package.json: '{"dependencies":{"lib":"github:acme/lib#main"}}'}, passes: false}
+  - {name: Python Git, files: {requirements.txt: "django==5.2\nlib @ git+https://example.com/lib.git@main\n"}, passes: false}
+  - {name: Git commit, files: {package.json: '{"dependencies":{"lib":"github:acme/lib#1234567890123456789012345678901234567890"}}'}, passes: true}

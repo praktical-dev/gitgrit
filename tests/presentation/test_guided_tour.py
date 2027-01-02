@@ -92,7 +92,7 @@ class TestEveryStepHasSomethingToSay(TestCase):
             for guide in guides.values():
                 for marked in (*guide.spots, *guide.way):
                     for kind, name in re.findall(r"\[(data-tour(?:-link)?)=([\w-]+)\]", marked.anchor):
-                        mark = "pack-{{ pack.slug }}" if name.startswith("pack-") else name
+                        mark = "label-{{ label.name }}" if name.startswith("label-") else name
                         self.assertIn(f'{kind}="{mark}"', templates)
 
 

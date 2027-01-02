@@ -11,7 +11,7 @@ class AttachedStandard:
     enabled: bool
     draft: bool
     # Its criteria (events, Branch/Tag Filter, languages) match the commit:
-    # ``standard_criteria.applies``, which knows nothing of the standard's
+    # ``standards.StandardFilters``, which know nothing of the standard's
     # lifecycle.
     matches_criteria: bool
     # It runs only on its schedule, never on a change

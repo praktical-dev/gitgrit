@@ -1,0 +1,22 @@
+name: Memory Limited
+description: >
+  Every container has a memory limit. Without one, a leak in one pod takes the
+  memory of the whole node, and everything else on it goes down too.
+fix: "Add `resources: {limits: {memory: 512Mi}}`. Leave out the CPU limit unless you need it: it slows pods down even when the node is idle."
+importance: major
+labels: [kubernetes, reliability]
+technologies: [Kubernetes]
+controls: {SOC 2: [A1.1], ISO 27001: [A.8.6], CIS Docker: ["5.11"], CWE: [CWE-770]}
+references: [https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#how-pods-with-resource-limits-are-run]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(container, pod, workload):
+          resources = container.get("resources") or {}
+          limits = resources.get("limits") or {} if isinstance(resources, dict) else resources
+          return None if templated(resources) or templated(limits) or "memory" in limits else "can use all the node's memory"
+
+      return check_containers(project, problem, "Every container has a memory limit", "Containers without a memory limit", init=False)
+test_cases:
+  - {name: Limited, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1', resources: {limits: {memory: 128Mi}}}]\n"}, passes: true}
+  - {name: Not limited, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: false}

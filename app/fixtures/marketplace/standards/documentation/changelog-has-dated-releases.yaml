@@ -1,0 +1,41 @@
+name: Changelog Lists Dated Releases
+description: >
+  The changelog has an entry per version with its date. Support, security and
+  customers can then answer "what changed, and when" without reading commits.
+fix: "Head each release `## [1.4.0] - 2026-11-03` and group its changes, or let a release tool write them."
+importance: minor
+labels: [documentation, deployment, compliance]
+controls: {SOC 2: [CC2.3, CC8.1]}
+references: [https://keepachangelog.com/en/1.1.0/]
+helpers: [common]
+code: |
+  import re
+
+  DATE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}[ ./-]\w+[ ./,-]+\d{4}|\w+ \d{1,2},? \d{4}")
+
+  def evaluate(project):
+      looked_for("changelog*", "changes*", "history*")
+      paths = [p for p in project.list_files() if re.match(r"(changelog|changes|history|releases?|news)(\.\w+)?$", p, re.I)]
+      if not paths:
+          return not_applicable("no changelog file")
+      text = project.get_file_content(paths[0]) or ""
+      lines, versions, dated = text.splitlines(), [], []
+      for at, l in enumerate(lines):
+          underlined = bool(re.match(r"[=\-~^]{3,}\s*$", (lines[at + 1:at + 2] or [""])[0]))
+          if re.match(r"#+\W*(release |version )?v?\d+\.\d+(?!\S*x\b)" if not underlined else r"\W*(release |version )?v?\d+\.\d+", l, re.I):
+              versions.append((at + 1, l))
+              # "Released on 2026-12-17." may follow the heading.
+              below = [b for b in lines[at + 1 + underlined:at + 5] if b.strip() and not b.startswith("#")][:1]
+              if any(DATE.search(t) for t in [l, *below]):
+                  dated.append((at + 1, l))
+      if not versions:
+          return outcome(False, 0, f"{paths[0]} has no version headings", {}, [paths[0]])
+      # Old entries are history: only the newest ten must be dated.
+      recent = [f"{paths[0]}:{at}: {l.strip()[:80]} has no date" for at, l in versions[:10] if (at, l) not in dated]
+      return verdict(recent, min(len(versions), 10), f"Every release has a date ({len(versions)} in {paths[0]})", "Releases without a date")
+test_cases:
+  - {name: Dated, files: {CHANGELOG.md: "# Changelog\n## [1.1.0] - 2026-02-01\n- x\n## [1.0.0] - 2026-01-01\n"}, passes: true}
+  - {name: No dates, files: {CHANGELOG.md: "## 1.1.0\n- x\n"}, passes: false}
+  - {name: No versions, files: {CHANGELOG.md: "Lots of fixes\n"}, passes: false}
+  - {name: The date is on the next line, files: {CHANGELOG.md: "## 1.1.0\n\nReleased on 2026-02-01.\n\n- x\n"}, passes: true}
+  - {name: Underlined, files: {HISTORY.md: "1.1.0 (2026-02-01)\n-----\n- 2.5 times faster\n"}, passes: true}

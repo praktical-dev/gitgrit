@@ -368,6 +368,42 @@ func (e ProjectGuessStatusEnum) Valid() bool {
 	}
 }
 
+// Defines values for TechnologiesEnum.
+const (
+	Django        TechnologiesEnum = "Django"
+	Docker        TechnologiesEnum = "Docker"
+	DockerCompose TechnologiesEnum = "Docker Compose"
+	GitHubActions TechnologiesEnum = "GitHub Actions"
+	GitLabCI      TechnologiesEnum = "GitLab CI"
+	Kubernetes    TechnologiesEnum = "Kubernetes"
+	OpenAPI       TechnologiesEnum = "OpenAPI"
+	Terraform     TechnologiesEnum = "Terraform"
+)
+
+// Valid indicates whether the value is a known member of the TechnologiesEnum enum.
+func (e TechnologiesEnum) Valid() bool {
+	switch e {
+	case Django:
+		return true
+	case Docker:
+		return true
+	case DockerCompose:
+		return true
+	case GitHubActions:
+		return true
+	case GitLabCI:
+		return true
+	case Kubernetes:
+		return true
+	case OpenAPI:
+		return true
+	case Terraform:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TokenTypeEnum.
 const (
 	Oauth          TokenTypeEnum = "oauth"
@@ -630,7 +666,8 @@ type ActiveStandard struct {
 	Name          string         `json:"name"`
 
 	// Rules Extracted enforcement rules: watched files, forbidden patterns, flags.
-	Rules map[string]interface{} `json:"rules"`
+	Rules        map[string]interface{} `json:"rules"`
+	Technologies []string               `json:"technologies"`
 }
 
 // AttachedStandard defines model for AttachedStandard.
@@ -796,7 +833,7 @@ type CheckResult struct {
 	Message     string             `json:"message"`
 	RanAt       time.Time          `json:"ran_at"`
 
-	// Score Null while running.
+	// Score Null while running, and when the standard does not apply (skipped).
 	Score        *int                `json:"score"`
 	StandardId   *openapi_types.UUID `json:"standard_id"`
 	StandardName string              `json:"standard_name"`
@@ -1164,17 +1201,7 @@ type LevelEnum string
 
 // Marketplace defines model for Marketplace.
 type Marketplace struct {
-	Packs     []MarketplacePack     `json:"packs"`
 	Standards []MarketplaceStandard `json:"standards"`
-}
-
-// MarketplacePack defines model for MarketplacePack.
-type MarketplacePack struct {
-	Description string                `json:"description"`
-	Icon        string                `json:"icon"`
-	Name        string                `json:"name"`
-	Slug        string                `json:"slug"`
-	Standards   []MarketplaceStandard `json:"standards"`
 }
 
 // MarketplaceStandard defines model for MarketplaceStandard.
@@ -1185,9 +1212,20 @@ type MarketplaceStandard struct {
 	InstalledStandardId *openapi_types.UUID `json:"installed_standard_id"`
 	Labels              []string            `json:"labels"`
 	Name                string              `json:"name"`
-	Slug                string              `json:"slug"`
-	UpdateAvailable     bool                `json:"update_available"`
-	Version             int                 `json:"version"`
+
+	// RecommendedImportance * `required` - Required
+	// * `major` - Major
+	// * `minor` - Minor
+	RecommendedImportance ImportanceEnum `json:"recommended_importance"`
+
+	// References Where to read more: web addresses.
+	References []string `json:"references"`
+
+	// Remediation How to fix it, shown with a failed result.
+	Remediation     string `json:"remediation"`
+	Slug            string `json:"slug"`
+	UpdateAvailable bool   `json:"update_available"`
+	Version         int    `json:"version"`
 }
 
 // MarketplaceUpdate defines model for MarketplaceUpdate.
@@ -1254,15 +1292,6 @@ type Overview struct {
 
 	// Trend Healthy projects, week by week, oldest first.
 	Trend []TrendPoint `json:"trend"`
-}
-
-// PackInstall defines model for PackInstall.
-type PackInstall struct {
-	Installed []InstalledStandard `json:"installed"`
-	Pack      string              `json:"pack"`
-
-	// Skipped Already in the workspace.
-	Skipped []InstalledStandard `json:"skipped"`
 }
 
 // PatchedBudgetUpdateRequest Only the fields sent change.
@@ -1337,6 +1366,15 @@ type PatchedStandardUpdateRequest struct {
 	Languages     *[]string     `json:"languages,omitempty"`
 	Name          *string       `json:"name,omitempty"`
 	RefPattern    *string       `json:"ref_pattern,omitempty"`
+
+	// References Where to read more: web addresses.
+	References *[]string `json:"references,omitempty"`
+
+	// Remediation How to fix it, shown with a failed result.
+	Remediation *string `json:"remediation,omitempty"`
+
+	// Technologies Only projects that use one of these (read from the project's files). Empty matches all.
+	Technologies *[]TechnologiesEnum `json:"technologies,omitempty"`
 }
 
 // PlatformEnum * `github` - github
@@ -1841,6 +1879,15 @@ type StandardCreateRequest struct {
 
 	// RefPattern Regex matched against the branch or tag. Empty matches all.
 	RefPattern *string `json:"ref_pattern,omitempty"`
+
+	// References Where to read more: web addresses.
+	References *[]string `json:"references,omitempty"`
+
+	// Remediation How to fix it, shown with a failed result.
+	Remediation *string `json:"remediation,omitempty"`
+
+	// Technologies Only projects that use one of these (read from the project's files). Empty matches all.
+	Technologies *[]TechnologiesEnum `json:"technologies,omitempty"`
 }
 
 // StandardDetail defines model for StandardDetail.
@@ -1855,8 +1902,14 @@ type StandardDetail struct {
 	Labels           []string               `json:"labels"`
 	Name             string                 `json:"name"`
 	RecentExecutions []Execution            `json:"recent_executions"`
-	TestCases        interface{}            `json:"test_cases"`
-	UpdatedAt        time.Time              `json:"updated_at"`
+
+	// References Where to read more: web addresses.
+	References []string `json:"references"`
+
+	// Remediation How to fix it, shown with a failed result.
+	Remediation string      `json:"remediation"`
+	TestCases   interface{} `json:"test_cases"`
+	UpdatedAt   time.Time   `json:"updated_at"`
 }
 
 // StandardEnabled defines model for StandardEnabled.
@@ -1891,17 +1944,18 @@ type StandardRef struct {
 
 // StandardSummary defines model for StandardSummary.
 type StandardSummary struct {
-	CreatedAt   time.Time          `json:"created_at"`
-	Description string             `json:"description"`
-	Draft       bool               `json:"draft"`
-	Enabled     bool               `json:"enabled"`
-	Events      []string           `json:"events"`
-	Id          openapi_types.UUID `json:"id"`
-	Labels      []string           `json:"labels"`
-	Languages   []string           `json:"languages"`
-	Name        string             `json:"name"`
-	RefPattern  string             `json:"ref_pattern"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	CreatedAt    time.Time          `json:"created_at"`
+	Description  string             `json:"description"`
+	Draft        bool               `json:"draft"`
+	Enabled      bool               `json:"enabled"`
+	Events       []string           `json:"events"`
+	Id           openapi_types.UUID `json:"id"`
+	Labels       []string           `json:"labels"`
+	Languages    []string           `json:"languages"`
+	Name         string             `json:"name"`
+	RefPattern   string             `json:"ref_pattern"`
+	Technologies []string           `json:"technologies"`
+	UpdatedAt    time.Time          `json:"updated_at"`
 }
 
 // StandardTestRequest defines model for StandardTestRequest.
@@ -1914,10 +1968,12 @@ type StandardTestRequest struct {
 
 // StandardTestResult defines model for StandardTestResult.
 type StandardTestResult struct {
-	Details map[string]interface{} `json:"details"`
-	Message string                 `json:"message"`
-	Passed  bool                   `json:"passed"`
-	Score   int                    `json:"score"`
+	// Applicable False when the standard found nothing to check: it then has no passed or score.
+	Applicable *bool                   `json:"applicable,omitempty"`
+	Details    *map[string]interface{} `json:"details,omitempty"`
+	Message    string                  `json:"message"`
+	Passed     *bool                   `json:"passed,omitempty"`
+	Score      *int                    `json:"score,omitempty"`
 }
 
 // StandardUsage defines model for StandardUsage.
@@ -1943,6 +1999,16 @@ type StandardsProgress struct {
 	// Finished Of those, how many have a finished result.
 	Finished int `json:"finished"`
 }
+
+// TechnologiesEnum * `Django` - Django
+// * `Docker` - Docker
+// * `Docker Compose` - Docker Compose
+// * `GitHub Actions` - GitHub Actions
+// * `GitLab CI` - GitLab CI
+// * `Kubernetes` - Kubernetes
+// * `OpenAPI` - OpenAPI
+// * `Terraform` - Terraform
+type TechnologiesEnum string
 
 // TokenTypeEnum * `oauth` - oauth
 // * `personal_token` - personal_token
@@ -2430,12 +2496,6 @@ type ClientInterface interface {
 
 	// GetMarketplace request
 	GetMarketplace(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetMarketplacePack request
-	GetMarketplacePack(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// InstallMarketplacePack request
-	InstallMarketplacePack(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// InstallMarketplaceStandard request
 	InstallMarketplaceStandard(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2933,30 +2993,6 @@ func (c *Client) SetLlmRole(ctx context.Context, workspaceId openapi_types.UUID,
 
 func (c *Client) GetMarketplace(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMarketplaceRequest(c.Server, workspaceId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) GetMarketplacePack(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetMarketplacePackRequest(c.Server, workspaceId, slug)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) InstallMarketplacePack(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewInstallMarketplacePackRequest(c.Server, workspaceId, slug)
 	if err != nil {
 		return nil, err
 	}
@@ -4560,88 +4596,6 @@ func NewGetMarketplaceRequest(server string, workspaceId openapi_types.UUID) (*h
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetMarketplacePackRequest generates requests for GetMarketplacePack
-func NewGetMarketplacePackRequest(server string, workspaceId openapi_types.UUID, slug string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace_id", workspaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "slug", slug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/workspaces/%s/marketplace/packs/%s/", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewInstallMarketplacePackRequest generates requests for InstallMarketplacePack
-func NewInstallMarketplacePackRequest(server string, workspaceId openapi_types.UUID, slug string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspace_id", workspaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "slug", slug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/workspaces/%s/marketplace/packs/%s/install/", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -6617,12 +6571,6 @@ type ClientWithResponsesInterface interface {
 	// GetMarketplaceWithResponse request
 	GetMarketplaceWithResponse(ctx context.Context, workspaceId openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetMarketplaceResponse, error)
 
-	// GetMarketplacePackWithResponse request
-	GetMarketplacePackWithResponse(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*GetMarketplacePackResponse, error)
-
-	// InstallMarketplacePackWithResponse request
-	InstallMarketplacePackWithResponse(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*InstallMarketplacePackResponse, error)
-
 	// InstallMarketplaceStandardWithResponse request
 	InstallMarketplaceStandardWithResponse(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*InstallMarketplaceStandardResponse, error)
 
@@ -7468,66 +7416,6 @@ func (r GetMarketplaceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMarketplaceResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetMarketplacePackResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *MarketplacePack
-}
-
-// Status returns HTTPResponse.Status
-func (r GetMarketplacePackResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetMarketplacePackResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetMarketplacePackResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type InstallMarketplacePackResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *PackInstall
-}
-
-// Status returns HTTPResponse.Status
-func (r InstallMarketplacePackResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r InstallMarketplacePackResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r InstallMarketplacePackResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8914,24 +8802,6 @@ func (c *ClientWithResponses) GetMarketplaceWithResponse(ctx context.Context, wo
 	return ParseGetMarketplaceResponse(rsp)
 }
 
-// GetMarketplacePackWithResponse request returning *GetMarketplacePackResponse
-func (c *ClientWithResponses) GetMarketplacePackWithResponse(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*GetMarketplacePackResponse, error) {
-	rsp, err := c.GetMarketplacePack(ctx, workspaceId, slug, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetMarketplacePackResponse(rsp)
-}
-
-// InstallMarketplacePackWithResponse request returning *InstallMarketplacePackResponse
-func (c *ClientWithResponses) InstallMarketplacePackWithResponse(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*InstallMarketplacePackResponse, error) {
-	rsp, err := c.InstallMarketplacePack(ctx, workspaceId, slug, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseInstallMarketplacePackResponse(rsp)
-}
-
 // InstallMarketplaceStandardWithResponse request returning *InstallMarketplaceStandardResponse
 func (c *ClientWithResponses) InstallMarketplaceStandardWithResponse(ctx context.Context, workspaceId openapi_types.UUID, slug string, reqEditors ...RequestEditorFn) (*InstallMarketplaceStandardResponse, error) {
 	rsp, err := c.InstallMarketplaceStandard(ctx, workspaceId, slug, reqEditors...)
@@ -9937,58 +9807,6 @@ func ParseGetMarketplaceResponse(rsp *http.Response) (*GetMarketplaceResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Marketplace
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetMarketplacePackResponse parses an HTTP response from a GetMarketplacePackWithResponse call
-func ParseGetMarketplacePackResponse(rsp *http.Response) (*GetMarketplacePackResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetMarketplacePackResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest MarketplacePack
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseInstallMarketplacePackResponse parses an HTTP response from a InstallMarketplacePackWithResponse call
-func ParseInstallMarketplacePackResponse(rsp *http.Response) (*InstallMarketplacePackResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &InstallMarketplacePackResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest PackInstall
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

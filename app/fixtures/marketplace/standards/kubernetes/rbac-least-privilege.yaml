@@ -1,0 +1,30 @@
+name: Roles Ask Only for What They Need
+description: >
+  Roles name their resources and verbs instead of `*`, and nothing is bound to
+  cluster-admin. A wildcard also covers what will be added to the cluster next
+  year.
+fix: "List the exact resources and verbs. `kubectl auth can-i --list --as=system:serviceaccount:ns:name` shows what an account has."
+importance: required
+labels: [kubernetes, security, access-control]
+technologies: [Kubernetes]
+controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.5.15, A.8.2], CWE: [CWE-269, CWE-250]}
+references: [https://kubernetes.io/docs/concepts/security/rbac-good-practices/]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      objects = manifests(project)
+      roles, bindings = of_kind(objects, "Role", "ClusterRole"), of_kind(objects, "RoleBinding", "ClusterRoleBinding")
+      if not roles and not bindings:
+          return not_applicable("no Kubernetes roles")
+      problems = []
+      for path, role in roles:
+          for rule in role.get("rules") or []:
+              wide = [k for k in ("verbs", "resources") if isinstance(rule, dict) and "*" in (rule.get(k) or [])]
+              if wide:
+                  problems.append(f"{named(path, role)}: * in {' and '.join(wide)}")
+      problems += [f"{named(p, b)}: gives cluster-admin" for p, b in bindings if (b.get("roleRef") or {}).get("name") == "cluster-admin"]
+      return verdict(problems, len(roles) + len(bindings), "Every role is limited", "Roles that allow too much")
+test_cases:
+  - {name: Limited, files: {k8s/r.yaml: "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata: {name: a}\nrules: [{apiGroups: [''], resources: [pods], verbs: [get]}]\n"}, passes: true}
+  - {name: Wildcard, files: {k8s/r.yaml: "apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata: {name: a}\nrules: [{apiGroups: [''], resources: ['*'], verbs: ['*']}]\n"}, passes: false}
+  - {name: cluster-admin, files: {k8s/r.yaml: "apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata: {name: a}\nroleRef: {kind: ClusterRole, name: cluster-admin}\n"}, passes: false}

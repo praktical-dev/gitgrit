@@ -1,0 +1,25 @@
+name: Pods Are Isolated From the Node
+description: >
+  Pods don't use the node's network, processes or files (hostNetwork, hostPID,
+  hostIPC, hostPath). Each one lets a pod see or change things that belong to
+  other workloads. Node agents, which need it, are DaemonSets and are left
+  out.
+fix: Use a Service for networking and a PersistentVolumeClaim for files.
+importance: required
+labels: [kubernetes, security]
+technologies: [Kubernetes]
+controls: {SOC 2: [CC6.1, CC6.6], ISO 27001: [A.8.20, A.8.22], Kubernetes PSS: [Baseline], CWE: [CWE-653]}
+references: [https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline, https://kubernetes.io/docs/concepts/storage/volumes/#hostpath]
+helpers: [common, kubernetes]
+code: |
+  def evaluate(project):
+      def problem(pod, workload):
+          used = [key for key in ("hostNetwork", "hostPID", "hostIPC") if pod.get(key) is True]
+          used += [f"hostPath {v['hostPath'].get('path')}" for v in pod.get("volumes") or [] if isinstance(v, dict) and isinstance(v.get("hostPath"), dict)]
+          return f"uses {', '.join(used)}" if used else None
+
+      return check_pods(project, problem, "No pod reaches into its node", "Pods reach into their node", kinds=WORKLOADS - {"DaemonSet"})
+test_cases:
+  - {name: Isolated, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: true}
+  - {name: hostPath, files: {k8s/a.yaml: "apiVersion: v1\nkind: Pod\nmetadata: {name: a}\nspec:\n  volumes: [{name: v, hostPath: {path: /}}]\n  containers: [{name: a, image: 'x:1'}]\n"}, passes: false}
+  - {name: A node agent, files: {k8s/a.yaml: "apiVersion: apps/v1\nkind: DaemonSet\nmetadata: {name: a}\nspec:\n  template:\n    spec:\n      hostNetwork: true\n      containers: [{name: a, image: 'x:1'}]\n"}, applies: false}

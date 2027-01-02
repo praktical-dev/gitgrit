@@ -22,7 +22,8 @@ from app.domain.models import (
     StandardLabel,
     StandardVersion,
 )
-from app.domain.standard_validator import validate_standard_code
+from app.domain.standards import StandardCode, StandardFilters, StandardReferences, InvalidReference
+from app.domain.technologies import Technology
 from app.domain.workspace_permissions import Permission
 from app.infrastructure.sandbox.runner import SandboxRunner
 from app.presentation.permission_guard import NeedsPermission, needs
@@ -34,6 +35,27 @@ LANGUAGE_CHOICES = [
     "python", "javascript", "typescript", "go", "java", "ruby",
     "rust", "c", "c++", "c#", "php", "swift", "kotlin", "scala",
 ]
+
+
+def kept_filters(request) -> dict:
+    """The filters as chosen, for a form that comes back with an error."""
+    if request.method != "POST":
+        return {}
+    filters = posted_filters(request.POST)
+    return {
+        "selected_events": filters.event.events,
+        "ref_pattern": filters.branch.pattern,
+        "selected_languages": filters.language.languages,
+        "selected_technologies": filters.technology.technologies,
+    }
+
+
+def posted_filters(posted) -> StandardFilters:
+    """The filters chosen on the standard's form."""
+    return StandardFilters.of(
+        posted.getlist("events"), posted.get("ref_pattern", ""), posted.getlist("languages"),
+        Technology.known(posted.getlist("technologies")),
+    )
 
 
 class StandardListView(LoginRequiredMixin, ListView):
@@ -65,7 +87,7 @@ class CreateStandardView(LoginRequiredMixin, NeedsPermission, CreateView):
     permission = Permission.MANAGE_STANDARDS
     template_name = "pages/standard_form.html"
     model = Standard
-    fields = ["name", "description", "code", "enabled", "draft"]
+    fields = ["name", "description", "remediation", "code", "enabled", "draft"]
 
     def dispatch(self, request, *args, **kwargs):
         if not request.tenant:
@@ -88,30 +110,32 @@ class CreateStandardView(LoginRequiredMixin, NeedsPermission, CreateView):
         context = super().get_context_data(**kwargs)
         context["event_choices"] = EVENT_CHOICES
         context["language_choices"] = LANGUAGE_CHOICES
+        context["technology_choices"] = [t.value for t in Technology]
         context["tenant_labels"] = StandardLabel.objects.filter(tenant=self.request.tenant)
         context["example"] = self.example
         context["selected_events"] = self.example.events if self.example else []
         context["selected_languages"] = []
+        context["selected_technologies"] = []
         context["selected_label_ids"] = []
         context["ref_pattern"] = ""
+        context.update(kept_filters(self.request))
+        context["references"] = self.request.POST.get("references", "")
         context["is_edit"] = False
         return context
 
     def form_valid(self, form):
         try:
-            validate_standard_code(form.cleaned_data.get("code", ""))
+            StandardCode(form.cleaned_data.get("code", "")).check()
         except ValueError as e:
             form.add_error("code", str(e))
             return self.form_invalid(form)
+        try:
+            form.instance.references = StandardReferences.parse(self.request.POST.get("references", "")).to_list()
+        except InvalidReference as e:
+            form.add_error(None, str(e))
+            return self.form_invalid(form)
         form.instance.tenant = self.request.tenant
-        events = self.request.POST.getlist("events")
-        languages = self.request.POST.getlist("languages")
-        ref_pattern = self.request.POST.get("ref_pattern", "").strip()
-        form.instance.criteria = {
-            "events": events,
-            "ref": ref_pattern,
-            "languages": languages,
-        }
+        form.instance.criteria = posted_filters(self.request.POST).to_criteria()
         # Drafts never run, so a draft can only be disabled.
         if form.instance.draft:
             form.instance.enabled = False
@@ -190,7 +214,7 @@ class EditStandardView(LoginRequiredMixin, NeedsPermission, UpdateView):
     permission = Permission.MANAGE_STANDARDS
     template_name = "pages/standard_form.html"
     model = Standard
-    fields = ["name", "description", "code", "enabled", "draft"]
+    fields = ["name", "description", "remediation", "code", "enabled", "draft"]
 
     def get_queryset(self):
         tenant = self.request.tenant
@@ -202,31 +226,33 @@ class EditStandardView(LoginRequiredMixin, NeedsPermission, UpdateView):
         context = super().get_context_data(**kwargs)
         context["event_choices"] = EVENT_CHOICES
         context["language_choices"] = LANGUAGE_CHOICES
+        context["technology_choices"] = [t.value for t in Technology]
         context["tenant_labels"] = StandardLabel.objects.filter(tenant=self.request.tenant)
         criteria = self.object.criteria or {}
         context["selected_events"] = criteria.get("events", [])
         context["selected_languages"] = criteria.get("languages", [])
+        context["selected_technologies"] = criteria.get("technologies", [])
         context["selected_label_ids"] = list(
             self.object.labels.values_list("pk", flat=True)
         )
         context["ref_pattern"] = criteria.get("ref", "")
+        context.update(kept_filters(self.request))
+        context["references"] = self.request.POST.get("references", "\n".join(self.object.references))
         context["is_edit"] = True
         return context
 
     def form_valid(self, form):
         try:
-            validate_standard_code(form.cleaned_data.get("code", ""))
+            StandardCode(form.cleaned_data.get("code", "")).check()
         except ValueError as e:
             form.add_error("code", str(e))
             return self.form_invalid(form)
-        events = self.request.POST.getlist("events")
-        languages = self.request.POST.getlist("languages")
-        ref_pattern = self.request.POST.get("ref_pattern", "").strip()
-        form.instance.criteria = {
-            "events": events,
-            "ref": ref_pattern,
-            "languages": languages,
-        }
+        try:
+            form.instance.references = StandardReferences.parse(self.request.POST.get("references", "")).to_list()
+        except InvalidReference as e:
+            form.add_error(None, str(e))
+            return self.form_invalid(form)
+        form.instance.criteria = posted_filters(self.request.POST).to_criteria()
         # Drafts never run, so a draft can only be disabled.
         if form.instance.draft:
             form.instance.enabled = False
@@ -292,6 +318,8 @@ def revert_standard_version(request, pk):
     standard = version.standard
     standard.code = version.code
     standard.description = version.description
+    standard.remediation = version.remediation
+    standard.references = version.references
     standard.criteria = version.criteria
     standard.test_cases = version.test_cases
     standard.save()

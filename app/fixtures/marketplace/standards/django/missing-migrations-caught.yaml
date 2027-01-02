@@ -1,0 +1,25 @@
+name: Missing Migrations Are Caught
+description: >
+  CI fails when a model changed but its migration wasn't made. Otherwise the
+  code deploys, the column isn't there, and the page returns a 500.
+fix: "Run `python manage.py makemigrations --check --dry-run` in CI."
+importance: major
+labels: [django, python, database, ci-cd]
+technologies: [Django]
+controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29]}
+references: [https://docs.djangoproject.com/en/stable/ref/django-admin/#cmdoption-makemigrations-check]
+helpers: [common, ci, source]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_files())
+      if not find(files, "manage.py"):
+          return not_applicable("not a Django project")
+      found = pipeline_runs(project, r"makemigrations\s+(.*\s)?--(check|dry-run)", r"django-migration-linter|lintmigrations", r"pytest.*--(check-)?migrations")[1]
+      if not found:
+          tests = read_all(project.get_file_content, source_files(project, (".py",), tests=True), limit=100)
+          found = [f"{p}:{line_of(t, 'makemigrations')}" for p, t in tests.items() if "makemigrations" in t and "check" in t]
+      return require(found, "A missing migration fails the build", "Nothing notices a missing migration")
+test_cases:
+  - {name: In CI, files: {manage.py: "", .github/workflows/ci.yml: "steps:\n  - run: python manage.py makemigrations --check --dry-run\n"}, passes: true}
+  - {name: In a test, files: {manage.py: "", tests/test_migrations.py: "call_command('makemigrations', check=True)\n"}, passes: true}
+  - {name: Nowhere, files: {manage.py: "", .github/workflows/ci.yml: "steps:\n  - run: pytest\n"}, passes: false}

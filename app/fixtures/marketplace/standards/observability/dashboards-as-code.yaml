@@ -1,0 +1,21 @@
+name: Dashboards Are Code
+description: >
+  Dashboards are stored in Git next to the service. Nobody can break the one
+  everybody needs during an incident, and it comes back after a rebuild.
+fix: Export the Grafana JSON to a dashboards/ folder and provision it from there, or use Terraform or Grafonnet.
+importance: minor
+labels: [observability]
+references: [https://grafana.com/docs/grafana/latest/administration/provisioning/]
+helpers: [common]
+code: |
+  def evaluate(project):
+      files = own_files(project.list_repository_files())
+      found = find(files, "*/dashboards/*.json", "*/dashboards/*.y*ml", "*dashboard*.json", "*/grafana/*.json", "*/grafana*/*.libsonnet", "*/dashboards/*.libsonnet", "*dashboard*.libsonnet", "*dashboard*.tf", "*dashboard*.y*ml", "*dashboard*.jsonnet")
+      if not found:
+          texts = read_all(project.get_repository_file_content, find(files, "*.tf"), limit=60)
+          found = [f"{p}:{line_of(t, kind)}" for p, t in texts.items() for kind in ("aws_cloudwatch_dashboard", "datadog_dashboard", "grafana_dashboard", "google_monitoring_dashboard") if f'"{kind}' in t]
+      return require(found, "Dashboards are in Git", "No dashboards in the repository")
+test_cases:
+  - {name: Grafana JSON, files: {monitoring/dashboards/api.json: "{}"}, passes: true}
+  - {name: None, files: {main.py: ""}, passes: false}
+  - {name: Other Jsonnet, files: {guestbook/params.libsonnet: "{}"}, passes: false}

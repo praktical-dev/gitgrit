@@ -1,66 +1,35 @@
-from pathlib import Path
-
-import yaml
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
-from app.domain.models import MarketplacePack, MarketplaceStandard
-
-CONTENT_FIELDS = ("name", "description", "code", "criteria", "test_cases", "suggested_labels", "author")
+from app.application.marketplace_library import MarketplaceLibrary
+from app.domain.models import MarketplaceStandard
 
 
 class Command(BaseCommand):
-    help = "Seed marketplace standards and packs from YAML fixtures"
+    help = "Seed the marketplace's standards from its library (app/fixtures/marketplace)"
 
+    @transaction.atomic
     def handle(self, *args, **options):
-        fixtures_dir = (
-            Path(__file__).resolve().parent.parent.parent
-            / "fixtures"
-            / "marketplace"
-        )
+        library = MarketplaceLibrary()
+        self._seed_standards(library)
+        self.stdout.write(self.style.SUCCESS(f"\nDone. {len(library.standards)} standards loaded."))
 
-        # Load standards
-        standards_dir = fixtures_dir / "standards"
-        loaded = 0
-        for yaml_file in sorted(standards_dir.glob("*.yaml")):
-            data = yaml.safe_load(yaml_file.read_text())
-            slug = data.pop("slug")
-            data.pop("version", None)  # version is managed by the seed script, not the fixture
-
-            existing = MarketplaceStandard.objects.filter(slug=slug).first()
-
-            if existing is None:
-                mp = MarketplaceStandard.objects.create(slug=slug, version=1, **data)
-                self.stdout.write(f"  Created: {mp.name} v{mp.version}")
-            else:
-                changed = any(
-                    getattr(existing, field) != data.get(field)
-                    for field in CONTENT_FIELDS
-                    if field in data
+    def _seed_standards(self, library) -> None:
+        """A standard whose content changed gets a new version, which
+        workspaces are then offered."""
+        existing = {s.slug: s for s in MarketplaceStandard.objects.all()}
+        for standard in library.standards:
+            stored = existing.get(standard.slug)
+            if stored is None:
+                MarketplaceStandard.objects.create(
+                    slug=standard.slug, version=1, **standard.content
                 )
-                if changed:
-                    for key, value in data.items():
-                        setattr(existing, key, value)
-                    existing.version += 1
-                    existing.save()
-                    self.stdout.write(f"  Updated: {existing.name} v{existing.version}")
-                else:
-                    self.stdout.write(f"  Unchanged: {existing.name} v{existing.version}")
-
-            loaded += 1
-
-        # Load packs
-        packs_file = fixtures_dir / "packs.yaml"
-        if packs_file.exists():
-            packs_data = yaml.safe_load(packs_file.read_text())
-            for pack_data in packs_data:
-                standard_slugs = pack_data.pop("standards", [])
-                slug = pack_data.pop("slug")
-                pack, created = MarketplacePack.objects.update_or_create(
-                    slug=slug, defaults=pack_data
-                )
-                standards = MarketplaceStandard.objects.filter(slug__in=standard_slugs)
-                pack.standards.set(standards)
-                verb = "Created" if created else "Updated"
-                self.stdout.write(f"  {verb} pack: {pack.name} ({standards.count()} standards)")
-
-        self.stdout.write(self.style.SUCCESS(f"\nDone. {loaded} standards loaded."))
+                self.stdout.write(f"  Created: {standard.name} v1")
+                continue
+            changed = any(getattr(stored, name) != value for name, value in standard.content.items())
+            if changed:
+                for name, value in standard.content.items():
+                    setattr(stored, name, value)
+                stored.version += 1
+                stored.save()
+            self.stdout.write(f"  {'Updated' if changed else 'Unchanged'}: {stored.name} v{stored.version}")

@@ -1,0 +1,154 @@
+name: Claude Settings — No Blanket Allow Rules
+description: >
+  If the repository commits a `.claude/settings.json` (Claude Code
+  per-project settings), check that its `permissions.allow` list does
+  not contain overly-broad rules like `Bash(*)`, `Bash(rm:*)`,
+  `Bash(sudo:*)`, or a top-level `*`. These bypass the prompt-on-execute
+  safety mechanism for every tool call, which defeats the purpose of
+  having a permission list. Catches the common footgun where someone
+  added a wide rule "just for now" and forgot.
+fix: "List the exact commands, such as `Bash(npm test)`, and remove the wide rules."
+importance: required
+labels: [ai, security]
+controls: {"SOC 2": ["CC6.3"], "ISO 27001": ["A.8.2"], "CWE": ["CWE-732"]}
+references: ["https://code.claude.com/docs/en/permissions"]
+criteria:
+  events:
+    - push
+    - manual
+code: |
+  def _line_of(content, text, after=None):
+      """The number (from 1) of the first line holding ``text``, searching
+      from the first line holding ``after``; None when there is none."""
+      lines = content.replace("\r\n", "\n").split("\n")
+      start = 0
+      if after is not None:
+          start = next((i for i, line in enumerate(lines) if after in line), None)
+          if start is None:
+              return None
+      return next((i + 1 for i in range(start, len(lines)) if text in lines[i]), None)
+
+
+  def evaluate(project, evidence):
+      import json
+
+      SETTINGS_PATH = ".claude/settings.json"
+      files = set(project.list_files())
+      if SETTINGS_PATH not in files:
+          evidence.absent(SETTINGS_PATH, claim=f"No {SETTINGS_PATH} is committed, so there are no allow rules to check", supports="pass")
+          return {
+              "passed": True,
+              "score": 100,
+              "message": "No .claude/settings.json present",
+              "details": {},
+          }
+
+      content = project.get_file_content(SETTINGS_PATH)
+      if content is None:
+          evidence.present(SETTINGS_PATH, claim=f"{SETTINGS_PATH} could not be read, so its rules were not checked", supports="pass")
+          return {
+              "passed": True,
+              "score": 100,
+              "message": "Settings file unreadable",
+              "details": {},
+          }
+
+      try:
+          settings = json.loads(content)
+      except json.JSONDecodeError as exc:
+          claim = f"{SETTINGS_PATH} is not valid JSON: {exc.msg} (line {exc.lineno}, column {exc.colno})"
+          lines = content.replace("\r\n", "\n").split("\n")
+          if exc.lineno <= len(lines) and lines[exc.lineno - 1].strip():
+              evidence.quote(SETTINGS_PATH, exc.lineno, claim=claim, supports="fail")
+          else:
+              evidence.present(SETTINGS_PATH, claim=claim, supports="fail")
+          return {
+              "passed": False,
+              "score": 0,
+              "message": f"settings.json is not valid JSON: {exc}",
+              "details": {"error": str(exc)},
+          }
+
+      BLANKET_PATTERNS = {
+          "*",
+          "Bash(*)",
+          "Bash(*:*)",
+          "Bash(rm:*)",
+          "Bash(rm -rf:*)",
+          "Bash(sudo:*)",
+          "Bash(curl:*)",
+          "Bash(wget:*)",
+      }
+
+      allow = []
+      if isinstance(settings, dict):
+          permissions = settings.get("permissions") or {}
+          if isinstance(permissions, dict):
+              allow = permissions.get("allow") or []
+              if not isinstance(allow, list):
+                  allow = []
+
+      blanket = [rule for rule in allow if isinstance(rule, str) and rule in BLANKET_PATTERNS]
+
+      if blanket:
+          for rule in list(dict.fromkeys(blanket))[:20]:
+              claim = f"The allow rule {rule} in {SETTINGS_PATH} skips the permission prompt far too broadly"
+              line = _line_of(content, json.dumps(rule), after='"allow"')
+              if line:
+                  evidence.quote(SETTINGS_PATH, line, claim=claim, supports="fail")
+              else:
+                  evidence.present(SETTINGS_PATH, claim=claim, supports="fail")
+          return {
+              "passed": False,
+              "score": 0,
+              "message": f"Found {len(blanket)} overly-broad permission rule(s) in {SETTINGS_PATH}",
+              "details": {"blanket_rules": blanket, "blanket_patterns": sorted(BLANKET_PATTERNS)},
+          }
+
+      claim = f"The allow list in {SETTINGS_PATH} has {len(allow)} rule(s), none of them a blanket rule such as Bash(*)"
+      line = _line_of(content, '"allow"') if allow else None
+      if line:
+          evidence.quote(SETTINGS_PATH, line, claim=claim, supports="pass")
+      else:
+          evidence.present(SETTINGS_PATH, claim=claim, supports="pass")
+      return {
+          "passed": True,
+          "score": 100,
+          "message": "No overly-broad allow rules in .claude/settings.json",
+          "details": {"rules_checked": len(allow)},
+      }
+test_cases:
+  - name: No settings file
+    input:
+      list_files:
+        - src/main.py
+    expected:
+      passed: true
+      score: 100
+  - name: Tight allow list
+    input:
+      list_files:
+        - .claude/settings.json
+      get_file_content:
+        .claude/settings.json: '{"permissions": {"allow": ["Bash(npm test:*)", "Bash(git status:*)"]}}'
+    expected:
+      passed: true
+      score: 100
+  - name: Has Bash(*) blanket rule
+    input:
+      list_files:
+        - .claude/settings.json
+      get_file_content:
+        .claude/settings.json: '{"permissions": {"allow": ["Bash(*)"]}}'
+    expected:
+      passed: false
+      score: 0
+  - name: Has Bash(rm:*) destructive blanket
+    input:
+      list_files:
+        - .claude/settings.json
+      get_file_content:
+        .claude/settings.json: '{"permissions": {"allow": ["Bash(npm test:*)", "Bash(rm:*)"]}}'
+    expected:
+      passed: false
+      score: 0

@@ -4,7 +4,7 @@ underneath, then an optional event column, when it ran, and the standard's score
 the standard is Required). Expects `ex` (a StandardExecution); `show_event` adds the event
 column.{% endcomment %}{% load score_tags time_tags %}
 <a href="{% url 'standard_execution_detail' ex.id %}" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-base-200">
-  <span class="h-2 w-2 rounded-full shrink-0 {% if ex.status == 'passed' %}bg-success{% elif ex.status == 'failed' %}bg-error{% elif ex.status == 'running' %}bg-info animate-pulse{% else %}bg-warning{% endif %}"
+  <span class="h-2 w-2 rounded-full shrink-0 {% if ex.status == 'passed' %}bg-success{% elif ex.status == 'failed' %}bg-error{% elif ex.status == 'running' %}bg-info animate-pulse{% elif ex.status == 'skipped' %}bg-base-content/30{% else %}bg-warning{% endif %}"
         title="{{ ex.get_status_display }}" aria-label="{{ ex.get_status_display }}" role="img"></span>
   <span class="flex-1 min-w-0">
     <span class="flex items-baseline gap-2 min-w-0">
@@ -19,5 +19,5 @@ column.{% endcomment %}{% load score_tags time_tags %}
   {% with evidence=ex.evidence_summary %}{% if evidence.total %}<span class="text-xs shrink-0 hidden sm:inline {% if evidence.mismatched %}text-error{% else %}opacity-60{% endif %}" title="{{ evidence.standing.description }}" data-result-evidence>{% if evidence.mismatched %}Evidence contradicted{% else %}{{ evidence.total }} piece{{ evidence.total|pluralize }} of evidence{% endif %}</span>{% endif %}{% endwith %}
   {% if show_event %}<span class="text-xs opacity-40 shrink-0 hidden sm:inline">{{ ex.event_type }}</span>{% endif %}
   <span class="text-xs opacity-40 shrink-0 whitespace-nowrap hidden sm:inline" title="{{ ex.created_at|date:'j M Y, H:i' }} UTC" data-run-date>{% local_time ex.created_at "j M, H:i" %}</span>
-  <span class="w-12 text-right text-sm font-semibold shrink-0">{% if ex.status == "running" %}<span class="text-xs font-normal opacity-60">running</span>{% elif ex.status == "error" %}<span class="text-xs font-normal opacity-60" title="Errored: no result, so the commit has no score" data-not-scored>error</span>{% else %}{% standard_result_score ex.score failed=ex.fails_the_commit size="sm" toned=False %}{% endif %}</span>
+  <span class="w-12 text-right text-sm font-semibold shrink-0">{% if ex.status == "running" %}<span class="text-xs font-normal opacity-60">running</span>{% elif ex.status == "error" %}<span class="text-xs font-normal opacity-60" title="Errored: no result, so the commit has no score" data-not-scored>error</span>{% elif ex.status == "skipped" %}<span class="text-xs font-normal opacity-60" title="Does not apply: it counts neither for nor against the score" data-not-applying>—</span>{% else %}{% standard_result_score ex.score failed=ex.fails_the_commit size="sm" toned=False %}{% endif %}</span>
 </a>

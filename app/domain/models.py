@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import uuid
+from dataclasses import replace
 from datetime import timedelta
 
 from django.conf import settings
@@ -30,8 +31,9 @@ from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
 from app.domain.free_plan import FREE_PLAN
-from app.domain.standard_criteria import language_matches
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
+from app.domain.standards import FilterSubject, StandardDefinition, StandardFilters
+from app.domain.technologies import DetectedTechnologies
 from app.domain.tours import RunResult, StepOutcome, StopReason, TourStatus
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
@@ -938,6 +940,10 @@ class Project(models.Model):
     # Next.js, FastAPI, Terraform): tech labels on the diagram, merged with
     # ``languages``, so libraries show as labels, not as nodes.
     technologies = models.JSONField(default=list, blank=True)
+    # The technologies standards can be for, read from the files of the
+    # default branch's newest checked commit, without AI
+    # (``app.domain.technologies.DetectedTechnologies``). Null until then.
+    detected_technologies = models.JSONField(null=True, blank=True)
     # The apps, services and libraries the analysis found inside this
     # whole-repository project's repository (``SuggestedProject.to_dict``
     # each): offered on the project page to add as projects of their own.
@@ -971,11 +977,31 @@ class Project(models.Model):
         return self.platform == Platform.ARTIFACT
 
     def takes(self, standard) -> bool:
-        """Whether ``standard`` is for this project's languages. While its
-        languages are not known yet, every standard may be."""
-        return not self.languages or language_matches(
-            (standard.criteria or {}).get("languages", []), self.languages
+        """Whether ``standard`` is for this project's languages and
+        technologies. While those are not known yet, every standard may be."""
+        return standard.filters.are_for_project(
+            FilterSubject(languages=self.languages or None, technologies=self.technologies_in_use)
         )
+
+    def filter_subject(
+        self, event: str | None = None, ref: str | None = None, target_ref: str | None = None,
+        contents: FilterSubject | None = None,
+    ) -> FilterSubject:
+        """This project and a change of it, as standards' filters are asked
+        about them (``app.domain.standards``, rule 4). No ``event`` for a run
+        someone asked for; ``contents`` is what the change itself holds, when
+        it was looked at, instead of what the project was last seen to."""
+        contents = contents or FilterSubject(
+            languages=self.languages or (), technologies=self.technologies_in_use
+        )
+        return replace(contents, event=event, ref=ref, target_ref=target_ref)
+
+    @property
+    def technologies_in_use(self) -> list[str] | None:
+        """What standards are filtered by (``app.domain.technologies``); None
+        until the project's files were looked at."""
+        detected = DetectedTechnologies.from_dict(self.detected_technologies)
+        return detected.names if detected else None
 
     @property
     def location(self) -> RootPath:
@@ -1646,6 +1672,35 @@ class APIToken(models.Model):
         return token, raw
 
 
+class LabelPicture(models.Model):
+    """A picture a workspace uploaded for its labels: the small copy, in the
+    uploads storage, named by the hash of its content."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="label_pictures")
+    sha = models.CharField(max_length=64)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "label_pictures"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "sha"], name="unique_label_picture_per_tenant"),
+        ]
+
+    def __str__(self):
+        return self.sha[:12]
+
+    @property
+    def file_key(self) -> str:
+        from app.infrastructure.upload_storage import label_picture_key
+
+        return label_picture_key(self.tenant_id, self.sha)
+
+
 class StandardLabel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(
@@ -1654,6 +1709,13 @@ class StandardLabel(models.Model):
         related_name="standard_labels",
     )
     name = models.CharField(max_length=100)
+    # The library label whose picture it wears; blank wears its own, if the
+    # library has a label of this name (LabelCatalogue.picture_path).
+    picture = models.CharField(max_length=100, blank=True, default="", db_default="")
+    # One the workspace uploaded, worn instead.
+    uploaded_picture = models.ForeignKey(
+        LabelPicture, on_delete=models.SET_NULL, null=True, blank=True, related_name="labels"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1693,6 +1755,9 @@ class Standard(models.Model):
     )
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, default="")
+    # How to fix a failure, and where to read more (``StandardReferences``).
+    remediation = models.TextField(blank=True, default="", db_default="")
+    references = models.JSONField(default=list, blank=True, db_default=[])
     code = models.TextField(
         default='def evaluate(project):\n    return {"passed": True, "score": 100, "message": "OK", "details": {}}\n'
     )
@@ -1726,6 +1791,14 @@ class Standard(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def filters(self) -> StandardFilters:
+        return StandardFilters.from_criteria(self.criteria)
+
+    @property
+    def definition(self) -> StandardDefinition:
+        return StandardDefinition.of(self)
+
     def set_enabled(self, enabled: bool) -> bool:
         """Turn the standard on or off. Returns whether it is now runnable.
 
@@ -1754,6 +1827,8 @@ class StandardVersion(models.Model):
     version = models.IntegerField()
     code = models.TextField()
     description = models.TextField(blank=True, default="")
+    remediation = models.TextField(blank=True, default="", db_default="")
+    references = models.JSONField(default=list, blank=True, db_default=[])
     criteria = models.JSONField(default=dict, blank=True)
     test_cases = models.JSONField(default=list, blank=True)
     labels_snapshot = models.JSONField(default=list, blank=True)
@@ -1780,6 +1855,10 @@ class StandardVersion(models.Model):
     def __str__(self):
         return f"{self.standard.name} v{self.version}"
 
+    @property
+    def filters(self) -> StandardFilters:
+        return StandardFilters.from_criteria(self.criteria)
+
 
 class MarketplaceStandard(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -1790,6 +1869,17 @@ class MarketplaceStandard(models.Model):
     test_cases = models.JSONField(default=list, blank=True)
     criteria = models.JSONField(default=dict, blank=True)
     suggested_labels = models.JSONField(default=list, blank=True)
+    remediation = models.TextField(blank=True, default="", db_default="")
+    # A suggestion only: an attachment has its own importance.
+    recommended_importance = models.CharField(
+        max_length=importance_domain.MAX_LENGTH,
+        choices=importance_domain.choices(),
+        default=importance_domain.DEFAULT.value,
+        db_default=importance_domain.DEFAULT.value,
+    )
+    # The framework controls it gives evidence for: {"SOC 2": ["CC8.1"]}.
+    controls = models.JSONField(default=dict, blank=True, db_default={})
+    references = models.JSONField(default=list, blank=True, db_default=[])
     version = models.IntegerField(default=1)
     author = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1804,6 +1894,9 @@ class MarketplaceStandard(models.Model):
 
 
 class MarketplacePack(models.Model):
+    """No longer used: labels group the marketplace's standards. The table goes
+    in a later release, once no running version reads it."""
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     slug = models.SlugField(max_length=255, unique=True)
     name = models.CharField(max_length=255)
@@ -1920,6 +2013,10 @@ class CommitCheck(models.Model):
     # standards not due, in a scheduled check (``app.domain.schedules``,
     # rule 5). Standard ids.
     carried_standard_ids = models.JSONField(default=list, blank=True, db_default=[])
+    # The standards left out only because the project did not use their
+    # technologies when this check was queued. Its job looks at the commit
+    # and runs the ones that turn out to apply. Standard ids.
+    left_out_standard_ids = models.JSONField(default=list, blank=True, db_default=[])
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1940,7 +2037,7 @@ class StandardExecution(models.Model):
         PASSED = "passed", "Passed"
         FAILED = "failed", "Failed"
         ERROR = "error", "Error"
-        SKIPPED = "skipped", "Skipped"
+        SKIPPED = "skipped", "Does not apply"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(

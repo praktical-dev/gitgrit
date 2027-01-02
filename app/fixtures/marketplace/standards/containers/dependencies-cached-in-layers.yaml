@@ -1,0 +1,31 @@
+name: Dependencies Install Before the Code Is Copied
+description: >
+  The Dockerfile copies the lockfile and installs packages before it copies
+  the source. Otherwise every code change downloads all the packages again,
+  and a 20-second build takes five minutes.
+fix: "`COPY package*.json ./`, `RUN npm ci`, and only then `COPY . .`."
+importance: minor
+labels: [docker, scaling]
+technologies: [Docker]
+references: [https://docs.docker.com/build/cache/optimize/]
+helpers: [common, dockerfile]
+code: |
+  import re
+
+  INSTALLS = re.compile(r"\b(npm (ci|install)|yarn install|pnpm (i|install)|bun install|pip3? install (-\S+ )*-r|uv sync|poetry install|pipenv (install|sync)|bundle install|composer install|go mod download|cargo fetch|dotnet restore)\b")
+
+  def evaluate(project):
+      def problems(steps):
+          for image, alias, stage in stages(steps):
+              everything = None
+              for line, word, args in stage:
+                  if word == "COPY" and "--from" not in args and re.match(r"(--\S+\s+)*\.?/?\s+\S|(--\S+\s+)*\[\"\.\"", args):
+                      everything = everything or line
+                  elif word == "RUN" and everything and INSTALLS.search(args) and "--mount=type=cache" not in args:
+                      yield line, f"installs packages after all the code was copied on line {everything}"
+                      break
+
+      return check_dockerfiles(project, problems, "Package layers are reused", "Each code change reinstalls every package")
+test_cases:
+  - {name: Lockfile first, files: {Dockerfile: "FROM node:24\nCOPY package.json package-lock.json ./\nRUN npm ci\nCOPY . .\n"}, passes: true}
+  - {name: Everything first, files: {Dockerfile: "FROM node:24\nCOPY . .\nRUN npm ci\n"}, passes: false}

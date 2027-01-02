@@ -1,23 +1,27 @@
 ---
-description: "Install ready-made standards in one click: packs for repo hygiene, Node.js, Python, Docker and AI agents (CLAUDE.md, MCP config). Customize them freely."
+description: "Over 200 ready-made engineering standards, by label: security, Kubernetes, Docker, Python, JavaScript, CI/CD and more. Install them in one click and customize them freely."
 ---
 
 # Standard Marketplace
 
-The marketplace provides pre-built standard templates that you can install into your workspace with one click.
+The marketplace has over 200 ready-made standards. Install the ones you want into your workspace, and change them freely.
 
 ## Browsing
 
-Go to **Marketplace** from the navigation bar. You'll see:
+Go to **Marketplace** from the navigation bar. Standards are grouped by **label**: a technology such as Docker or Python, or a topic such as security or resilience. Pick one, or search.
 
 ![The Standard Marketplace](../images/app/marketplace.jpg){ .gg-shot loading=lazy }
 
-- **Packs** — curated bundles of related standards (e.g., "Repository Hygiene", "Security Essentials")
-- **Individual standards** — browse all available standards with labels, author, and version info
+The list filters like every other list in GitGrit, for example `label:docker importance:required`. See [Search and filters](search.md).
+
+Each standard says **why it matters**, **how to fix it** and **where to read more**, and how important we'd make it: Required, Major or Minor. You decide when you attach it.
+
+!!! tip "Start small"
+    A project graded against everything at once gets a long list and a low grade. Start with the Required standards of one or two labels, and add more as those pass.
 
 ## Installing
 
-Click **Install** on any standard or **Install All** on a pack. This creates a copy in your workspace that you can customize freely. Installing doesn't attach it to any project yet: do that when you add a project, or from the project's **Standards** tab.
+Click **Install** on a standard, or select several and click **Install** above the list. This creates a copy in your workspace that you can customize freely. Installing doesn't attach it to any project yet: do that when you add a project, or from the project's **Standards** tab.
 
 Installed standards show a green "Installed" badge in the marketplace.
 
@@ -29,29 +33,19 @@ After installing, the standard is yours to edit — change the code, adjust crit
 
 When a marketplace standard is updated (new version), you'll see an "Update available" badge on your standard list and detail pages. Updating overwrites your code with the new version — a confirmation is shown before proceeding.
 
-## Available packs
+## They run only where they belong
 
-| Pack | Slug | For | Standards |
-|------|------|-----|-----------|
-| Repository Hygiene | `repo-hygiene` | Every repository | README Exists, License File, CODEOWNERS File, CI Configuration Required, GitGrit Badge in README |
-| Documentation Standards | `documentation-standards` | Projects others contribute to or use | README Exists, Contributing Guide, Changelog Exists, License File |
-| Git Hygiene | `git-hygiene` | Every repository | .gitignore Exists, No Large Binary Files |
-| Security Essentials | `security-essentials` | Every repository | No Secrets in Code |
-| Agentic Standards | `agentic-standards` | Repositories worked on with AI agents | Agent Instructions Present, Agent Instructions Not Stale, Agent Instructions Size Bounded, MCP Config Is Portable, Claude Settings — No Blanket Allow Rules |
-| Node.js Standards | `nodejs-standards` | Node.js and TypeScript projects | Package.json Exists, NPM Scripts Defined, TypeScript Configured, Linter Configured, Dependency Lockfile Exists, Node.js Version Not EOL |
-| Python Standards | `python-standards` | Python projects | Python Version Specified, Linter Configured, Dependency Lockfile Exists, Python Version Not EOL |
-| Docker Standards | `docker-standards` | Containerized projects | Dockerfile Exists, .dockerignore Exists, No :latest Tag in Dockerfile |
+A standard for Python or Kubernetes runs only on projects that have Python code or use Kubernetes, so you can attach it to all of them. GitGrit reads a project's languages and technologies again on every push.
 
-Attach the language packs (Node.js, Python, Docker) only to projects in that language: on other projects their checks fail.
+Some things only show once a standard looks: a rule about Kubernetes deployments has nothing to check in a repository with none. Its result is then **Does not apply**, and it doesn't count toward the grade.
 
 ## From the terminal
 
 ```sh
-gitgrit marketplace list                          # packs and standards, and what you installed
-gitgrit marketplace view repo-hygiene             # a pack's standards
-gitgrit marketplace install repo-hygiene          # a whole pack
-gitgrit marketplace install --standard license-file
-gitgrit marketplace update license-file           # to the latest version
+gitgrit marketplace list                             # every standard, and what you installed
+gitgrit marketplace list --label docker              # one label's
+gitgrit marketplace install readme-exists license-file
+gitgrit marketplace update license-file              # to the latest version
 ```
 
 Installed standards are enabled but attached to no project. Attach them with `gitgrit project attach`. See [Command Line](../getting-started/cli.md).

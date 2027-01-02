@@ -50,7 +50,7 @@ place when the period or a filter changes. Expects `page` (WorkspaceRuntimesPage
                   <div class="flex flex-wrap items-center gap-1">
                     <span class="font-medium break-words">{{ run.standard }}</span>
                     {% if run.uses_llm %}<span class="badge badge-secondary badge-xs">AI</span>{% elif run.uses_llm is None %}<span class="badge badge-ghost badge-xs" title="Recorded before AI was">AI not recorded</span>{% endif %}
-                    {% if run.status and run.status != "passed" %}<span class="badge badge-xs {% if run.status == 'failed' %}badge-error{% else %}badge-warning{% endif %}">{{ run.status }}</span>{% endif %}
+                    {% if run.status and run.status != "passed" %}<span class="badge badge-xs {% if run.status == 'failed' %}badge-error{% elif run.status == 'skipped' %}badge-ghost{% else %}badge-warning{% endif %}">{% if run.status == 'skipped' %}does not apply{% else %}{{ run.status }}{% endif %}</span>{% endif %}
                   </div>
                   <div class="text-xs opacity-60 break-all">{{ run.project }}{% if run.commit %} · <span class="font-mono">{{ run.commit|slice:":7" }}</span>{% endif %}<span class="md:hidden"> · peak {{ run.peak_memory_mb|mb }}</span></div>
                 </td>
