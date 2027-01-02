@@ -7,6 +7,8 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.37.0] - 2027-01-02
+
 - Marketplace: 230 ready-made standards instead of 26, for security, compliance, reliability, Kubernetes, Docker, Terraform, Python, Django, JavaScript, CI/CD and more, each checked on real repositories. Every one says why it matters, how to fix it, where to read more and how important we'd make it
 - Browse the Marketplace by label. Labels replace packs, also in the API (`marketplace/packs/…` is gone) and the command line: `gitgrit marketplace list --label docker`, `gitgrit marketplace install <standard>...`
 - Labels can wear a picture, from the library or your own
