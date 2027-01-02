@@ -22,6 +22,8 @@ SETUP = Tour(
         ),
         TourStep("report", achieves=Fact.HAS_REPORT, needs=frozenset({Fact.HAS_PROJECT})),
         TourStep("agent", achieves=Fact.AGENT_CONNECTED),
+        # Last, when its instruments have something to show.
+        TourStep("dashboard", needs=frozenset({Fact.HAS_PROJECT})),
         # Not over while there is nothing GitGrit checks.
         TourStep("finish", needs=frozenset({Fact.HAS_PROJECT})),
     ),
@@ -31,6 +33,7 @@ TEAMMATE = Tour(
     "teammate",
     (
         TourStep("menu"),
+        TourStep("dashboard", needs=frozenset({Fact.HAS_PROJECT})),
         TourStep("projects"),
         TourStep("result", needs=frozenset({Fact.HAS_PROJECT})),
         TourStep("library"),

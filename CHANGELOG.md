@@ -7,9 +7,9 @@ and the versions [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-- Guided tour: whoever starts a workspace is led, on the real pages, from installing standards to a first grade with its evidence, a standard of their own, a compliance report and a connected agent. Everyone who joins later gets a short tour of what is there. "Take the tour" in the profile menu starts it again
+- Guided tour: whoever starts a workspace is led, on the real pages, from installing standards to a first grade with its evidence, a standard of their own, a compliance report, a connected agent and how to read the dashboard. It lights the button to click next and never opens a page for you. Everyone who joins later gets a short tour of what is there. "Take the tour" in the profile menu starts it again
 - New page "Connect your agent": install the command line, sign in, and the note to put in `AGENTS.md`
-- A new standard can start from an example that records evidence: `/standards/new/?example=runbook`
+- New Standard: **Start from an example** fills in a small standard that works and records evidence
 - Pre-flight checklist: standards first, then the connection and the project
 
 ## [0.34.1] - 2027-01-01

@@ -69,6 +69,8 @@ class TestMovingOn(MemberTourTestCase):
         baker.make("app.Report", tenant=self.tenant)
         self.assertEqual(self.step(), "agent")
         self.sign_in_cli(self.owner.user)
+        self.assertEqual(self.step(), "dashboard")
+        self.tour().move_on_from("dashboard")
         self.assertEqual(self.step(), "finish")
         self.tour().move_on_from("finish")
         self.owner.refresh_from_db()

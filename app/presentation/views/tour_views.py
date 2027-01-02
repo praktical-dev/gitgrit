@@ -41,10 +41,7 @@ def end_tour(request):
 @login_required
 @require_POST
 def take_tour(request):
-    """From the profile menu or the dashboard: the tour from its start."""
+    """From the profile menu or the dashboard, where every tour starts."""
     if request.membership:
         MemberTour(request.membership).start_again()
-        guide = TourGuide.of(request.membership)
-        if guide:
-            return redirect(guide.url)
     return redirect("dashboard")

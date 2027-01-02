@@ -86,6 +86,7 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
         context["event_choices"] = EVENT_CHOICES
         context["language_choices"] = LANGUAGE_CHOICES
         context["tenant_labels"] = StandardLabel.objects.filter(tenant=self.request.tenant)
+        context["example"] = self.example
         context["selected_events"] = self.example.events if self.example else []
         context["selected_languages"] = []
         context["selected_label_ids"] = []

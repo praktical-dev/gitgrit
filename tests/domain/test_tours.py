@@ -46,14 +46,22 @@ class TestMovingThroughTheSetupTour(SimpleTestCase):
         self.assertEqual(at(SETUP, passed, facts), "project")
 
     def test_over_when_every_step_is_done_or_put_off_and_nothing_waits(self):
-        looks = ["menu", "result", "finish"]
+        looks = ["menu", "result", "dashboard", "finish"]
         self.assertIsNone(at(SETUP, looks, list(Fact)))
         self.assertIsNone(at(SETUP, [s.key for s in SETUP.steps]))
 
 
+class TestTheDashboard(SimpleTestCase):
+    def test_is_explained_in_both_tours_once_there_is_a_project(self):
+        before = ["menu", "result", "agent"]
+        self.assertEqual(at(SETUP, before, set(Fact) - {Fact.AGENT_CONNECTED}), "dashboard")
+        self.assertEqual(at(TEAMMATE, ["menu"], [Fact.HAS_PROJECT]), "dashboard")
+        self.assertEqual(at(TEAMMATE, ["menu"]), "projects")
+
+
 class TestTheTeammateTour(SimpleTestCase):
     def test_shows_a_grade_when_there_is_a_project(self):
-        self.assertEqual(at(TEAMMATE, ["menu", "projects"], [Fact.HAS_PROJECT]), "result")
+        self.assertEqual(at(TEAMMATE, ["menu", "dashboard", "projects"], [Fact.HAS_PROJECT]), "result")
 
     def test_leaves_the_grade_out_when_there_is_none(self):
         self.assertEqual(at(TEAMMATE, ["menu", "projects"]), "library")

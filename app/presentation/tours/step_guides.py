@@ -1,29 +1,30 @@
 """What every tour step says, by tour and step key."""
-from django.urls import reverse
-
 from app.domain.tours import SETUP, TEAMMATE
 from app.presentation.tours.step_guide import StepGuide
-from app.presentation.tours.tour_spot import TourSpot
+from app.presentation.tours.tour_click import TourClick
+from app.presentation.tours.tour_spot import ANY_PAGE, TourSpot
 
 
-def _page(name: str, suffix: str = ""):
-    return lambda project: reverse(name) + suffix
-
-
-def _project(tab: str = ""):
-    return lambda project: (
-        reverse("project_detail", args=[project.pk]) + tab if project else reverse("project_list")
+def _menu(link: str, name: str) -> tuple[TourClick, ...]:
+    """A page in the main menu, which a phone keeps behind a button."""
+    return (
+        TourClick("[data-tour=menu][role=button]", f"Open the menu, then <b>{name}</b>."),
+        TourClick(f"[data-tour-link={link}]", f"Click <b>{name}</b> in the menu."),
     )
 
 
+_TO_A_PROJECT = (
+    *_menu("projects", "Projects"),
+    TourClick("[data-tour=project-link]", "Click a project to open its page."),
+)
+
 _MENU = StepGuide(
     title="Take a look around",
-    body="The tour starts on the dashboard.",
-    link="Open the dashboard",
-    url=_page("dashboard"),
+    body="What each page is for.",
+    way=(),
     spots=(
         TourSpot(
-            "dashboard",
+            ANY_PAGE,
             "[data-tour=menu]",
             "Everything is in this menu",
             "<ul>"
@@ -40,8 +41,10 @@ _MENU = StepGuide(
 _AGENT = StepGuide(
     title="Connect your agent",
     body="Claude Code, Cursor, Codex or any agent that can run commands can use GitGrit.",
-    link="Show me how",
-    url=_page("connect_agent"),
+    way=(
+        TourClick("[data-tour=profile-menu]", "Open your profile menu, then <b>Connect your agent</b>."),
+        TourClick("[data-tour-link=connect-agent]", "Click <b>Connect your agent</b>."),
+    ),
     spots=(
         TourSpot(
             "connect_agent",
@@ -56,8 +59,7 @@ _AGENT = StepGuide(
 _STANDARDS = StepGuide(
     title="Install your first standards",
     body="A standard is one check, like having a README. The Marketplace has them ready to use.",
-    link="Open the Marketplace",
-    url=_page("marketplace_browse"),
+    way=_menu("marketplace", "Marketplace"),
     spots=(
         TourSpot(
             "marketplace_browse",
@@ -85,8 +87,11 @@ _STANDARDS = StepGuide(
 _CONNECT = StepGuide(
     title="Connect GitHub or GitLab",
     body="GitGrit reads your code through this connection. You choose the repositories.",
-    link="Open Connections",
-    url=_page("tenant_settings", "#section-connections"),
+    way=(
+        TourClick("#workspace-switcher > [role=button]", "Open your workspace's menu, then <b>Settings</b>."),
+        TourClick("[data-tour-link=settings]", "Click <b>Settings</b>."),
+        TourClick("#section-connections > h2", "Open <b>Git Platform Connections</b>."),
+    ),
     spots=(
         TourSpot(
             "tenant_settings",
@@ -110,8 +115,10 @@ _CONNECT = StepGuide(
 _ADD_PROJECT = StepGuide(
     title="Add your first project",
     body="A project is a whole repository, or one directory in it.",
-    link="Add a project",
-    url=_page("add_project_select"),
+    way=(
+        *_menu("projects", "Projects"),
+        TourClick("[data-tour=new-project]", "Click <b>Add Project</b>."),
+    ),
     spots=(
         TourSpot(
             "add_project_select",
@@ -123,7 +130,9 @@ _ADD_PROJECT = StepGuide(
             "add_project_search",
             "[data-tour=repositories]",
             "Pick a repository",
-            "Take one you know well, so you can judge the grade it gets.",
+            "You are adding a project now. Later, you get here from <b>Projects</b>, then "
+            "<b>Add Project</b>.<br><br>Take a repository you know well, so you can judge the grade "
+            "it gets.",
             until="#add-project-form:not(.hidden)",
         ),
         TourSpot(
@@ -152,18 +161,17 @@ _ADD_PROJECT = StepGuide(
 )
 
 
-def _result(title: str) -> StepGuide:
+def _result(title: str, arrival: str = "") -> StepGuide:
     return StepGuide(
         title=title,
         body="Every checked project has one, and the reasons behind it.",
-        link="Open the project",
-        url=_project(),
+        way=_TO_A_PROJECT,
         spots=(
             TourSpot(
                 "project_detail",
                 "[data-overview-health]",
                 title,
-                "It is the grade of the newest commit on the main branch. Each standard that "
+                f"{arrival}It is the grade of the newest commit on the main branch. Each standard that "
                 "fails lowers it, and a <b>Required</b> one that fails makes it an F. No grade yet? "
                 "The checks are still running: reload the page in a minute.",
             ),
@@ -171,7 +179,7 @@ def _result(title: str) -> StepGuide:
                 "project_detail",
                 "[data-results-link]",
                 "See why",
-                "Open <b>Results</b>. For every commit: which standards passed or failed, and a "
+                "Click <b>See results by commit</b>. For every commit: which standards passed or failed, and a "
                 "message that says what to change.",
                 until="[data-project-tabs] input[data-tab=results]:checked",
             ),
@@ -195,10 +203,18 @@ def _result(title: str) -> StepGuide:
 
 _WRITE = StepGuide(
     title="Write a standard of your own",
-    body="It is one Python function. Start from an example that looks for a runbook.",
-    link="Open the example",
-    url=_page("create_standard", "?example=runbook"),
+    body="It is one Python function.",
+    way=(
+        *_menu("standards", "Standards"),
+        TourClick("[data-tour=new-standard]", "Click <b>New Standard</b>."),
+    ),
     spots=(
+        TourSpot(
+            "create_standard",
+            "[data-tour=standard-example]",
+            "Start from an example",
+            "Click the link to fill the page with a small standard that works: it looks for a runbook.",
+        ),
         TourSpot(
             "create_standard",
             "[data-tour=standard-events]",
@@ -258,8 +274,7 @@ _WRITE = StepGuide(
 _ATTACH = StepGuide(
     title="Attach your standard",
     body="Your standard is ready. It runs once it is attached to a project.",
-    link="Open the project's standards",
-    url=_project("#standards"),
+    way=_TO_A_PROJECT,
     spots=(
         TourSpot(
             "project_detail",
@@ -280,14 +295,13 @@ _ATTACH = StepGuide(
 _REPORT = StepGuide(
     title="Make a compliance report",
     body="It shows how your standards hold across your projects, with the evidence.",
-    link="Create a report",
-    url=_page("create_report"),
+    way=_menu("reports", "Reports"),
     spots=(
         TourSpot(
             "report_list",
             "[data-tour=new-report]",
             "Make your first report",
-            "One report for each question you get asked, like SOC 2 or a customer's security review.",
+            "Click <b>New Report</b>. Make one report for each question you get asked, like SOC 2 or a customer's security review.",
         ),
         TourSpot(
             "create_report",
@@ -318,14 +332,87 @@ _REPORT = StepGuide(
     ),
 )
 
-_SETUP_FINISH = StepGuide(
-    title="One last thing",
-    body="Your workspace is ready for your team.",
-    link="Open the dashboard",
-    url=_page("dashboard"),
+_DASHBOARD = StepGuide(
+    title="Read your dashboard",
+    body="It answers one question: is anything wrong, and where?",
+    way=_menu("dashboard", "Dashboard"),
     spots=(
         TourSpot(
             "dashboard",
+            "[data-headline]",
+            "Start with the headline",
+            "The dashboard answers one question: is anything wrong, and where? This line says it in "
+            "words."
+            "<ul>"
+            "<li><b>Failed</b>: a Required standard failed.</li>"
+            "<li><b>Needs attention</b>: the grade is below A, or there is no score.</li>"
+            "</ul>",
+        ),
+        TourSpot(
+            "dashboard",
+            "[data-gauge=health]",
+            "Workspace health",
+            "How many of your projects are healthy, which means graded A. Under the dial, every "
+            "project is counted: failed in purple, needs attention in yellow, healthy in teal. "
+            "Click a count to see which ones.",
+        ),
+        TourSpot(
+            "dashboard",
+            "[data-gauge=speed]",
+            "Delivery speed",
+            "How many times a week your typical project deploys. The colors go from low to elite, as "
+            "DORA ranks teams. The bars add lead time, pull requests and commits checked: click a "
+            "name to see what it means. It stays empty until GitGrit finds deployments.",
+        ),
+        TourSpot(
+            "dashboard",
+            "[data-gauge=fuel]",
+            "AI budget left",
+            "Some standards ask an AI model, and that costs money. Each model gets a budget, and "
+            "this shows what is left of it, like a fuel gauge. A model with no budget cannot run.",
+        ),
+        TourSpot(
+            "dashboard",
+            "[data-warning-lights]",
+            "Warning lights",
+            "Dark means all is well. A light comes on, with a count, when a Required standard "
+            "failed, a grade is below A, a project has no score or an AI budget is low.",
+        ),
+        TourSpot(
+            "dashboard",
+            "#where",
+            "Where the lights point",
+            "The projects that need you, worst first: the grade, and why. Start here when a light is "
+            "on, and click a project to open it.",
+        ),
+        TourSpot(
+            "dashboard",
+            "[data-trend]",
+            "Are you getting better?",
+            "Healthy projects, week by week. The dashed line is all your projects, so the closer "
+            "the two lines are, the better.",
+        ),
+        TourSpot(
+            "dashboard",
+            "[data-dashboard-tabs] > [role=tablist]",
+            "Three more views",
+            "<ul>"
+            "<li><b>Delivery</b>: deployments, lead time and pull requests over 13 weeks.</li>"
+            "<li><b>AI usage</b>: what each model and standard used.</li>"
+            "<li><b>Stack map</b>: how your systems depend on each other, and their health.</li>"
+            "</ul>"
+            "Open them now if you like. The tour waits here.",
+        ),
+    ),
+)
+
+_SETUP_FINISH = StepGuide(
+    title="One last thing",
+    body="Your workspace is ready for your team.",
+    way=(),
+    spots=(
+        TourSpot(
+            ANY_PAGE,
             "#workspace-switcher",
             "Now bring your team",
             "Invite them here, under <b>Settings</b>. Each of them gets a short tour too. "
@@ -337,8 +424,7 @@ _SETUP_FINISH = StepGuide(
 _PROJECTS = StepGuide(
     title="See your team's projects",
     body="A project is a whole repository, or one directory in it.",
-    link="Open Projects",
-    url=_page("project_list"),
+    way=_menu("projects", "Projects"),
     spots=(
         TourSpot(
             "project_list",
@@ -353,8 +439,7 @@ _PROJECTS = StepGuide(
 _LIBRARY = StepGuide(
     title="See your team's standards",
     body="They say how your team builds software.",
-    link="Open Standards",
-    url=_page("standard_list"),
+    way=_menu("standards", "Standards"),
     spots=(
         TourSpot(
             "standard_list",
@@ -369,8 +454,7 @@ _LIBRARY = StepGuide(
 _REPORTS = StepGuide(
     title="See your team's reports",
     body="They show how your standards hold, with the evidence.",
-    link="Open Reports",
-    url=_page("report_list"),
+    way=_menu("reports", "Reports"),
     spots=(
         TourSpot(
             "report_list",
@@ -385,11 +469,10 @@ _REPORTS = StepGuide(
 _TEAMMATE_FINISH = StepGuide(
     title="That is the tour",
     body="You can take it again from your profile menu.",
-    link="Open the dashboard",
-    url=_page("dashboard"),
+    way=(),
     spots=(
         TourSpot(
-            "dashboard",
+            ANY_PAGE,
             "[data-tour=profile-menu]",
             "That is the tour",
             "To see it again, choose <b>Take the tour</b> in this menu.",
@@ -403,15 +486,20 @@ STEP_GUIDES = {
         "standards": _STANDARDS,
         "connect": _CONNECT,
         "project": _ADD_PROJECT,
-        "result": _result("Your first grade"),
+        "result": _result(
+            "Your first grade",
+            arrival="This is your project's page. You find it again under <b>Projects</b>.<br><br>",
+        ),
         "write": _WRITE,
         "attach": _ATTACH,
         "report": _REPORT,
         "agent": _AGENT,
+        "dashboard": _DASHBOARD,
         "finish": _SETUP_FINISH,
     },
     TEAMMATE.key: {
         "menu": _MENU,
+        "dashboard": _DASHBOARD,
         "projects": _PROJECTS,
         "result": _result("A project's grade"),
         "library": _LIBRARY,

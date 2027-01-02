@@ -9,7 +9,9 @@ export class TourLight {
     root.append(this.element);
   }
 
-  on(box) {
+  // `click`: it asks for a click, rather than only showing something.
+  on(box, click) {
+    this.element.toggleAttribute('data-click', click);
     const { style } = this.element;
     style.top = `${box.top - MARGIN}px`;
     style.left = `${box.left - MARGIN}px`;

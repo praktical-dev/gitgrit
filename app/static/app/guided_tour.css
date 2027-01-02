@@ -5,6 +5,11 @@
   box-shadow: 0 0 0 200vmax rgba(4, 6, 12, 0.5), 0 0 24px var(--gg-primary-glow);
   transition: top .2s ease, left .2s ease, width .2s ease, height .2s ease;
 }
+.gg-tour-light[data-click]::after {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit;
+  border: 2px solid var(--color-primary); animation: gg-tour-click 1.6s ease-out infinite;
+}
+@keyframes gg-tour-click { to { inset: -12px; opacity: 0; } }
 .gg-tour-card {
   position: fixed; z-index: 46; width: min(22rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem); overflow-y: auto;
@@ -21,11 +26,13 @@
 .gg-tour-top { justify-content: space-between; color: color-mix(in srgb, var(--gg-text) 72%, transparent); font-size: 0.8rem; }
 .gg-tour-actions { flex-wrap: wrap; margin-top: 0.35rem; }
 .gg-tour-actions > .gg-tour-end { margin-right: auto; }
+.gg-tour-say { margin-top: 0.4rem; padding-left: 0.6rem; border-left: 3px solid var(--color-primary); }
 .gg-tour-hint { color: color-mix(in srgb, var(--gg-text) 72%, transparent); font-size: 0.82rem; }
 .gg-tour-card[data-docked] { left: 1rem; bottom: 1rem; }
 .gg-tour-pill { position: fixed; left: 1rem; bottom: 1rem; z-index: 46; }
 @media (max-width: 639px) {
+  body { padding-bottom: var(--gg-tour-room, 0); }
   /* A phone has no room beside the element: the card sits at the bottom. */
   .gg-tour-card, .gg-tour-card[data-docked] { left: 0.5rem; right: 0.5rem; bottom: 0.5rem; top: auto; width: auto; max-height: 48dvh; }
 }
-@media (prefers-reduced-motion: reduce) { .gg-tour-light { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gg-tour-light { transition: none; } .gg-tour-light[data-click]::after { animation: none; } }

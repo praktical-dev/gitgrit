@@ -12,6 +12,7 @@ from model_bakery import baker
 from app.domain.models import Membership
 from app.domain.tours import SETUP, TEAMMATE
 from app.presentation.tours.step_guides import STEP_GUIDES
+from app.presentation.tours.tour_spot import ANY_PAGE
 
 
 class GuidedTourTestCase(TestCase):
@@ -32,10 +33,14 @@ class TestTheTourOnThePage(GuidedTourTestCase):
         self.assertEqual((tour["step"], tour["number"]), ("menu", 1))
         self.assertEqual(len(tour["spots"]), 1)
 
-    def test_another_page_gets_only_the_way_there(self):
+    def test_the_menu_is_explained_on_any_page(self):
+        self.assertEqual(len(self.on_page("/stacks/")["spots"]), 1)
+
+    def test_another_page_gets_only_the_clicks_that_lead_there(self):
+        self.client.post("/tour/move-on/", {"step": "menu"})
         tour = self.on_page("/stacks/")
         self.assertEqual(tour["spots"], [])
-        self.assertEqual(tour["away"]["url"], "/dashboard/")
+        self.assertEqual(tour["way"]["clicks"][-1]["anchor"], "[data-tour-link=marketplace]")
 
     def test_moving_on_answers_with_the_next_step(self):
         answer = self.client.post("/tour/move-on/", {"step": "menu", "page": "marketplace_browse"}).json()
@@ -73,9 +78,11 @@ class TestEveryStepHasSomethingToSay(TestCase):
         for tour in (SETUP, TEAMMATE):
             self.assertEqual(set(STEP_GUIDES[tour.key]), {step.key for step in tour.steps})
             for guide in STEP_GUIDES[tour.key].values():
-                self.assertTrue(guide.spots and guide.url(None))
+                self.assertTrue(guide.spots)
+                in_the_top_bar = {spot.page for spot in guide.spots} == {ANY_PAGE}
+                self.assertEqual(not guide.way, in_the_top_bar)
                 for spot in guide.spots:
-                    self.assertIn(spot.page, pages)
+                    self.assertIn(spot.page, pages | {ANY_PAGE})
 
     def test_every_marked_element_is_in_a_template(self):
         templates = "".join(
@@ -83,10 +90,10 @@ class TestEveryStepHasSomethingToSay(TestCase):
         )
         for guides in STEP_GUIDES.values():
             for guide in guides.values():
-                for spot in guide.spots:
-                    for name in re.findall(r"\[data-tour=([\w-]+)\]", spot.anchor):
+                for marked in (*guide.spots, *guide.way):
+                    for kind, name in re.findall(r"\[(data-tour(?:-link)?)=([\w-]+)\]", marked.anchor):
                         mark = "pack-{{ pack.slug }}" if name.startswith("pack-") else name
-                        self.assertIn(f'data-tour="{mark}"', templates)
+                        self.assertIn(f'{kind}="{mark}"', templates)
 
 
 class TestConnectYourAgent(GuidedTourTestCase):
@@ -111,6 +118,11 @@ class TestTheRunbookExample(GuidedTourTestCase):
         self.assertEqual(response.context["form"].instance.name, "Has a runbook")
         self.assertEqual(len(response.context["form"].instance.test_cases), 2)
         self.assertEqual(tuple(response.context["selected_events"]), ("push", "pull_request"))
+
+    def test_is_offered_on_an_empty_new_standard(self):
+        offer = 'href="?example=runbook" class="link link-primary"'
+        self.assertContains(self.client.get("/standards/new/"), offer)
+        self.assertNotContains(self.client.get("/standards/new/?example=runbook"), offer)
 
     def test_an_unknown_example_is_an_empty_form(self):
         response = self.client.get("/standards/new/?example=nope")

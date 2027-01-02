@@ -15,7 +15,6 @@ export class GuidedTour {
     this.card = new TourCard(root, {
       next: () => this.nextSpot(),
       moveOn: () => this.moveOn(),
-      go: () => this.go(),
       hide: () => this.setHidden(true),
       end: () => this.end(),
     });
@@ -29,6 +28,9 @@ export class GuidedTour {
     window.addEventListener('resize', redraw);
     document.addEventListener('change', redraw);
     document.addEventListener('transitionend', redraw);
+    // A menu opens when its button has the focus, and closes without it.
+    document.addEventListener('focusin', redraw);
+    document.addEventListener('focusout', redraw);
     // Ignore what the tour itself changes, or it would answer its own redraws forever.
     new MutationObserver((changes) => {
       if (changes.some((change) => !this.root.contains(change.target))) redraw();
@@ -78,14 +80,7 @@ export class GuidedTour {
     const tour = await this._ask(this.root.dataset.moveOnUrl, { step: this.tour.step });
     if (tour === undefined) return;
     this._arrive(tour);
-    if (tour && !tour.spots.length) return this.go();
     if (tour) this.card.focus();
-  }
-
-  go() {
-    const url = new URL(this.tour.away.url, location.href);
-    if (url.pathname === location.pathname && url.hash) location.hash = url.hash;
-    else location.assign(url);
   }
 
   async end() {
@@ -130,6 +125,17 @@ export class GuidedTour {
     return null;
   }
 
+  // The next click on the way to the step: the furthest one that can be seen, so an opened menu's
+  // link comes before the menu's button.
+  _click() {
+    const { clicks } = this.tour.way;
+    for (let index = clicks.length - 1; index >= 0; index -= 1) {
+      const element = this._seen(clicks[index].anchor);
+      if (element) return { index: `click-${index}`, element, say: clicks[index].say };
+    }
+    return null;
+  }
+
   // The anchor's selectors are in order of preference, unlike a selector list, which finds the first on the page.
   _seen(anchor) {
     for (const selector of anchor.split(', ')) {
@@ -143,13 +149,16 @@ export class GuidedTour {
 
   _update() {
     if (!this.tour || this.hidden) return;
-    const spot = this._spot();
-    const key = spot ? spot.index : 'away';
+    const spot = this._spot() || this._click();
+    const key = spot ? spot.index : 'lost';
     if (this.shown?.key !== key || this.shown.element !== spot?.element) {
       const moved = this.shown?.key !== key;
       this.shown = { key, index: spot?.index, element: spot?.element };
-      if (moved) this.card.show(spot ? this._tooltip(spot) : this._signpost());
+      if (moved) this.card.show(!spot || spot.say ? this._signpost(spot) : this._tooltip(spot));
       if (spot) this._bringIntoView(spot.element);
+      // Once more when the page has settled: a section that is still opening moves its element.
+      const shown = this.shown;
+      setTimeout(() => { if (spot && this.shown === shown) this._bringIntoView(spot.element); }, 600);
     }
     if (!spot) {
       this.light.off();
@@ -157,7 +166,7 @@ export class GuidedTour {
       return;
     }
     const box = spot.element.getBoundingClientRect();
-    this.light.on(box);
+    this.light.on(box, Boolean(spot.say));
     this.card.placeBeside(box);
   }
 
@@ -175,18 +184,29 @@ export class GuidedTour {
       hint = more ? '' : 'The tour moves on when this is done.';
     }
     if (this.tour.asks && !this.tour.putOff) buttons.unshift({ text: 'Do this later', action: 'moveOn' });
-    return { progress: this._progress(), title, body, hint, buttons, over: this.tour.last };
+    return { progress: this._progress(index), title, body, hint, buttons, over: this.tour.last };
   }
 
-  // On a page the step does not happen on: the way there.
-  _signpost() {
-    const { title, body, link } = this.tour.away;
-    const buttons = [{ text: link, action: 'go', primary: true }];
-    return { progress: this._progress(), title, body, buttons };
+  // On a page the step does not happen on: what to click to get there.
+  _signpost(click) {
+    const { title, body, clicks } = this.tour.way;
+    const say = (click || clicks[0]).say;
+    const buttons = [];
+    if (!this.tour.asks) buttons.push({ text: this.tour.last ? 'Finish' : 'Skip', action: 'moveOn' });
+    else if (!this.tour.putOff) buttons.push({ text: 'Do this later', action: 'moveOn' });
+    return {
+      progress: this._progress(),
+      title,
+      body: `<p>${body}</p><p class="gg-tour-say">${say}</p>`,
+      buttons,
+      over: this.tour.last,
+    };
   }
 
-  _progress() {
-    return `Step ${this.tour.number} of ${this.tour.total}`;
+  _progress(index) {
+    const { number, total, spots } = this.tour;
+    const part = index !== undefined && spots.length > 1 ? ` · ${index + 1}/${spots.length}` : '';
+    return `Step ${number} of ${total}${part}`;
   }
 
   _bringIntoView(element) {

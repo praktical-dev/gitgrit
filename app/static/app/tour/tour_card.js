@@ -41,6 +41,7 @@ export class TourCard {
 
   hide() {
     this.element.hidden = true;
+    this._keepRoom();
   }
 
   focus() {
@@ -50,9 +51,16 @@ export class TourCard {
   dock() {
     this.element.dataset.docked = '';
     this.element.style.top = this.element.style.left = '';
+    this._keepRoom();
   }
 
-  // Below the element, else above, right or left of it; docked when it fits nowhere.
+  // On a phone the card covers the bottom of the page: room under the page lets its end scroll clear of it.
+  _keepRoom() {
+    const height = this.element.offsetHeight;
+    document.documentElement.style.setProperty('--gg-tour-room', height ? `${height + GAP}px` : '0');
+  }
+
+  // Below the element, else right, left or above it (above often hides the page's title); docked when it fits nowhere.
   placeBeside(box) {
     const { offsetWidth: width, offsetHeight: height } = this.element;
     const room = { width: document.documentElement.clientWidth, height: window.innerHeight };
@@ -62,12 +70,12 @@ export class TourCard {
     if (window.matchMedia('(max-width: 639px)').matches) return this.dock();
     if (box.bottom + GAP + height <= room.height) {
       [top, left] = [box.bottom + GAP, along(box.left, width, room.width)];
-    } else if (box.top - GAP - height >= 0) {
-      [top, left] = [box.top - GAP - height, along(box.left, width, room.width)];
     } else if (box.right + GAP + width <= room.width) {
       [top, left] = [along(box.top, height, room.height), box.right + GAP];
     } else if (box.left - GAP - width >= 0) {
       [top, left] = [along(box.top, height, room.height), box.left - GAP - width];
+    } else if (box.top - GAP - height >= 0) {
+      [top, left] = [box.top - GAP - height, along(box.left, width, room.width)];
     } else {
       return this.dock();
     }
