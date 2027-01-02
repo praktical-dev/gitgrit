@@ -98,9 +98,10 @@ GitGrit stores GitHub and GitLab personal access tokens on `PlatformConnection.a
 - Every endpoint requires `Authorization: Bearer <token>`; browser sessions are not accepted, so the API needs no CSRF exemption.
 - The workspace in the URL is checked on every call: a user (OAuth or personal token) must be a member; a workspace token must belong to it. Anything else is a 404, so workspace ids can't be probed.
 - Write endpoints (create/update/delete standards, run checks) need the `write` OAuth scope; reads need `read`.
+- Every write also needs a role that allows it, the same one the web app asks for (`app/domain/workspace_permissions.py`). A write endpoint that names no permission is refused to everyone, and `tests/presentation/test_every_change_is_guarded.py` fails on any web or API route that has no check.
 
 **Known limitations:**
-- Any member can manage standards through the API, as in the web app; there is no role check beyond membership.
+- Roles cover a whole workspace. There is no access per project or team: everyone in a workspace sees all its projects and results.
 - `POST .../standards/test/` executes user-supplied standard code in the sandbox with mock data. The sandbox defenses and limitations above apply.
 - API responses may contain text from PR diffs and repository files. **An LLM agent driving the API is exposed to prompt injection from that content.** Don't let it auto-merge or auto-deploy based on API output; require human review for any write it chains into.
 
@@ -117,7 +118,7 @@ The `gitgrit` CLI signs in with OAuth 2.0 via [django-oauth-toolkit](https://git
 Long-lived `APIToken`s, for scripts and CI/CD. Two kinds:
 
 - **Personal** (`grit_pat_…`, profile page): acts as its user, in every workspace they're a member of. Dies with the user's membership or account; refused once the user is deactivated.
-- **Workspace** (`grit_ws_…`, workspace settings, admins only): reaches one workspace and has no user behind it, so it survives its creator leaving. Changes it makes are recorded with no user.
+- **Workspace** (`grit_ws_…`, workspace settings, admins only): reaches one workspace and has no user behind it, so it survives its creator leaving. Changes it makes are recorded with no user. It has a role of its own (viewer, member or maintainer), so it can never manage connections, AI settings, tokens or people.
 
 **Defenses:**
 - Generated via `secrets.token_urlsafe(32)` behind the kind's prefix.
@@ -126,7 +127,7 @@ Long-lived `APIToken`s, for scripts and CI/CD. Two kinds:
 
 **Known limitations:**
 - No expiry, no rotation reminder. Tokens are valid until revoked.
-- No scopes: an API token has its owner's full access.
+- No scopes: a personal token does everything its user can. Use a workspace token with a lower role for automation.
 
 ## Follow-ups tracked against this document
 

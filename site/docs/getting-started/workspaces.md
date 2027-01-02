@@ -1,5 +1,5 @@
 ---
-description: "Workspaces hold your team's connections, projects and standards. Invite people by email and manage owner, admin and member roles."
+description: "Workspaces hold your team's connections, projects and standards. Invite people by email and choose what each person can do with five roles."
 ---
 
 # Workspaces & Members
@@ -22,13 +22,21 @@ A [schedule](../features/schedules.md) has its own time zone, which starts as yo
 
 ## Roles
 
-| | Owner | Admin | Member |
-|---|:-:|:-:|:-:|
-| Use projects, stacks and standards | ✓ | ✓ | ✓ |
-| Manage connections, AI providers and API tokens | ✓ | ✓ | |
-| Invite and remove members and admins | ✓ | ✓ | |
-| Make someone an owner, change or remove an owner | ✓ | | |
-| Delete the workspace | ✓ | | |
+| | Owner | Admin | Maintainer | Member | Viewer |
+|---|:-:|:-:|:-:|:-:|:-:|
+| See projects, results and reports | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Run checks, add and edit projects, attach standards | ✓ | ✓ | ✓ | ✓ | |
+| Write, change and disable standards | ✓ | ✓ | ✓ | | |
+| Detach standards, change their importance or schedule | ✓ | ✓ | ✓ | | |
+| Remove projects, manage stacks and reports | ✓ | ✓ | ✓ | | |
+| Manage connections, AI providers and API tokens | ✓ | ✓ | | | |
+| Invite, change and remove people, except owners | ✓ | ✓ | | | |
+| Make someone an owner, change or remove an owner | ✓ | | | | |
+| Delete the workspace | ✓ | | | | |
+
+A team can bring in its own projects as members, while maintainers decide what is enforced. A role covers the whole workspace: everyone in it sees every project.
+
+People who were members before these roles existed are maintainers now, so they can do what they could before. Change that in their row.
 
 A workspace always has at least one owner. Its last owner can't step down, be removed or leave; make someone else an owner first.
 

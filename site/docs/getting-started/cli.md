@@ -170,7 +170,7 @@ Standards can be named (`"README Exists"`) or given by id. Add `--json` to any c
 
 ## In CI
 
-Create a workspace token in **Workspace Settings** → **API Tokens** and save it as the `GITGRIT_TOKEN` secret. A workspace token can do everything a member can, except manage connections.
+Create a workspace token in **Workspace Settings** → **API Tokens** and save it as the `GITGRIT_TOKEN` secret. Its role decides what it can do: **Member** runs checks and adds projects, **Maintainer** also changes standards, **Viewer** only reads. A CI build needs Member.
 
 Check the exact commit the pipeline built, and fail the build by its [score](projects.md#the-score). Add this job to the workflow that runs on `push` and `pull_request`:
 
