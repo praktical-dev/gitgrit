@@ -6,7 +6,7 @@ description: >
 fix: Add Checkov, Trivy (`trivy config .`), KICS or Terrascan, and start by failing only on high findings.
 importance: major
 labels: [terraform, security, ci-cd]
-languages: [HCL]
+technologies: [Terraform, Kubernetes]
 controls: {SOC 2: [CC7.1, CC8.1], ISO 27001: [A.8.9, A.8.29], NIST SSDF: [PW.7]}
 references: [https://www.checkov.io/, https://trivy.dev/latest/docs/scanner/misconfiguration/]
 helpers: [common, ci, source, applies]

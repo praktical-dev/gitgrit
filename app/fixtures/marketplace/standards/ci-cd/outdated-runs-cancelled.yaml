@@ -5,6 +5,7 @@ description: >
 fix: "Add `concurrency: {group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true}`. Don't cancel deployments."
 importance: minor
 labels: [ci-cd, cost]
+technologies: [GitHub Actions]
 references: [https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency]
 helpers: [common, ci, workflows]
 code: |

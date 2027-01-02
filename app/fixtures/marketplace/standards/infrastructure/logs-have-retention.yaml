@@ -6,7 +6,7 @@ description: >
 fix: "Set `retention_in_days`: 30 to 90 for application logs, 365 or more for audit logs."
 importance: minor
 labels: [terraform, aws, observability, cost, compliance]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC7.2, C1.2], ISO 27001: [A.8.15, A.8.10], GDPR: [Art. 5]}
 references: [https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html]
 helpers: [common, terraform]

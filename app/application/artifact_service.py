@@ -24,6 +24,7 @@ from app.application.errors import NotFoundError
 from app.application.event_bus import publish
 from app.application.standard_engine import StandardEngine
 from app.application.standard_runs import enqueue_run
+from app.application.technologies import TechnologyLookout
 from app.domain.models import (
     Platform,
     PlatformConnection,
@@ -210,9 +211,11 @@ def upload_commit(
             project.languages = languages
             project.save(update_fields=["languages", "updated_at"])
 
-        standards = StandardEngine().get_standards_for_project(
+        engine = StandardEngine()
+        standards = engine.get_standards_for_project(
             project, PUSH_EVENT, ref=branch
         )
+        left_out = engine.left_out_by_technology(project, project.standards.all(), PUSH_EVENT, ref=branch)
         run = enqueue_run(
             project,
             standards,
@@ -223,7 +226,13 @@ def upload_commit(
             commit_sha=sha,
             committed_at=commit.created_at,
             skip_running=False,
+            left_out=left_out,
         )
+        if not standards and left_out:
+            TechnologyLookout(project).ask({
+                "event_type": PUSH_EVENT, "ref": branch, "commit_sha": sha, "triggered_by": author,
+                "committed_at": commit.created_at.isoformat(), "user_id": str(user.pk) if user else "",
+            })
     # Like a push: the project page must not keep showing the commit list it
     # cached before this upload.
     forget_platform_lists([project])

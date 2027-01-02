@@ -6,6 +6,7 @@ description: >
 fix: Correct the YAML. Running actionlint in CI or as a commit hook finds these before they merge.
 importance: major
 labels: [ci-cd, quality]
+technologies: [GitHub Actions]
 controls: {SOC 2: [CC8.1]}
 references: [https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, https://github.com/rhysd/actionlint]
 helpers: [common, workflows]

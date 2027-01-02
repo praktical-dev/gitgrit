@@ -33,7 +33,7 @@
       <h2 class="card-title">Evidence</h2>
       {% include "partials/evidence_standing_badge.html" with summary=evidence_summary %}
     </div>
-    <p class="text-sm opacity-70">Why this {% if execution.status == 'passed' %}passed{% elif execution.status == 'failed' %}failed{% else %}result stands{% endif %}{% if evidence_items %}, at exact locations in commit <code>{{ evidence_items.0.row.revision|slice:":12" }}</code>. GitGrit re-read each one itself after the run.{% else %}.{% endif %}</p>
+    <p class="text-sm opacity-70">Why this {% if execution.status == 'passed' %}passed{% elif execution.status == 'failed' %}failed{% elif execution.status == 'skipped' %}does not apply{% else %}result stands{% endif %}{% if evidence_items %}, at exact locations in commit <code>{{ evidence_items.0.row.revision|slice:":12" }}</code>. GitGrit re-read each one itself after the run.{% else %}.{% endif %}</p>
 
     {% if evidence_items %}
       <div class="mt-2">{% include "partials/evidence_list.html" with items=evidence_items one_commit=True %}</div>

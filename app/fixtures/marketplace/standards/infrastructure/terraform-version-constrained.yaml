@@ -6,7 +6,7 @@ description: >
 fix: "Add `required_version` and `required_providers` with `version = \"~> 6.0\"` to a terraform block."
 importance: required
 labels: [terraform, supply-chain]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC8.1], ISO 27001: [A.8.9]}
 references: [https://developer.hashicorp.com/terraform/language/expressions/version-constraints, https://developer.hashicorp.com/terraform/language/providers/requirements]
 helpers: [common, terraform]

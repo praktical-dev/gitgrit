@@ -6,7 +6,7 @@ description: >
 fix: "Set `image_tag_mutability = \"IMMUTABLE\"` and `image_scanning_configuration { scan_on_push = true }`."
 importance: minor
 labels: [terraform, aws, docker, supply-chain, security]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.8, CC8.1], ISO 27001: [A.8.9, A.8.8], NIST SSDF: [PS.2]}
 references: [https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html]
 helpers: [common, terraform]

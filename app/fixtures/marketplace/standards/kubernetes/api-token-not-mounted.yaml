@@ -6,6 +6,7 @@ description: >
 fix: "Add `automountServiceAccountToken: false` to the pod or its ServiceAccount. Controllers that use the API can name their own ServiceAccount."
 importance: minor
 labels: [kubernetes, security, access-control]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2], CWE: [CWE-250]}
 references: [https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/#opt-out-of-api-credential-automounting]
 helpers: [common, kubernetes]

@@ -87,6 +87,16 @@
               </div>
             </div>
           {% endif %}
+          {% if version.criteria.technologies %}
+            <div>
+              <span class="opacity-70">Technologies</span>
+              <div class="flex flex-wrap gap-1 mt-1">
+                {% for technology in version.criteria.technologies %}
+                  <span class="badge badge-outline badge-sm">{{ technology }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
         </div>
       </div>
     </div>

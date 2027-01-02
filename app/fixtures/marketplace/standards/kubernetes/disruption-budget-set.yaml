@@ -6,6 +6,7 @@ description: >
 fix: "Add a PodDisruptionBudget with `maxUnavailable: 1` that selects the same labels."
 importance: minor
 labels: [kubernetes, reliability]
+technologies: [Kubernetes]
 controls: {SOC 2: [A1.1, A1.2], ISO 27001: [A.8.14]}
 references: [https://kubernetes.io/docs/tasks/run-application/configure-pdb/]
 helpers: [common, kubernetes]

@@ -6,7 +6,7 @@ description: >
 fix: "Set `REST_FRAMEWORK = {\"DEFAULT_PERMISSION_CLASSES\": [\"rest_framework.permissions.IsAuthenticated\"]}`, and open public views one by one."
 importance: required
 labels: [django, python, api, security, access-control]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [CC6.1], ISO 27001: [A.8.3, A.8.5], OWASP API: ["API2:2023", "API5:2023"], OWASP Top 10: ["A01:2021"], CWE: [CWE-862]}
 references: [https://www.django-rest-framework.org/api-guide/permissions/#setting-the-permission-policy]
 helpers: [common, django_settings]

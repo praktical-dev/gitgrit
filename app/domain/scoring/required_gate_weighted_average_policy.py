@@ -15,7 +15,10 @@ class RequiredGateWeightedAveragePolicy(CommitScoringPolicy):
     2. a Required standard that failed fails the commit (F: a verdict, not
        a number);
     3. otherwise the average of the standards' own scores, weighted by
-       importance."""
+       importance. A standard that does not apply to the project is left out:
+       it has nothing to weigh."""
+
+    NOTHING_APPLIES = "none of its standards applies here"
 
     # How much a standard's score counts toward the average. The one place
     # weights live.
@@ -35,8 +38,9 @@ class RequiredGateWeightedAveragePolicy(CommitScoringPolicy):
         if failing_required:
             names = ", ".join(r.standard_name for r in failing_required)
             return CommitScoreValue(None, failed_by_required_standard=True, reason=f"{names} failing")
-        total_weight = sum(self.WEIGHT_BY_IMPORTANCE[r.importance] for r in finished)
-        if not total_weight:
-            return CommitScoreValue(None)
-        weighted_sum = sum(r.standard_score * self.WEIGHT_BY_IMPORTANCE[r.importance] for r in finished)
+        weighed = [r for r in finished if r.applies]
+        if not weighed:
+            return CommitScoreValue(None, reason=self.NOTHING_APPLIES if finished else "")
+        total_weight = sum(self.WEIGHT_BY_IMPORTANCE[r.importance] for r in weighed)
+        weighted_sum = sum(r.standard_score * self.WEIGHT_BY_IMPORTANCE[r.importance] for r in weighed)
         return CommitScoreValue(round(weighted_sum / total_weight))

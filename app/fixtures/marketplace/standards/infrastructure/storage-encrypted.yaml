@@ -6,7 +6,7 @@ description: >
 fix: "Set `storage_encrypted = true` (RDS) or `encrypted = true` (EBS, EFS), and turn on encryption by default for EBS in the account."
 importance: required
 labels: [terraform, aws, security, database]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.1, C1.1], ISO 27001: [A.8.24], GDPR: [Art. 32], CWE: [CWE-311]}
 references: [https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html, https://docs.aws.amazon.com/ebs/latest/userguide/encryption-by-default.html]
 helpers: [common, terraform]

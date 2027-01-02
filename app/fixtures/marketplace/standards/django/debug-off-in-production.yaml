@@ -6,7 +6,7 @@ description: >
 fix: "Write `DEBUG = env.bool(\"DEBUG\", default=False)`, and turn it on only in your own .env."
 importance: required
 labels: [django, python, security]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [CC6.1, CC6.8], ISO 27001: [A.8.9, A.8.31], OWASP Top 10: ["A05:2021"], CWE: [CWE-489, CWE-215]}
 references: [https://docs.djangoproject.com/en/stable/howto/deployment/checklist/#debug]
 helpers: [common, django_settings]

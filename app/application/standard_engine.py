@@ -146,6 +146,23 @@ class StandardEngine:
             if self._matches_criteria(s, "manual", ref=branch, project=project, skip_event_check=True)
         ]
 
+    def left_out_by_technology(
+        self, project: Project, standards, event_type: str, ref: str | None = None,
+        target_ref: str | None = None, skip_event_check: bool = False,
+    ) -> list[Standard]:
+        """Of ``standards``, the active ones that would run but for the
+        project not using their technologies, when last looked at. The job
+        looks again (``CheckTechnologies``)."""
+        if project.technologies_in_use is None:
+            return []
+        return [
+            s for s in standards
+            if s.enabled and not s.draft and not project.uses_technologies_of(s) and applies(
+                s.criteria, project_languages=project.languages, event_type=event_type, ref=ref,
+                target_ref=target_ref, skip_event_check=skip_event_check,
+            )
+        ]
+
     def _matches_criteria(
         self,
         standard: Standard,
@@ -159,6 +176,7 @@ class StandardEngine:
         return applies(
             standard.criteria,
             project_languages=project.languages,
+            project_technologies=project.technologies_in_use,
             event_type=event_type,
             ref=ref,
             target_ref=target_ref,
@@ -196,6 +214,12 @@ class StandardEngine:
                 raise
             self._commit_dirs[commit.sha] = str(target)
         return self._commit_dirs[commit.sha]
+
+    def files_at(self, project: Project, revision: str) -> dict:
+        """The project's and its repository's files at ``revision``, as the
+        host reads them (``EvidenceSources.for_run``)."""
+        commit_dir = self._commit_dir(project, revision) if project.is_artifact else None
+        return self._evidence_sources.for_run(project, revision, commit_dir)
 
     def close(self) -> None:
         """Remove the commit files extracted for this job's runs."""
@@ -298,7 +322,8 @@ class StandardEngine:
         reads ``execution.ref``: the event's branch for webhook runs, the
         branch the Branch/Tag Filter names for manual runs, or "" for the
         default branch. Fills in status
-        (error beats passed, so each result lands in exactly one bucket),
+        (error beats "does not apply" beats passed, so each result lands in
+        exactly one bucket),
         score, message, details and logs, then returns the runner's result
         enriched with the standard/execution/project identity.
         """
@@ -336,12 +361,15 @@ class StandardEngine:
 
         if result.get("details", {}).get("error"):
             execution.status = StandardExecution.Status.ERROR
+        elif result.get("applicable") is False:
+            execution.status = StandardExecution.Status.SKIPPED
         elif result.get("passed"):
             execution.status = StandardExecution.Status.PASSED
         else:
             execution.status = StandardExecution.Status.FAILED
 
-        execution.score = result.get("score", 0)
+        applies_here = execution.status != StandardExecution.Status.SKIPPED
+        execution.score = result.get("score", 0) if applies_here else 0
         execution.message = result.get("message", "")
         execution.details = result.get("details", {})
         execution.logs = result.get("logs", [])

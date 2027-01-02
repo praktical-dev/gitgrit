@@ -5,7 +5,7 @@ description: >
 fix: "Add hadolint/hadolint-action, or `docker build --check`."
 importance: minor
 labels: [docker, ci-cd, quality]
-languages: [Dockerfile]
+technologies: [Docker]
 references: [https://github.com/hadolint/hadolint, https://docs.docker.com/build/checks/]
 helpers: [common, ci]
 code: |

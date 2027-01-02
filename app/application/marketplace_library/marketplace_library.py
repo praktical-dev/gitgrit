@@ -9,6 +9,7 @@ from app.application.marketplace_library.helper_code import HelperCode
 from app.application.marketplace_library.library_root import LIBRARY_ROOT
 from app.application.marketplace_library.library_standard import LibraryStandard
 from app.domain import importance
+from app.domain.technologies import Technology
 
 
 class MarketplaceLibrary:
@@ -16,8 +17,8 @@ class MarketplaceLibrary:
     ``standards/<subject>/<slug>.yaml`` (the folder only keeps them findable).
 
     Standards are written short, and filled out here: ``helpers`` names the
-    helper files whose functions the code uses, ``languages`` and ``labels``
-    stand for their criteria and suggested labels, and a test's ``files`` (path
+    helper files whose functions the code uses, ``languages``,
+    ``technologies`` and ``labels`` stand for their criteria and suggested labels, and a test's ``files`` (path
     to text) stands for the mock ``list_files`` and ``get_file_content``."""
 
     EVENTS = ("push", "pull_request", "manual")
@@ -41,6 +42,8 @@ class MarketplaceLibrary:
         criteria = data.get("criteria") or {"events": list(self.EVENTS)}
         if data.get("languages"):
             criteria = {**criteria, "languages": data["languages"]}
+        if data.get("technologies"):
+            criteria = {**criteria, "technologies": [Technology(name).value for name in data["technologies"]]}
         return LibraryStandard(
             slug=path.stem,
             name=data["name"],
@@ -58,11 +61,12 @@ class MarketplaceLibrary:
     @staticmethod
     def _test_case(case: dict) -> dict:
         """A test as the editor runs it. ``{name, files, passes, score}`` is
-        the short form of ``{name, input, expected}``."""
+        the short form of ``{name, input, expected}``; ``applies: false``
+        stands for a project with nothing for the standard to check."""
         if "files" not in case:
             return case
         files = {path: text or "" for path, text in case["files"].items()}
-        expected = {"passed": case["passes"]}
+        expected = {"applicable": False} if case.get("applies") is False else {"passed": case["passes"]}
         if "score" in case:
             expected["score"] = case["score"]
         return {

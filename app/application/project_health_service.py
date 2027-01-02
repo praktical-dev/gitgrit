@@ -24,7 +24,7 @@ def _result(ex: StandardExecution) -> dict:
         "standard_id": str(ex.standard_id) if ex.standard_id else None,
         "standard_name": ex.standard_name,
         "status": ex.status,
-        "score": ex.score if ex.status != Status.RUNNING else None,
+        "score": ex.score if ex.status not in (Status.RUNNING, Status.SKIPPED) else None,
         "message": ex.message,
         "branch": check.branch if check else ex.ref,
         "commit_sha": check.commit_sha if check else "",

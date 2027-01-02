@@ -5,6 +5,7 @@ description: >
 fix: Write values.schema.json by hand, or generate it with the helm-schema plugin, and commit it.
 importance: minor
 labels: [kubernetes, quality]
+technologies: [Kubernetes]
 controls: {ISO 27001: [A.8.9]}
 references: [https://helm.sh/docs/topics/charts/#schema-files]
 helpers: [common]

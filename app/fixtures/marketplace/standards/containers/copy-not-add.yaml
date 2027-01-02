@@ -6,7 +6,7 @@ description: >
 fix: "Use COPY. For downloads, `ADD --checksum=sha256:... https://...` is fine."
 importance: minor
 labels: [docker, security]
-languages: [Dockerfile]
+technologies: [Docker]
 controls: {CIS Docker: ["4.9"]}
 references: [https://docs.docker.com/build/building/best-practices/#add-or-copy]
 helpers: [common, dockerfile]

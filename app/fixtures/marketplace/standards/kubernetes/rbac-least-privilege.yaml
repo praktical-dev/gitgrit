@@ -6,6 +6,7 @@ description: >
 fix: "List the exact resources and verbs. `kubectl auth can-i --list --as=system:serviceaccount:ns:name` shows what an account has."
 importance: required
 labels: [kubernetes, security, access-control]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.5.15, A.8.2], CWE: [CWE-269, CWE-250]}
 references: [https://kubernetes.io/docs/concepts/security/rbac-good-practices/]
 helpers: [common, kubernetes]

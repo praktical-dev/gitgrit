@@ -5,7 +5,7 @@ description: >
 fix: "Add `type` and `description`. terraform-docs turns them into the README, and tflint can require them."
 importance: minor
 labels: [terraform, documentation, quality]
-languages: [HCL]
+technologies: [Terraform]
 references: [https://developer.hashicorp.com/terraform/language/style#variables, https://terraform-docs.io/]
 helpers: [common, terraform]
 code: |

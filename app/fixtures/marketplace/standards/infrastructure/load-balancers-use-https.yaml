@@ -6,7 +6,7 @@ description: >
 fix: "Listen on 443 with `ssl_policy = \"ELBSecurityPolicy-TLS13-1-2-2021-06\"`, and make port 80 redirect."
 importance: required
 labels: [terraform, aws, security]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], CWE: [CWE-319, CWE-326]}
 references: [https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html]
 helpers: [common, terraform]

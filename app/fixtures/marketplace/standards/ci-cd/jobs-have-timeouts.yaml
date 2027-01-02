@@ -5,6 +5,7 @@ description: >
 fix: "Add `timeout-minutes: 15` to each job, about twice its normal duration."
 importance: minor
 labels: [ci-cd, reliability, cost]
+technologies: [GitHub Actions]
 controls: {SOC 2: [A1.1]}
 references: [https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes]
 helpers: [common, workflows]

@@ -5,7 +5,7 @@ description: >
 fix: Install from the system's packages, copy from an official image, or download a fixed version and check its SHA-256.
 importance: major
 labels: [docker, security, supply-chain]
-languages: [Dockerfile]
+technologies: [Docker]
 controls: {SOC 2: [CC6.8], ISO 27001: [A.8.19, A.5.21], CIS Docker: ["4.11"], CWE: [CWE-494]}
 references: [https://docs.docker.com/build/building/best-practices/#using-pipes]
 helpers: [common, dockerfile]

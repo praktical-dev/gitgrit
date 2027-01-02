@@ -129,6 +129,16 @@
               </div>
             </div>
           {% endif %}
+          {% if standard.criteria.technologies %}
+            <div>
+              <span class="opacity-70">Technologies</span>
+              <div class="flex flex-wrap gap-1 mt-1">
+                {% for technology in standard.criteria.technologies %}
+                  <span class="badge badge-outline badge-sm">{{ technology }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
           {% if standard.source_marketplace_standard %}
             <div>
               <span class="opacity-70">Marketplace Source</span>

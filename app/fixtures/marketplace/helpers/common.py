@@ -64,14 +64,14 @@ def read_all(read, paths, limit=100):
 
 
 def not_applicable(why):
+    """Nothing here is what the standard is about: no score, either way."""
+    message = f"Nothing to check: {why}"
     return {
-        "passed": True,
-        "score": 100,
-        "message": f"Not applicable: {why}",
-        "details": {"applicable": False},
+        "applicable": False,
+        "message": message,
         "evidence": [
-            {"kind": "missing", "globs": NOT_FOUND[:20], "claim": f"Not applicable: {why}"},
-            {"kind": "read", "claim": f"Not applicable: {why}", "fallback": True},
+            {"kind": "missing", "globs": NOT_FOUND[:20], "claim": message},
+            {"kind": "read", "claim": message, "fallback": True},
         ],
     }
 

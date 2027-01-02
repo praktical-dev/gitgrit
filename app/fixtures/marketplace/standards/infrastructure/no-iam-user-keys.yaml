@@ -6,7 +6,7 @@ description: >
 fix: Replace the user with a role (OIDC for CI, IRSA or Pod Identity for EKS, an instance profile for EC2), then delete the key.
 importance: major
 labels: [terraform, aws, security, secrets, access-control]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.1], ISO 27001: [A.5.16, A.5.17], CWE: [CWE-798]}
 references: [https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#bp-workloads-use-roles]
 helpers: [common, terraform]

@@ -5,7 +5,7 @@ description: >
 fix: "Run `python manage.py makemigrations --check --dry-run` in CI."
 importance: major
 labels: [django, python, database, ci-cd]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29]}
 references: [https://docs.djangoproject.com/en/stable/ref/django-admin/#cmdoption-makemigrations-check]
 helpers: [common, ci, source]

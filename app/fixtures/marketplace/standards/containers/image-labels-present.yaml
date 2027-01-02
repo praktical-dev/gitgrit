@@ -6,7 +6,7 @@ description: >
 fix: "Use docker/metadata-action in CI, or `LABEL org.opencontainers.image.source=...` and `...revision=$GIT_SHA`."
 importance: minor
 labels: [docker, observability, compliance]
-languages: [Dockerfile]
+technologies: [Docker]
 controls: {ISO 27001: [A.5.9], NIST SSDF: [PS.3]}
 references: [https://github.com/opencontainers/image-spec/blob/main/annotations.md, https://github.com/docker/metadata-action]
 helpers: [common, dockerfile, ci]

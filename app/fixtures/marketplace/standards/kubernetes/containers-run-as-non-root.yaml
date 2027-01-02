@@ -6,6 +6,7 @@ description: >
 fix: "Add `securityContext: {runAsNonRoot: true}` to the pod, and a number in the image's USER."
 importance: required
 labels: [kubernetes, security, access-control]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC6.1, CC6.3], ISO 27001: [A.8.2, A.8.9], Kubernetes PSS: [Restricted], CWE: [CWE-250]}
 references: [https://kubernetes.io/docs/concepts/security/pod-security-standards/, https://kubernetes.io/docs/tasks/configure-pod-container/security-context/]
 helpers: [common, kubernetes]

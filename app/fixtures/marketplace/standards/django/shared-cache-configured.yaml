@@ -6,7 +6,7 @@ description: >
 fix: "Set `CACHES` to `django.core.cache.backends.redis.RedisCache`; the database backend works too, with no new server."
 importance: minor
 labels: [django, python, scaling]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [A1.1]}
 references: [https://docs.djangoproject.com/en/stable/topics/cache/]
 helpers: [common, django_settings]

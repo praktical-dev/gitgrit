@@ -125,6 +125,23 @@
         <p class="text-xs opacity-60 mt-1">Only run for projects with these languages. Leave empty to match all.</p>
       </div>
 
+      <div class="form-control">
+        <label class="label">
+          <span class="label-text">Technologies</span>
+        </label>
+        <div class="flex flex-wrap gap-2">
+          {% for technology in technology_choices %}
+            <label class="label cursor-pointer gap-1">
+              <input type="checkbox" name="technologies" value="{{ technology }}"
+                     class="checkbox checkbox-xs"
+                     {% if technology in selected_technologies %}checked{% endif %}>
+              <span class="label-text text-sm">{{ technology }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <p class="text-xs opacity-60 mt-1">Only run for projects that use one of these. GitGrit reads it from the project's files. Leave empty to match all.</p>
+      </div>
+
       <div role="tablist" class="tabs tabs-bordered" data-tour="standard-tests">
         <a role="tab" class="tab tab-active" data-tab="code" onclick="switchTab('code')">Code</a>
         <a role="tab" class="tab" data-tab="tests" onclick="switchTab('tests')">Tests</a>
@@ -136,7 +153,7 @@
                     class="textarea textarea-bordered w-full font-mono text-sm leading-relaxed"
                     spellcheck="false"
                     placeholder="def evaluate(project):&#10;    ...">{{ form.instance.code }}</textarea>
-          <p class="text-xs opacity-60 mt-1">Define an <code>evaluate(project)</code> function that returns <code>{"passed": bool, "score": int, "message": str, "details": dict}</code></p>
+          <p class="text-xs opacity-60 mt-1">Define an <code>evaluate(project)</code> function that returns <code>{"passed": bool, "score": int, "message": str, "details": dict}</code>, or <code>{"applicable": False, "message": str}</code> when there is nothing for it to check.</p>
         </div>
       </div>
 
@@ -314,6 +331,8 @@ function renderTestCase(tc, index) {
 
       const statusBadge = result.details?.error
         ? '<span class="badge badge-error badge-sm">Error</span>'
+        : result.applicable === false
+          ? '<span class="badge badge-ghost badge-sm">Does not apply</span>'
         : result.passed
           ? '<span class="badge badge-success badge-sm">Passed</span>'
           : '<span class="badge badge-error badge-sm">Failed</span>';

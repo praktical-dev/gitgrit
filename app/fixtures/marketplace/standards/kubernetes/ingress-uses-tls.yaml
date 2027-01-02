@@ -5,6 +5,7 @@ description: >
 fix: "Add a `tls:` section; cert-manager gets and renews the certificate."
 importance: required
 labels: [kubernetes, security]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], OWASP Top 10: ["A02:2021"], CWE: [CWE-319]}
 references: [https://kubernetes.io/docs/concepts/services-networking/ingress/#tls, https://cert-manager.io/docs/]
 helpers: [common, kubernetes]

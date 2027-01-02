@@ -23,7 +23,7 @@ from app.domain.standard_criteria import bare_ref
 from app.domain.models import Project, ProjectStandard, StandardExecution
 
 Status = StandardExecution.Status
-FINISHED = (Status.PASSED, Status.FAILED, Status.ERROR)
+FINISHED = (Status.PASSED, Status.FAILED, Status.ERROR, Status.SKIPPED)
 
 
 def home_branch(project, standard) -> str:
@@ -45,6 +45,9 @@ def current_results(projects, statuses=FINISHED, exclude_execution_ids=(), branc
     )
     on_home_branch = Q()
     for pair in pairs:
+        # What it read while the project still used the technology is history.
+        if not pair.project.uses_technologies_of(pair.standard):
+            continue
         home = branch if branch is not None else home_branch(pair.project, pair.standard)
         refs = Q(ref=home) | Q(ref=f"refs/heads/{home}")
         if home == pair.project.default_branch:
@@ -112,6 +115,8 @@ def outcome_counts(results) -> dict:
         **breakdown(others),
         "errored": sum(1 for r in results if r.status == Status.ERROR),
         "passed": sum(1 for r in results if r.status == Status.PASSED),
+        # Beside the total, not in it: these have no result to weigh.
+        "not_applying": sum(1 for r in results if r.status == Status.SKIPPED),
     }
     # Every failure, Required ones included, and every result.
     counts["failures"] = counts["required_failed"] + counts["failed"]
@@ -122,5 +127,5 @@ def outcome_counts(results) -> dict:
 def project_score(results) -> int | None:
     """The average score of a set of current results, rounded; None when
     there are none."""
-    scores = [r.score for r in results if r.score is not None]
+    scores = [r.score for r in results if r.score is not None and r.status != Status.SKIPPED]
     return round(sum(scores) / len(scores)) if scores else None

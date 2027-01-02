@@ -6,7 +6,7 @@ description: >
 fix: "Add `version = \"5.8.1\"`, or `?ref=v1.2.0` (best a commit SHA) to a Git source."
 importance: major
 labels: [terraform, supply-chain]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC8.1], ISO 27001: [A.5.21, A.8.9]}
 references: [https://developer.hashicorp.com/terraform/language/modules/sources]
 helpers: [common, terraform]

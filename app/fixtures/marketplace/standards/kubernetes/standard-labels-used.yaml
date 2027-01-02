@@ -6,6 +6,7 @@ description: >
 fix: "Add at least `app.kubernetes.io/name` and `app.kubernetes.io/part-of` (or `instance`)."
 importance: minor
 labels: [kubernetes, compliance, observability, cost]
+technologies: [Kubernetes]
 controls: {ISO 27001: [A.5.9]}
 references: [https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/]
 helpers: [common, kubernetes]

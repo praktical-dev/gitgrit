@@ -6,7 +6,7 @@ description: >
 fix: "Add a backend: S3 with `use_lockfile = true` and `encrypt = true`, GCS, azurerm, or HCP Terraform."
 importance: required
 labels: [terraform]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.1, A1.2], ISO 27001: [A.8.13, A.8.24]}
 references: [https://developer.hashicorp.com/terraform/language/backend, https://developer.hashicorp.com/terraform/language/backend/s3#state-locking]
 helpers: [common, terraform]

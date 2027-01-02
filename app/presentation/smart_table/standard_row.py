@@ -23,6 +23,7 @@ class StandardRow:
     projects: int = 0
     passing: int = 0
     failing: int = 0
+    not_applying: int = 0
 
     @classmethod
     def for_standards(cls, standards) -> list["StandardRow"]:
@@ -54,13 +55,14 @@ class StandardRow:
                 projects=len(attached.get(s.pk, {})),
                 passing=sum(1 for st in statuses if st == Status.PASSED),
                 failing=sum(1 for st in statuses if st in FAILING),
+                not_applying=sum(1 for st in statuses if st == Status.SKIPPED),
             ))
         return rows
 
     @property
     def unchecked(self) -> int:
-        """Attached projects it has no passing or failing result on yet."""
-        return max(self.projects - self.passing - self.failing, 0)
+        """Attached projects it has no result on yet."""
+        return max(self.projects - self.passing - self.failing - self.not_applying, 0)
 
     @property
     def tone(self) -> str:

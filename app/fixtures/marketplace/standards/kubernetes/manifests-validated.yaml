@@ -5,6 +5,7 @@ description: >
 fix: "Run `kubeconform`, `helm lint` with `helm template | kubeconform`, or kube-linter."
 importance: major
 labels: [kubernetes, ci-cd, quality]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC8.1], ISO 27001: [A.8.29]}
 references: [https://github.com/yannh/kubeconform, https://docs.kubelinter.io/]
 helpers: [common, ci, kubernetes]

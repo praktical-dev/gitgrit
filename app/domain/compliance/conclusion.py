@@ -28,6 +28,8 @@ class Conclusion(StrEnum):
             return cls.NOT_RUN if attached else cls.NOT_CHECKED
         if standing is EvidenceStanding.CONTESTED:
             return cls.CONTESTED
+        if status == "skipped":
+            return cls.DOES_NOT_APPLY
         if status == "error":
             return cls.ERROR
         if status == "failed":
@@ -72,5 +74,5 @@ class Conclusion(StrEnum):
             Conclusion.NOT_CHECKED: "The standard is not attached to this project, so nothing checks it here.",
             Conclusion.HOLDS_UNVERIFIED: "Passed, but not every piece of evidence was verified (or none was recorded).",
             Conclusion.HOLDS: "Passed, and GitGrit verified every piece of evidence against the files.",
-            Conclusion.DOES_NOT_APPLY: "It is for languages this project does not use, so it never runs here.",
+            Conclusion.DOES_NOT_APPLY: "Nothing in this project is what the standard is about, so it counts neither for nor against it.",
         }[self]

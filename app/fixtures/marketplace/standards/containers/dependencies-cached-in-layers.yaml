@@ -6,7 +6,7 @@ description: >
 fix: "`COPY package*.json ./`, `RUN npm ci`, and only then `COPY . .`."
 importance: minor
 labels: [docker, scaling]
-languages: [Dockerfile]
+technologies: [Docker]
 references: [https://docs.docker.com/build/cache/optimize/]
 helpers: [common, dockerfile]
 code: |

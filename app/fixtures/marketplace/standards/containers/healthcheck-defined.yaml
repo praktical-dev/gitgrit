@@ -6,7 +6,7 @@ description: >
 fix: "Add a HEALTHCHECK to the Dockerfile, or a readiness probe in Kubernetes, `healthcheck:` in Compose, or a health path on your platform."
 importance: minor
 labels: [docker, reliability, observability]
-languages: [Dockerfile]
+technologies: [Docker]
 controls: {SOC 2: [A1.1], ISO 27001: [A.8.16], CIS Docker: ["4.6"]}
 references: [https://docs.docker.com/reference/dockerfile/#healthcheck]
 helpers: [common, dockerfile, ci]

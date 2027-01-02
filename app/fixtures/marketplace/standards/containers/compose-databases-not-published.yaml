@@ -6,6 +6,7 @@ description: >
 fix: "Write `127.0.0.1:5432:5432`. Other services reach the database by its name and need no port."
 importance: major
 labels: [docker, security, database]
+technologies: [Docker Compose]
 controls: {SOC 2: [CC6.6], ISO 27001: [A.8.20], CIS Docker: ["5.14"], CWE: [CWE-668]}
 references: [https://docs.docker.com/engine/network/packet-filtering-firewalls/, https://docs.docker.com/engine/network/port-publishing/]
 helpers: [common, compose]

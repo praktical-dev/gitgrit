@@ -6,6 +6,7 @@ description: >
 fix: "Move the state to a remote backend, `git rm --cached` the file, and change every secret that was in it."
 importance: required
 labels: [terraform, security, secrets]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.1], ISO 27001: [A.8.12, A.5.17], CWE: [CWE-312, CWE-540]}
 references: [https://developer.hashicorp.com/terraform/language/state/sensitive-data]
 helpers: [common]

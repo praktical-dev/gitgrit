@@ -57,6 +57,15 @@
       </div>
     {% endif %}
 
+    {% if project.detected_technologies.found %}
+      <div>
+        <h3 class="font-semibold mb-2">Technologies</h3>
+        <div class="flex flex-wrap gap-1.5" data-technologies>
+          {% for technology, file in project.detected_technologies.found.items %}<span class="badge badge-sm border-0 bg-base-200 text-base-content/80" title="Seen in {{ file }}">{{ technology }}</span>{% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
     <div>
       <h3 class="font-semibold mb-2">Stacks</h3>
       <div class="flex flex-wrap gap-1">

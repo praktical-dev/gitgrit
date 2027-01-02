@@ -28,6 +28,7 @@ def applies(
     criteria: dict | None,
     *,
     project_languages,
+    project_technologies=None,
     event_type: str = "manual",
     ref: str | None = None,
     target_ref: str | None = None,
@@ -37,8 +38,8 @@ def applies(
     project? Its events must include ``event_type`` (unless skipped, as for
     manual runs); its Branch/Tag Filter must match the branch the event is
     *for* — a pull request's ``target_ref``, else ``ref`` (empty matches
-    everything, and an event with no ref skips it); and its languages must
-    overlap the project's."""
+    everything, and an event with no ref skips it); and its languages, and its
+    technologies, must each overlap the project's."""
     criteria = criteria or {}
     if not skip_event_check and event_type not in criteria.get("events", []):
         return False
@@ -51,7 +52,18 @@ def applies(
         except re.error:
             logger.warning("Invalid ref regex %r", ref_pattern)
             return False
-    return language_matches(criteria.get("languages", []), project_languages or [])
+    return language_matches(criteria.get("languages", []), project_languages or []) and technology_matches(
+        criteria.get("technologies"), project_technologies
+    )
+
+
+def technology_matches(standard_technologies, project_technologies) -> bool:
+    """Whether a standard for these technologies is for a project using those
+    (``app.domain.technologies``, rules 1 and 3). ``None`` for the project
+    means its files were not looked at yet, so any standard may be for it."""
+    if not standard_technologies or project_technologies is None:
+        return True
+    return bool(set(standard_technologies) & set(project_technologies))
 
 
 def language_matches(standard_languages: list[str], project_languages: list[str]) -> bool:

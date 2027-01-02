@@ -6,7 +6,7 @@ description: >
 fix: "Set `backup_retention_period = 14`, and `skip_final_snapshot = false`. For DynamoDB turn on point-in-time recovery."
 importance: required
 labels: [terraform, aws, reliability, database]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [A1.2], ISO 27001: [A.8.13]}
 references: [https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html, https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Point-in-time-recovery.html]
 helpers: [common, terraform]

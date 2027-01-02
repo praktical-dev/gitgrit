@@ -6,7 +6,7 @@ description: >
 fix: "Give RunPython a second function, or `migrations.RunPython.noop` when there is nothing to undo. RunSQL takes `reverse_sql`."
 importance: minor
 labels: [django, python, database, reliability]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32]}
 references: [https://docs.djangoproject.com/en/stable/ref/migration-operations/#runpython]
 helpers: [common]

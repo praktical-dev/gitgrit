@@ -13,6 +13,7 @@ from app.domain.models import (
     User,
 )
 from app.domain.standard_criteria import language_matches
+from app.domain.technologies import Technology
 from app.domain.standard_extractor import extract_rules, to_dict
 from app.domain.standard_validator import validate_standard_code
 
@@ -97,6 +98,7 @@ class StandardService:
                 "events": p.criteria.get("events", []),
                 "ref_pattern": p.criteria.get("ref", ""),
                 "languages": p.criteria.get("languages", []),
+                "technologies": p.criteria.get("technologies", []),
                 "created_at": p.created_at.isoformat(),
                 "updated_at": p.updated_at.isoformat(),
             }
@@ -151,6 +153,7 @@ class StandardService:
                 "events": data.get("events", []),
                 "ref": data.get("ref_pattern", ""),
                 "languages": data.get("languages", []),
+                "technologies": Technology.known(data.get("technologies")),
             },
         )
         labels = []
@@ -206,6 +209,9 @@ class StandardService:
             criteria_changed = True
         if "languages" in data:
             criteria["languages"] = data["languages"]
+            criteria_changed = True
+        if "technologies" in data:
+            criteria["technologies"] = Technology.known(data["technologies"])
             criteria_changed = True
         if criteria_changed:
             standard.criteria = criteria
@@ -266,8 +272,8 @@ class StandardService:
         flag, and per-dimension completeness flags). Raw source is not shipped.
 
         Event and ref-pattern criteria are intentionally ignored — those are
-        webhook-time filters. Language match is the only applicability gate
-        within the attached set.
+        webhook-time filters. Languages and technologies are the only
+        applicability gates within the attached set.
         """
         try:
             project = Project.objects.get(tenant=tenant, id=project_id)
@@ -286,7 +292,7 @@ class StandardService:
             criteria = standard.criteria or {}
             if not language_matches(
                 criteria.get("languages", []), project.languages or []
-            ):
+            ) or not project.uses_technologies_of(standard):
                 continue
 
             # Latest *finished* run: a queued/in-flight row scores 0 and would
@@ -309,6 +315,7 @@ class StandardService:
                     "draft": standard.draft,
                     "labels": [lbl.name for lbl in standard.labels.all()],
                     "languages": criteria.get("languages", []),
+                    "technologies": criteria.get("technologies", []),
                     "last_execution": {
                         "score": last_exec.score,
                         "status": last_exec.status,

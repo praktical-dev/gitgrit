@@ -86,10 +86,12 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
         context = super().get_context_data(**kwargs)
         context["event_choices"] = EVENT_CHOICES
         context["language_choices"] = LANGUAGE_CHOICES
+        context["technology_choices"] = [t.value for t in Technology]
         context["tenant_labels"] = StandardLabel.objects.filter(tenant=self.request.tenant)
         context["example"] = self.example
         context["selected_events"] = self.example.events if self.example else []
         context["selected_languages"] = []
+        context["selected_technologies"] = []
         context["selected_label_ids"] = []
         context["ref_pattern"] = ""
         context["references"] = self.request.POST.get("references", "")
@@ -110,11 +112,13 @@ class CreateStandardView(LoginRequiredMixin, CreateView):
         form.instance.tenant = self.request.tenant
         events = self.request.POST.getlist("events")
         languages = self.request.POST.getlist("languages")
+        technologies = Technology.known(self.request.POST.getlist("technologies"))
         ref_pattern = self.request.POST.get("ref_pattern", "").strip()
         form.instance.criteria = {
             "events": events,
             "ref": ref_pattern,
             "languages": languages,
+            "technologies": technologies,
         }
         # Drafts never run, so a draft can only be disabled.
         if form.instance.draft:
@@ -205,10 +209,12 @@ class EditStandardView(LoginRequiredMixin, UpdateView):
         context = super().get_context_data(**kwargs)
         context["event_choices"] = EVENT_CHOICES
         context["language_choices"] = LANGUAGE_CHOICES
+        context["technology_choices"] = [t.value for t in Technology]
         context["tenant_labels"] = StandardLabel.objects.filter(tenant=self.request.tenant)
         criteria = self.object.criteria or {}
         context["selected_events"] = criteria.get("events", [])
         context["selected_languages"] = criteria.get("languages", [])
+        context["selected_technologies"] = criteria.get("technologies", [])
         context["selected_label_ids"] = list(
             self.object.labels.values_list("pk", flat=True)
         )
@@ -230,11 +236,13 @@ class EditStandardView(LoginRequiredMixin, UpdateView):
             return self.form_invalid(form)
         events = self.request.POST.getlist("events")
         languages = self.request.POST.getlist("languages")
+        technologies = Technology.known(self.request.POST.getlist("technologies"))
         ref_pattern = self.request.POST.get("ref_pattern", "").strip()
         form.instance.criteria = {
             "events": events,
             "ref": ref_pattern,
             "languages": languages,
+            "technologies": technologies,
         }
         # Drafts never run, so a draft can only be disabled.
         if form.instance.draft:

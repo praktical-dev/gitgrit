@@ -6,6 +6,7 @@ description: >
 fix: Change to the version named in the result; `kubectl convert` does most of the work.
 importance: required
 labels: [kubernetes, vulnerabilities, deployment]
+technologies: [Kubernetes]
 controls: {SOC 2: [A1.1], ISO 27001: [A.8.8, A.8.9]}
 references: [https://kubernetes.io/docs/reference/using-api/deprecation-guide/]
 helpers: [common, kubernetes]

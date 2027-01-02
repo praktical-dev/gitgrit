@@ -142,7 +142,8 @@ def expected_standards(project, branch: str) -> list[str]:
                 enabled=s.enabled,
                 draft=s.draft,
                 matches_criteria=applies(
-                    s.criteria, project_languages=project.languages, ref=branch, skip_event_check=True
+                    s.criteria, project_languages=project.languages,
+                    project_technologies=project.technologies_in_use, ref=branch, skip_event_check=True,
                 ),
             )
             for s in project.standards.all()

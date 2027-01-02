@@ -6,6 +6,7 @@ description: >
 fix: "Set `concurrencyPolicy: Forbid` (or Replace), and `activeDeadlineSeconds` on the job."
 importance: major
 labels: [kubernetes, reliability]
+technologies: [Kubernetes]
 controls: {SOC 2: [A1.1]}
 references: [https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/#concurrency-policy]
 helpers: [common, kubernetes]

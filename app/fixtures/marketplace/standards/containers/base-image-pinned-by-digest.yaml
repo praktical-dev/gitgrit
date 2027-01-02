@@ -6,7 +6,7 @@ description: >
 fix: "Use `FROM python:3.13-slim@sha256:...`. Renovate and Dependabot update the digest for you, so you don't miss security fixes."
 importance: minor
 labels: [docker, supply-chain]
-languages: [Dockerfile]
+technologies: [Docker]
 controls: {SOC 2: [CC6.8], ISO 27001: [A.5.21, A.8.9], NIST SSDF: [PW.4], OpenSSF Scorecard: [Pinned-Dependencies], CIS Docker: ["4.2"]}
 references: [https://docs.docker.com/build/building/best-practices/#pin-base-image-versions]
 helpers: [common, dockerfile]

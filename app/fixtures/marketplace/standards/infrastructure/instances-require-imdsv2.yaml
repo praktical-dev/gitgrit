@@ -6,7 +6,7 @@ description: >
 fix: "Add `metadata_options { http_tokens = \"required\" }`."
 importance: major
 labels: [terraform, aws, security]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.1, CC6.6], ISO 27001: [A.8.9], OWASP Top 10: ["A10:2021"], CWE: [CWE-918]}
 references: [https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html]
 helpers: [common, terraform]

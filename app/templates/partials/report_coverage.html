@@ -16,7 +16,7 @@
     {% elif coverage.checks %}
       <p class="opacity-70">Every standard is attached where it applies.</p>
     {% else %}
-      <p class="text-warning">None of these standards is for the languages these projects use.</p>
+      <p class="text-warning">None of these standards is for the languages and technologies these projects use.</p>
     {% endif %}
   {% else %}
     <p class="opacity-70">Pick {% if not standards %}a label or standards{% endif %}{% if not standards and not projects %} and {% endif %}{% if not projects %}a stack or projects{% endif %}.</p>

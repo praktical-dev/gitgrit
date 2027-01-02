@@ -6,7 +6,7 @@ description: >
 fix: "Set `multi_az = true` (RDS), two or more cluster instances (Aurora), or `availability_type = \"REGIONAL\"` (Cloud SQL). For test databases, leave this standard off."
 importance: minor
 labels: [terraform, aws, gcp, reliability, database]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [A1.1, A1.2], ISO 27001: [A.8.14]}
 references: [https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html, https://cloud.google.com/sql/docs/postgres/high-availability]
 helpers: [common, terraform]

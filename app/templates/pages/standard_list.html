@@ -130,10 +130,11 @@
                   </td>
                   <td class="text-right tabular-nums">{{ row.projects }}</td>
                   <td class="text-sm whitespace-nowrap">
-                    {% if row.passing or row.failing %}
+                    {% if row.passing or row.failing or row.not_applying %}
                       <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
                         {% if row.failing %}<span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full gg-tone-bg-failed"></span><b>{{ row.failing }}</b> failing</span>{% endif %}
                         {% if row.passing %}<span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full gg-tone-bg-healthy"></span><b>{{ row.passing }}</b> passing</span>{% endif %}
+                        {% if row.not_applying %}<span class="opacity-50">{{ row.not_applying }} not applying</span>{% endif %}
                         {% if row.unchecked %}<span class="opacity-50">{{ row.unchecked }} not run</span>{% endif %}
                       </span>
                     {% elif row.projects %}

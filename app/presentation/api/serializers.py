@@ -297,7 +297,7 @@ class CheckResultSerializer(serializers.Serializer):
     standard_id = serializers.UUIDField(allow_null=True)
     standard_name = serializers.CharField()
     status = serializers.ChoiceField(choices=["running", "passed", "failed", "error", "skipped"])
-    score = serializers.IntegerField(allow_null=True, help_text="Null while running.")
+    score = serializers.IntegerField(allow_null=True, help_text="Null while running, and when the standard does not apply (skipped).")
     message = serializers.CharField()
     branch = serializers.CharField()
     commit_sha = serializers.CharField(help_text="Empty until the run is pinned to a commit.")

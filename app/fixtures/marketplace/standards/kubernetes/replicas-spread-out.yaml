@@ -5,6 +5,7 @@ description: >
 fix: "Add `topologySpreadConstraints` on `topology.kubernetes.io/zone`, or a preferred podAntiAffinity on the host name."
 importance: minor
 labels: [kubernetes, reliability]
+technologies: [Kubernetes]
 controls: {SOC 2: [A1.2], ISO 27001: [A.8.14]}
 references: [https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/]
 helpers: [common, kubernetes]

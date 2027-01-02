@@ -6,7 +6,7 @@ description: >
 fix: "`RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*`, or `apk add --no-cache`."
 importance: minor
 labels: [docker, scaling]
-languages: [Dockerfile]
+technologies: [Docker]
 controls: {CIS Docker: ["4.3", "4.7"]}
 references: [https://docs.docker.com/build/building/best-practices/#apt-get]
 helpers: [common, dockerfile]

@@ -5,6 +5,7 @@ description: >
 fix: "Add `securityContext: {seccompProfile: {type: RuntimeDefault}}` to the pod."
 importance: minor
 labels: [kubernetes, security]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC6.8], ISO 27001: [A.8.9], Kubernetes PSS: [Restricted]}
 references: [https://kubernetes.io/docs/tutorials/security/seccomp/]
 helpers: [common, kubernetes]

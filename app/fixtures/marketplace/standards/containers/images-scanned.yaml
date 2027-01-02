@@ -6,7 +6,7 @@ description: >
 fix: Add aquasecurity/trivy-action, Grype or Docker Scout after the build, and fail on critical findings that have a fix.
 importance: major
 labels: [docker, security, ci-cd, vulnerabilities]
-languages: [Dockerfile]
+technologies: [Docker]
 controls: {SOC 2: [CC7.1], ISO 27001: [A.8.8], NIST SSDF: [RV.1, PW.8], CIS Docker: ["4.4"]}
 references: [https://trivy.dev/latest/docs/target/container_image/, https://github.com/anchore/grype]
 helpers: [common, ci]

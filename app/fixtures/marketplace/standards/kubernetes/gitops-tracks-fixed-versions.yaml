@@ -6,6 +6,7 @@ description: >
 fix: "Set `targetRevision` to an exact chart version, such as `1.16.2`. Renovate can propose updates."
 importance: major
 labels: [kubernetes, supply-chain, compliance]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32, A.5.21]}
 references: [https://argo-cd.readthedocs.io/en/stable/user-guide/tracking_strategies/]
 helpers: [common, kubernetes]

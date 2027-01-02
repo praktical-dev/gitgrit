@@ -5,6 +5,7 @@ description: >
 fix: "Change the address to https://. Localhost may stay http."
 importance: required
 labels: [api, security]
+technologies: [OpenAPI]
 controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], OWASP API: ["API8:2023"], CWE: [CWE-319]}
 references: [https://spec.openapis.org/oas/latest.html#server-object]
 helpers: [common, openapi]

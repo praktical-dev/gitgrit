@@ -86,6 +86,8 @@ func Status(s string) string {
 		return "✗ failed"
 	case "error":
 		return "! error"
+	case "skipped":
+		return "- does not apply"
 	case "running":
 		return "… running"
 	}

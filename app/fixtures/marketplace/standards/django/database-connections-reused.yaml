@@ -6,7 +6,7 @@ description: >
 fix: "Set `CONN_MAX_AGE = 60` with `CONN_HEALTH_CHECKS = True`, or `OPTIONS = {\"pool\": True}` (Django 5.1+), or put PgBouncer in front."
 importance: minor
 labels: [django, python, database, scaling]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [A1.1], ISO 27001: [A.8.6]}
 references: [https://docs.djangoproject.com/en/stable/ref/databases/#persistent-connections, https://docs.djangoproject.com/en/stable/ref/databases/#connection-pool]
 helpers: [common, django_settings]

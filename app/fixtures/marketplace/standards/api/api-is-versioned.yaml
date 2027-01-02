@@ -6,6 +6,7 @@ description: >
 fix: "Serve everything under `/v1`. Add `/v2` only for a breaking change, and say when v1 ends."
 importance: major
 labels: [api, architecture]
+technologies: [OpenAPI]
 references: [https://cloud.google.com/apis/design/versioning, https://github.com/microsoft/api-guidelines]
 helpers: [common, openapi]
 code: |

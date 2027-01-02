@@ -6,6 +6,7 @@ description: >
 fix: "Use `image: python:3.13.1-slim`, or add `@sha256:...`."
 importance: major
 labels: [ci-cd, supply-chain]
+technologies: [GitLab CI]
 controls: {ISO 27001: [A.5.21, A.8.9], NIST SSDF: [PW.4], OWASP CI/CD: [CICD-SEC-3]}
 references: [https://docs.gitlab.com/ci/docker/using_docker_images/]
 helpers: [common, ci]

@@ -6,7 +6,7 @@ description: >
 fix: "In a new project: `class User(AbstractUser): pass` and `AUTH_USER_MODEL = \"accounts.User\"` before the first migration. In an old one, link a profile model instead."
 importance: minor
 labels: [django, python, architecture, database]
-languages: [Python]
+technologies: [Django]
 references: [https://docs.djangoproject.com/en/stable/topics/auth/customizing/#using-a-custom-user-model-when-starting-a-project]
 helpers: [common, django_settings]
 code: |

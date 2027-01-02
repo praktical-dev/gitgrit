@@ -6,7 +6,7 @@ description: >
 fix: "Write `ALLOWED_HOSTS = env.list(\"ALLOWED_HOSTS\")`, and add the internal address your health checks use."
 importance: required
 labels: [django, python, security]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [CC6.6], ISO 27001: [A.8.9], OWASP Top 10: ["A05:2021"], CWE: [CWE-644]}
 references: [https://docs.djangoproject.com/en/stable/ref/settings/#allowed-hosts, https://docs.djangoproject.com/en/stable/topics/security/#host-header-validation]
 helpers: [common, django_settings]

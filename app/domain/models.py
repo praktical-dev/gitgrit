@@ -30,8 +30,9 @@ from app.domain.score_representation import ScoreDisplay
 from app.domain.usage import DayUsage, ExecutionSlice
 from app.domain.notifications import BODY_MAX, Kind, Severity, plain_reason
 from app.domain.free_plan import FREE_PLAN
-from app.domain.standard_criteria import language_matches
+from app.domain.standard_criteria import language_matches, technology_matches
 from app.domain.projects import ProjectKind, RootPath, SuggestedProject
+from app.domain.technologies import DetectedTechnologies
 from app.domain.tours import RunResult, StepOutcome, StopReason, TourStatus
 from app.domain.user_time_zone import UnknownTimeZone, UserTimeZone
 from app.infrastructure.model_fields import EncryptedCharField
@@ -935,6 +936,10 @@ class Project(models.Model):
     # Next.js, FastAPI, Terraform): tech labels on the diagram, merged with
     # ``languages``, so libraries show as labels, not as nodes.
     technologies = models.JSONField(default=list, blank=True)
+    # The technologies standards can be for, read from the files of the
+    # default branch's newest checked commit, without AI
+    # (``app.domain.technologies.DetectedTechnologies``). Null until then.
+    detected_technologies = models.JSONField(null=True, blank=True)
     # The apps, services and libraries the analysis found inside this
     # whole-repository project's repository (``SuggestedProject.to_dict``
     # each): offered on the project page to add as projects of their own.
@@ -968,11 +973,22 @@ class Project(models.Model):
         return self.platform == Platform.ARTIFACT
 
     def takes(self, standard) -> bool:
-        """Whether ``standard`` is for this project's languages. While its
-        languages are not known yet, every standard may be."""
-        return not self.languages or language_matches(
-            (standard.criteria or {}).get("languages", []), self.languages
+        """Whether ``standard`` is for this project's languages and
+        technologies. While those are not known yet, every standard may be."""
+        return self.uses_technologies_of(standard) and (
+            not self.languages
+            or language_matches((standard.criteria or {}).get("languages", []), self.languages)
         )
+
+    @property
+    def technologies_in_use(self) -> list[str] | None:
+        """What standards are filtered by (``app.domain.technologies``); None
+        until the project's files were looked at."""
+        detected = DetectedTechnologies.from_dict(self.detected_technologies)
+        return detected.names if detected else None
+
+    def uses_technologies_of(self, standard) -> bool:
+        return technology_matches((standard.criteria or {}).get("technologies"), self.technologies_in_use)
 
     @property
     def location(self) -> RootPath:
@@ -1951,6 +1967,10 @@ class CommitCheck(models.Model):
     # standards not due, in a scheduled check (``app.domain.schedules``,
     # rule 5). Standard ids.
     carried_standard_ids = models.JSONField(default=list, blank=True, db_default=[])
+    # The standards left out only because the project did not use their
+    # technologies when this check was queued. Its job looks at the commit
+    # and runs the ones that turn out to apply. Standard ids.
+    left_out_standard_ids = models.JSONField(default=list, blank=True, db_default=[])
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1971,7 +1991,7 @@ class StandardExecution(models.Model):
         PASSED = "passed", "Passed"
         FAILED = "failed", "Failed"
         ERROR = "error", "Error"
-        SKIPPED = "skipped", "Skipped"
+        SKIPPED = "skipped", "Does not apply"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(

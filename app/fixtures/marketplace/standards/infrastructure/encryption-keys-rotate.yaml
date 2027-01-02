@@ -6,7 +6,7 @@ description: >
 fix: "Set `enable_key_rotation = true`."
 importance: minor
 labels: [terraform, aws, security]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC6.1], ISO 27001: [A.8.24], CWE: [CWE-320]}
 references: [https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html]
 helpers: [common, terraform]

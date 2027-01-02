@@ -6,7 +6,7 @@ description: >
 fix: "Set `SECURE_SSL_REDIRECT = True`, `SECURE_HSTS_SECONDS = 31536000`, and SECURE_PROXY_SSL_HEADER if a proxy ends TLS. Start HSTS with one hour."
 importance: major
 labels: [django, python, security]
-languages: [Python]
+technologies: [Django]
 controls: {SOC 2: [CC6.7], ISO 27001: [A.8.24], OWASP Top 10: ["A02:2021", "A05:2021"], CWE: [CWE-319]}
 references: [https://docs.djangoproject.com/en/stable/topics/security/#ssl-https, https://docs.djangoproject.com/en/stable/ref/settings/#secure-hsts-seconds]
 helpers: [common, django_settings]

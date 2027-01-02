@@ -6,6 +6,7 @@ description: >
 fix: "Complete Chart.yaml, then run `helm dependency update` and commit Chart.lock."
 importance: minor
 labels: [kubernetes, deployment]
+technologies: [Kubernetes]
 controls: {ISO 27001: [A.8.9]}
 references: [https://helm.sh/docs/topics/charts/, https://helm.sh/docs/chart_best_practices/conventions/]
 helpers: [common]

@@ -6,6 +6,7 @@ description: >
 fix: "Add `operationId`, `summary` and a shared `4XX` or `default` response to each operation."
 importance: minor
 labels: [api, documentation, quality]
+technologies: [OpenAPI]
 references: [https://spec.openapis.org/oas/latest.html#operation-object, https://www.rfc-editor.org/rfc/rfc9457.html]
 helpers: [common, openapi]
 code: |

@@ -6,7 +6,7 @@ description: >
 fix: "Run `terraform fmt -check -recursive`, `terraform validate` and `terraform plan`, and post the plan as a comment."
 importance: major
 labels: [terraform, ci-cd, compliance]
-languages: [HCL]
+technologies: [Terraform]
 controls: {SOC 2: [CC8.1], ISO 27001: [A.8.32, A.8.29]}
 references: [https://developer.hashicorp.com/terraform/tutorials/automation/automate-terraform]
 helpers: [common, ci, terraform]

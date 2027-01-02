@@ -7,6 +7,7 @@ description: >
 fix: Use a Service for networking and a PersistentVolumeClaim for files.
 importance: required
 labels: [kubernetes, security]
+technologies: [Kubernetes]
 controls: {SOC 2: [CC6.1, CC6.6], ISO 27001: [A.8.20, A.8.22], Kubernetes PSS: [Baseline], CWE: [CWE-653]}
 references: [https://kubernetes.io/docs/concepts/security/pod-security-standards/#baseline, https://kubernetes.io/docs/concepts/storage/volumes/#hostpath]
 helpers: [common, kubernetes]
