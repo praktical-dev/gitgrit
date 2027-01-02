@@ -20,3 +20,8 @@ class TestClark(TestCase):
         self.assertIn("app/images/clark-leaning.webp", window)
         self.assertIn("Hi Ada, I'm Clark.", window)
         self.assertIn("We answer by email.", window)
+
+    def test_the_docs_are_one_click_away_and_do_not_scroll_with_the_chat(self):
+        above_the_chat = self.html.split('id="feedback_modal"', 1)[1].split('id="feedback-thread"', 1)[0]
+        self.assertIn('href="https://gitgrit.dev/getting-started/quickstart/" target="_blank"', above_the_chat)
+        self.assertIn("Read the docs", above_the_chat)
